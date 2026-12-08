@@ -1,11 +1,11 @@
 #!/bin/bash
-# Ставит актуальное приложение на подключённый айфон (по проводу или по Wi-Fi):
+# Ставит актуальное приложение на айфон, подключённый кабелем:
 #   1. сверяет main с GitHub: локальный новее — push, GitHub новее — pull;
 #   2. если сборка ещё под iOS 18 — переход на iOS 26 (docs/IOS26-BUILD.md), коммит и push перехода;
-#   3. поднимает мост RoamRun, если айфон далеко (Tailscale); находит айфон, при необходимости будит соединение;
+#   3. находит единственный сопряжённый айфон, подключённый кабелем;
 #   4. убирает старые профили подписи этого приложения (подпись — 7 дней с установки),
 #      собирает Release и ставит поверх старого (данные остаются).
-# Использование: scripts/install-iphone.sh   (другой айфон — SP_IPHONE="Имя айфона"; без моста RoamRun, напрямую по Wi-Fi — SP_DIRECT=1)
+# Использование: scripts/install-iphone.sh
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -16,8 +16,6 @@ IOS18_LINE='IPHONEOS_DEPLOYMENT_TARGET[sdk=iphone*18*]'
 DERIVED="./.build/DerivedData-phone"
 APP="$DERIVED/Build/Products/Release-iphoneos/SuperPooperApp.app"
 PROFILES="$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"
-WAKE_TRIES=12
-WAKE_PAUSE=5
 
 step() { echo; echo "▶ $*"; }
 notify() { /usr/bin/osascript -e "display notification \"$1\" with title \"SuperPooperApp\"" >/dev/null 2>&1 || true; }
@@ -71,59 +69,31 @@ else
 fi
 
 # 3. Айфон и соединение
-# Away from home the iPhone is reached over Tailscale through RoamRun (github.com/mh-mobile/RoamRun): the bridge is raised first, then Xcode and devicectl see the iPhone as if it were on this Wi-Fi.
-if [ -z "${SP_DIRECT:-}" ] && command -v roamrun >/dev/null 2>&1; then
-  step "Проверяю мост RoamRun"
-  ROAM_NAME="${SP_IPHONE:-$(roamrun devices --json 2>/dev/null | /usr/bin/python3 -c 'import json, sys; d = json.load(sys.stdin); print(d[0]["name"] if d else "")' 2>/dev/null || true)}"
-  if [ -z "$ROAM_NAME" ]; then
-    echo "в RoamRun нет айфона — ищу его как обычно"
-  elif roamrun status "$ROAM_NAME" >/dev/null 2>&1; then
-    echo "$ROAM_NAME: $(roamrun status "$ROAM_NAME" --json | /usr/bin/python3 -c 'import json, sys; print(json.load(sys.stdin)[0]["status"])')"
-  else
-    echo "Поднимаю мост до $ROAM_NAME (айфон: разблокирован, в любом Wi-Fi с интернетом, Tailscale включён)"
-    roamrun up "$ROAM_NAME" -d >/dev/null 2>&1 || true
-    roamrun status "$ROAM_NAME" --wait 60 >/dev/null 2>&1 \
-      || fail "мост до $ROAM_NAME не поднялся — айфон разблокировать, подключить к Wi-Fi, включить Tailscale; подробности: roamrun doctor"
-    echo "Мост готов"
-  fi
-fi
-
-step "Ищу айфон"
 DEVICES_JSON="$(mktemp)"
-find_iphone() {
-  xcrun devicectl list devices --json-output "$DEVICES_JSON" >/dev/null 2>&1 || return 1
-  /usr/bin/python3 - "$DEVICES_JSON" "${SP_IPHONE:-}" <<'PY'
+find_wired_iphones() {
+  xcrun devicectl list devices --json-output "$DEVICES_JSON" >/dev/null || return 1
+  /usr/bin/python3 - "$DEVICES_JSON" <<'PY'
 import json, sys
-wanted = sys.argv[2]
-for d in json.load(open(sys.argv[1]))["result"]["devices"]:
+
+with open(sys.argv[1]) as device_file:
+    devices = json.load(device_file)["result"]["devices"]
+
+for d in devices:
     hw, conn = d["hardwareProperties"], d["connectionProperties"]
     if hw.get("deviceType") != "iPhone" or conn.get("pairingState") != "paired":
         continue
-    if wanted and d["deviceProperties"].get("name") != wanted:
+    if conn.get("transportType") != "wired":
         continue
-    print(d["identifier"], hw["udid"], conn.get("transportType", "?"), d["deviceProperties"].get("name"), sep="\t")
-    break
+    print(d["identifier"], hw["udid"], d["deviceProperties"]["name"], sep="\t")
 PY
 }
-reachable() { xcrun devicectl device info details --device "$1" >/dev/null 2>&1; }
 
-IPHONE="$(find_iphone || true)"
-[ -n "$IPHONE" ] || fail "нет сопряжённого айфона (подключить проводом один раз и нажать «Доверять»)"
-IFS=$'\t' read -r DEVICE_ID DEVICE_UDID TRANSPORT DEVICE_NAME <<<"$IPHONE"
-echo "$DEVICE_NAME ($([ "$TRANSPORT" = "wired" ] && echo "провод" || echo "Wi-Fi"))"
-
-if ! reachable "$DEVICE_ID"; then
-  echo "Айфон не отвечает — открываю Xcode, чтобы он поднял соединение"
-  echo "(айфон должен быть разблокирован и в той же Wi-Fi-сети, что и Mac)"
-  open -g -a Xcode
-  for ((i = 1; i <= WAKE_TRIES; i++)); do
-    sleep "$WAKE_PAUSE"
-    reachable "$DEVICE_ID" && break
-    [ "$i" -eq "$WAKE_TRIES" ] && fail "айфон $DEVICE_NAME так и не ответил — разблокировать, проверить Wi-Fi или подключить проводом"
-    echo "…жду ($((i * WAKE_PAUSE)) с)"
-  done
-fi
-echo "Соединение есть"
+step "Ищу айфон по кабелю"
+IPHONE="$(find_wired_iphones)" || fail "Xcode не смог получить список устройств"
+[ -n "$IPHONE" ] || fail "нет сопряжённого айфона по кабелю — подключи и разблокируй айфон, затем нажми Trust, если появится запрос"
+[[ "$IPHONE" != *$'\n'* ]] || fail "подключено несколько айфонов — оставь по кабелю только нужный"
+IFS=$'\t' read -r DEVICE_ID DEVICE_UDID DEVICE_NAME <<<"$IPHONE"
+echo "$DEVICE_NAME (кабель)"
 
 # 4. Сборка и установка
 # Xcode reuses a cached profile while it is valid, so a reinstall keeps the old expiry. Without this app's cached
@@ -149,6 +119,9 @@ EXPIRES="$(security cms -D -i "$APP/embedded.mobileprovision" | plutil -extract 
 echo "Собрано, минимальная iOS $MIN_OS, подпись до $EXPIRES"
 
 step "Ставлю на айфон"
+CONNECTED_IPHONE="$(find_wired_iphones)" || fail "Xcode не смог проверить подключение перед установкой"
+[[ "$CONNECTED_IPHONE" == "$DEVICE_ID"$'\t'"$DEVICE_UDID"$'\t'* && "$CONNECTED_IPHONE" != *$'\n'* ]] \
+  || fail "перед установкой оставь по кабелю только $DEVICE_NAME"
 xcrun devicectl device install app --device "$DEVICE_ID" "$APP" >/dev/null
 echo "✔ Установлено на $DEVICE_NAME ($(git log --oneline -1))"
 notify "Установлено на $DEVICE_NAME"
