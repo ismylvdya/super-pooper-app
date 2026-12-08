@@ -9,12 +9,15 @@ struct NoteTextField: View {
     @Environment(\.tokens) private var tokens
     @Environment(\.rules) private var rules
     @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.icons) private var icons
+    @State private var isFocused = false
     let placeholder: LocalizedStringKey
     @Binding var text: String
+    var finish: () -> Void = {}
 
     var body: some View {
         NoteTextView(text: $text, font: tokens.uiFont(.rowTitle), color: tokens.uiColor(.primaryText),
-                     markers: rules.editing.listMarkers, isEditable: isEnabled)
+                     markers: rules.editing.listMarkers, isEditable: isEnabled, isFocused: $isFocused)
             .overlay(alignment: .topLeading) {
                 if text.isEmpty {
                     Text(placeholder)
@@ -22,6 +25,19 @@ struct NoteTextField: View {
                         .foregroundStyle(tokens.color(.tertiaryText))
                         .allowsHitTesting(false)
                         .accessibilityHidden(true)
+                }
+            }
+            .overlay(alignment: .topTrailing) {
+                if isFocused {
+                    Button {
+                        isFocused = false
+                        finish()
+                    } label: {
+                        Image(systemName: icons[.markDone])
+                            .foregroundStyle(tokens.color(.secondaryText))
+                    }
+                    .buttonStyle(.glass)
+                    .accessibilityLabel(Text("taskPage.note.finish"))
                 }
             }
     }
@@ -33,6 +49,7 @@ private struct NoteTextView: UIViewRepresentable {
     let color: UIColor
     let markers: [String]
     let isEditable: Bool
+    @Binding var isFocused: Bool
 
     func makeUIView(context: Context) -> UITextView {
         let view = UITextView()
@@ -54,6 +71,7 @@ private struct NoteTextView: UIViewRepresentable {
         if view.font != font { view.font = font; view.invalidateIntrinsicContentSize() }
         if view.textColor != color { view.textColor = color }
         if view.isEditable != isEditable { view.isEditable = isEditable }
+        if !isFocused, view.isFirstResponder { view.resignFirstResponder() }
         if view.text != text, !view.isFirstResponder, view.markedTextRange == nil {
             view.text = text
             view.invalidateIntrinsicContentSize()
@@ -82,6 +100,9 @@ private struct NoteTextView: UIViewRepresentable {
             changed(textView)
             return false
         }
+
+        func textViewDidBeginEditing(_ textView: UITextView) { parent.isFocused = true }
+        func textViewDidEndEditing(_ textView: UITextView) { parent.isFocused = false }
 
         func textViewDidChange(_ textView: UITextView) { changed(textView) }
 

@@ -27,7 +27,7 @@ struct HabitsScreen: View {
         .ignoresSafeArea()
         .actionConfirmation($pendingAction) { handler.run($0) }
         .navigationTitle(Text("tab.habits"))
-        .navigationBarTitleDisplayMode(.large)
+        .navigationBarTitleDisplayMode(.inline)
         .searchOnTitleHold { router.open(.search(.habits)) }
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {

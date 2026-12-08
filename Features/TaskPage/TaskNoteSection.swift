@@ -19,7 +19,9 @@ struct TaskNoteSection: View {
                     .accessibilityIdentifier("taskPage.note.unavailable")
             } else {
                 // One line when empty, growing with the text.
-                NoteTextField(placeholder: placeholder, text: text)
+                NoteTextField(placeholder: placeholder, text: text) {
+                    Task { await model.flushBody(of: taskName) }
+                }
                     .disabled(model.noteBody(taskName)?.state != .editing)
                     .accessibilityIdentifier("taskPage.note")
             }

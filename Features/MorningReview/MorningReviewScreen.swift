@@ -52,7 +52,7 @@ struct MorningReviewList: View {
                         traits: traits, swipes: { swipes(for: $0, setAside: setAside) },
                         onNest: { nested($0, $1) }, dropIn: dropIn, onDropIn: { newItemDropped($0, pool: pool, day: plan.today) },
                         features: .all.subtracting([.crossList, .renameSections]), lockedSections: [Self.setAsideSection],
-                        onTap: { openTask($0.id) }, footer: footer) { row.content($0) }
+                        onTap: { openTask($0.id) }, onRefresh: { await model.sync(announce: true) }, footer: footer) { row.content($0) }
             .ignoresSafeArea()
             .engineNewItem(dropIn, owner: Self.newItemOwner, takes: takesNewItem)
             .actionConfirmation($pendingAction) { handler.run($0) }
@@ -93,7 +93,7 @@ struct MorningReviewList: View {
 
     /// What was taken out of the day (`SetAsideToday`).
     private func setAsideItems(today: LocalDate) -> [DayItem] {
-        model.setAsideToday.map { $0.isHabit ? DayItem(habit: $0, on: today) : DayItem(listed: $0) }
+        SubtaskNesting.nested(model.setAsideToday.map { $0.isHabit ? DayItem(habit: $0, on: today) : DayItem(listed: $0) })
     }
 
     /// A carried row went into a family (today), or out of one to the top level where it was let go.

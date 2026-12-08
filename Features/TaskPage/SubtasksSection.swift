@@ -36,15 +36,15 @@ struct SubtasksSection: View {
                         .frame(height: height)
                         .padding(.horizontal, -ListTheme.app.rows.sideInset)
                 }
-                Plate {
-                    SubtaskField(text: $newName) {
-                        let name = newName.trimmingCharacters(in: .whitespacesAndNewlines)
-                        newName = ""
-                        guard !name.isEmpty else { return }
-                        Task { await model.addSubtask(name, to: editor.task.name) }
-                    }
-                    // Under the subtasks, once there is one.
-                    if !editor.task.isHabit, editor.hasSubtasks(in: model) { oneAtATime }
+                SubtaskField(text: $newName) {
+                    let name = newName.trimmingCharacters(in: .whitespacesAndNewlines)
+                    newName = ""
+                    guard !name.isEmpty else { return }
+                    Task { await model.addSubtask(name, to: editor.task.name) }
+                }
+                .padding(tokens.space(.plateInner))
+                if !editor.task.isHabit, editor.hasSubtasks(in: model) {
+                    Plate { oneAtATime }
                 }
             }
             .actionConfirmation($pendingAction) { handler.run($0) }
@@ -142,20 +142,16 @@ struct SubtasksSection: View {
 /// The field for the next subtask's name; Return adds it.
 private struct SubtaskField: View {
     @Environment(\.tokens) private var tokens
-    @Environment(\.icons) private var icons
     @Binding var text: String
     let onSubmit: () -> Void
 
     var body: some View {
-        HStack(spacing: tokens.space(.iconTextGap)) {
-            Image(systemName: icons[.addSubtask])
-                .foregroundStyle(tokens.color(.tertiaryText))
-                .frame(width: tokens.size(.iconColumn))
-            TextField("taskPage.subtask.placeholder", text: $text)
-                .foregroundStyle(tokens.color(.secondaryText))
-                .submitLabel(.done)
-                .onSubmit(onSubmit)
-                .accessibilityIdentifier("taskPage.subtask")
+        TextField(text: $text, prompt: Text("taskPage.subtask.placeholder").foregroundStyle(tokens.color(.secondaryText))) {
+            Text("taskPage.subtask.placeholder")
         }
+        .foregroundStyle(tokens.color(.primaryText))
+        .submitLabel(.done)
+        .onSubmit(onSubmit)
+        .accessibilityIdentifier("taskPage.subtask")
     }
 }

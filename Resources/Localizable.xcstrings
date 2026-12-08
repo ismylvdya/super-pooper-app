@@ -6455,6 +6455,7 @@
         }
       }
     },
+    "taskPage.note.finish": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Finish editing description" } } } },
     "taskPage.note.unavailable": {
       "extractionState": "manual",
       "localizations": {
