@@ -11,7 +11,6 @@ struct AppConfig: Sendable {
         static let todaySideBySide = "today-side-by-side.layout.json"
         static let todaySideBySideLandscape = "today-side-by-side-landscape.layout.json"
         static let todayPaged = "today-paged.layout.json"
-        static let sort = "sort.json"
         static let flags = "feature-flags.json"
         static let rules = "rules.json"
         static let defaults = "defaults.json"
@@ -27,7 +26,6 @@ struct AppConfig: Sendable {
     /// Side by side with the phone lying sideways: two equal halves.
     let todaySideBySideLandscape: ScreenLayout
     let todayPaged: ScreenLayout
-    let sort: SortConfig
     let flags: FeatureFlags
     let rules: RulesConfig
     /// The lists of the Lists tab.
@@ -59,7 +57,6 @@ struct AppConfig: Sendable {
             todaySideBySide: try layout(File.todaySideBySide),
             todaySideBySideLandscape: try layout(File.todaySideBySideLandscape),
             todayPaged: try layout(File.todayPaged),
-            sort: try loader.load(SortConfig.self, from: File.sort),
             flags: try loader.load(FeatureFlags.self, from: File.flags),
             rules: rules,
             lists: lists,

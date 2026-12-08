@@ -10,10 +10,9 @@ enum DayPlanning {
         let state = dayState.day == context.today ? dayState : DayState(day: context.today)
         let inputs = DayInputs(tasks: usable(tasks, config: config, context: context), events: events, reminders: reminders,
                                skipped: Set(state.skipped),
-                               routines: settings.habits.routines,
                                timelineFilter: settings.timeline.shown, eventsKnown: eventsKnown,
                                timeMoves: state.timeMoves, sections: sections)
-        return builder(config: config, settings: settings)
+        return builder(config: config)
             .build(inputs, context: context)
     }
 
@@ -33,7 +32,7 @@ enum DayPlanning {
         let inputs = DayInputs(tasks: usable(tasks, config: config, context: context), events: events, reminders: reminders,
                                skipped: [], timelineFilter: settings.timeline.shown, isOtherDay: true,
                                eventsKnown: eventsKnown, timeMoves: moves)
-        var result = builder(config: config, settings: settings).build(inputs, context: dayContext)
+        var result = builder(config: config).build(inputs, context: dayContext)
         result.isToday = false
         return result
     }
@@ -59,14 +58,9 @@ enum DayPlanning {
         ZonedTimes.local(tasks, calendar: context.calendar, today: context.today)
     }
 
-    private static func builder(config: AppConfig, settings: AppSettings) -> DayBuilder {
-        DayBuilder(rules: config.rules.day, sortCriteria: sortCriteria(config: config, settings: settings),
-                   sections: config.rules.pool.defaultSections)
+    private static func builder(config: AppConfig) -> DayBuilder {
+        DayBuilder(rules: config.rules.day, sections: config.rules.pool.defaultSections)
     }
 
-    /// The user's order of the pool rules, or `sort.json`; unknown names are skipped.
-    static func sortCriteria(config: AppConfig, settings: AppSettings) -> [PoolSortCriterion] {
-        let custom = settings.pool.criteria.compactMap(PoolSortCriterion.init(rawValue:))
-        return custom.isEmpty ? config.sort.pool : custom
-    }
+
 }

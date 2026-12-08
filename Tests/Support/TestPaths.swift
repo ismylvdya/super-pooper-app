@@ -28,7 +28,6 @@ enum TestPaths {
 enum TestConfig {
     static let obsidian = decode(ObsidianConventions.self, "obsidian.json")
     static let rules = decode(RulesConfig.self, "rules.json")
-    static let sort = decode(SortConfig.self, "sort.json")
     static let defaults = decode(AppSettings.self, "defaults.json")
     static let actions = decode(ActionRegistry.self, "actions.json")
     static let tokens = decode(DesignTokens.self, "tokens.json")

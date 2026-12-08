@@ -132,7 +132,6 @@ struct DayScenario {
     var skipped: Set<String> = []
     /// The order of the store's lines, by name (`TaskItem.storeOrder`); what it does not name has no line of its own.
     var manualOrder: [String]?
-    var routines = HabitRoutines()
     var eventsKnown = true
     var timeMoves: [TimeMove] = []
     var sections: DaySections?
@@ -143,11 +142,11 @@ struct DayScenario {
             if let manualOrder { task.storeOrder = manualOrder.firstIndex { $0.isSameNoteName(as: task.name) } }
             return task
         }
-        var inputs = DayInputs(tasks: lined, events: events, reminders: reminders, skipped: skipped, routines: routines)
+        var inputs = DayInputs(tasks: lined, events: events, reminders: reminders, skipped: skipped)
         inputs.eventsKnown = eventsKnown
         inputs.timeMoves = timeMoves
         inputs.sections = sections
-        return DayBuilder(rules: TestConfig.rules.day, sortCriteria: TestConfig.sort.pool, sections: TestConfig.rules.pool.defaultSections)
+        return DayBuilder(rules: TestConfig.rules.day, sections: TestConfig.rules.pool.defaultSections)
             .build(inputs, context: context)
     }
 }

@@ -3,13 +3,11 @@ import Foundation
 /// Decides what is in today, what goes to the pool and what goes to the timeline.
 struct DayBuilder: Sendable {
     let rules: DayRules
-    let sortCriteria: [PoolSortCriterion]
     /// The sections every day starts with (`rules.json` → `pool.defaultSections`).
     let sections: [PoolSectionDefinition]
 
     func build(_ inputs: DayInputs, context: DayContext) -> DayPlan {
         let occurrence = TaskOccurrence(days: context.days)
-        let sorter = PoolSorter(criteria: sortCriteria, rules: rules, routines: inputs.routines)
         let membership = DayMembership(occurrence: occurrence, context: context)
         let dayProblems = DayProblems(occurrence: occurrence)
         let times = DayTimes(context: context, todayTimes: TodayTimes(inputs.timeMoves), followsLines: inputs.isOtherDay)
@@ -47,11 +45,7 @@ struct DayBuilder: Sendable {
         let poolItems = items.filter { !$0.isFinished && (!timedNames.contains($0.id) || times.isPooledToday($0)) }
             .filter { !inputs.isOtherDay || $0.task.recurrence?.isEveryDay != true }
 
-        // The pool's order is the order of the store's lines (D-180); what has no line of its own takes the pool's sort
-        // around them.
-        let lines = poolItems.compactMap { item in item.task.storeOrder.map { (item.id, $0) } }.sorted { $0.1 < $1.1 }.map(\.0)
-        let sorted = SubtaskNesting.nested(lines.isEmpty ? sorter.sorted(poolItems, context: context)
-            : sorter.applyingManualOrder(lines, to: poolItems, context: context))
+        let sorted = SubtaskNesting.nested(TaskLineOrder.sorted(poolItems, by: \.task))
         let daySections = inputs.sections ?? .defaults(on: context.today, definitions: sections)
         // Every day's pool stands in the day's sections: Morning and Evening by a task's routine (`time_of_day`), the rest in
         // Day, and on that day's own sections what was moved into them.

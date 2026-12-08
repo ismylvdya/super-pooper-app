@@ -3,7 +3,7 @@ import SwiftUI
 
 /// Spreader (the morning review; D-188): the pool as a table — one row per task with property chips edited in place, in
 /// Morning, Day and Evening groups; rows reorder by dragging, also into another group (which sets their part of the day).
-/// Reset sort, in the bar's "…", brings the pool's rules back. Tapping a row (outside its chips) opens the task page.
+/// Tapping a row outside its chips opens the task page.
 /// A long press opens the same menu as the row in the pool (and moving the finger then drags the row).
 /// Swiping a row right moves it a tab right or left; swiping it left has one button: a task's Not today, a habit's Skip
 /// today. What was taken out of today waits in the Not today group at the bottom (`SetAsideToday`); swiped there to the
@@ -64,10 +64,6 @@ struct MorningReviewList: View {
                 ToolbarItem(placement: .topBarTrailing) {
                     TimelineView(.everyMinute) { _ in
                         PageMoreMenu(search: openSearch, accessibilityID: "review.more") {
-                            Button { Task { await model.resetOrder() } } label: {
-                                Label("review.reset", systemImage: icons[.resetSort])
-                            }
-                            .accessibilityIdentifier("review.reset")
                             AvailabilityMenuButton(title: "review.simulateDayTurn", icon: .dayBoundary,
                                                    isEnabled: model.canSimulateDayTurn) {
                                 await model.simulateDayTurn()

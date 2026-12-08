@@ -28,7 +28,6 @@ enum AppEvent: Equatable, Sendable {
     /// The folder chosen is a whole vault rather than its tasks folder.
     case wholeVaultChosen
     /// The manual order of today's pool was dropped for the automatic sort.
-    case orderReset
     case dayTurnSimulated
     case dayTurnPending
     /// A new note was not created: its name cannot be used.

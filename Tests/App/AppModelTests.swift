@@ -238,15 +238,15 @@ struct AppModelTests {
     }
 
     /// The pool's order is the order of its lines: a new one is kept, and Reset sorting sorts the lines by the rules.
-    @Test func thePoolsOrderIsTheLinesAndResetSortsThem() async throws {
+    @Test func thePoolsOrderSurvivesSync() async throws {
         let model = try makeModel()
         let auto = model.plan(at: model.clock.now).pool.map(\.id)
         let manual = Array(auto.reversed())
         await model.setPoolOrder(manual)
         let ordered = model.plan(at: model.clock.now).pool.map(\.id)
         #expect(ordered != auto)
-        await model.resetOrder()
-        #expect(model.plan(at: model.clock.now).pool.map(\.id) == auto)
+        await model.sync(announce: false)
+        #expect(model.plan(at: model.clock.now).pool.map(\.id) == ordered)
     }
 
     /// A row carried under another one in the pool: the order is written, then the parent; the parent's page shows it.

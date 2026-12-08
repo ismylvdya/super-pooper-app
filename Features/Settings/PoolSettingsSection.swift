@@ -7,7 +7,6 @@ struct PoolSettingsSection: View {
     var body: some View {
         let isActive = model.settings.poolUsesVisibleCount
         PlateSection(header: "settings.pool", hint: isActive ? "settings.pool.hint" : "settings.pool.hint.sideBySide") {
-            SettingsLink(route: .poolOrder, icon: .resetOrder, title: "sort.title")
             SettingsLink(route: .chipOrder, icon: .chipOrder, title: "chipOrder.title")
             PlateRow(icon: .high, title: "settings.pool.highColor") { ThemeColorField(token: .high) }
             PlateRow(icon: .poolCount, title: "settings.pool.visible", info: "info.settings.pool.visible") {

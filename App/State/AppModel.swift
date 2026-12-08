@@ -49,7 +49,6 @@ final class AppModel {
     var problemCount: Int { parts.derived.problemCount }
 
     func setPoolOrder(_ names: [String]) async { await parts.dayCommands.setPoolOrder(names) }
-    func resetOrder() async { await parts.dayCommands.resetOrder() }
     func relocatePoolRows(_ groups: [(name: String, section: String)], order: [String]?, on day: LocalDate) async {
         await parts.dayCommands.relocatePoolRows(groups, order: order, on: day)
     }

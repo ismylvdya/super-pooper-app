@@ -55,7 +55,6 @@ enum Route: Hashable {
     case archive
     case trash
     case routines
-    case poolOrder
     case chipOrder
     case conflicts
     case conflict(String)

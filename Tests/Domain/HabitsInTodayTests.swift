@@ -119,7 +119,7 @@ struct RoutineOrderTests {
 
     @Test func routinesFollowTheUsersOrder() {
         var scenario = DayScenario(tasks: [habit("A stretch", .morning), habit("B shower", .morning), habit("C coffee", .morning)])
-        scenario.routines = HabitRoutines(morning: ["C coffee", "A stretch"])
+        scenario.manualOrder = ["C coffee", "A stretch", "B shower"]
         #expect(scenario.build().poolNames == ["C coffee", "A stretch", "B shower"])
     }
 

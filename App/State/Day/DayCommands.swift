@@ -65,12 +65,6 @@ final class DayCommands {
         await writer.reorder(names)
     }
 
-    /// Today's pool lines sorted by the pool's rules (`PoolSorter`).
-    func resetOrder() async {
-        await setPoolOrder(derived.sortedPool())
-        appEvents.send(.orderReset)
-    }
-
     /// Apply the same section and order changes for every view of a day's pool.
     func relocatePoolRows(_ groups: [(name: String, section: String)], order: [String]?, on date: LocalDate) async {
         for (name, section) in groups { placeInSection(name, section, on: date) }

@@ -10,7 +10,6 @@ enum SettingsMigration {
     static func migrated(_ settings: AppSettings) -> AppSettings {
         var settings = settings
         settings.colors = settings.colors.filter { !retiredColors.contains($0.key) }
-        settings.pool.criteria = settings.pool.criteria.filter { PoolSortCriterion(rawValue: $0) != nil }
         return settings
     }
 }

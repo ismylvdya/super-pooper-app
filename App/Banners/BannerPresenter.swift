@@ -39,8 +39,6 @@ final class BannerPresenter: AppEventSink {
             BannerCenter.Banner(text: L10n.format("banner.problems", count), style: .problem)
         case .wholeVaultChosen:
             BannerCenter.Banner(text: L10n.string("banner.wholeVault"), style: .warning)
-        case .orderReset:
-            BannerCenter.Banner(text: L10n.string("banner.orderReset"))
         case .dayTurnSimulated:
             BannerCenter.Banner(text: L10n.string("banner.dayTurnSimulated"), style: .success)
         case .dayTurnPending:

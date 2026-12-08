@@ -22,7 +22,6 @@
   },
   "pool": {
     "visibleCount": 3,
-    "criteria": [],
     "chipOrder": ["problem", "blocked", "feel", "habit"],
     "subtaskLineCorner": 6,
     "subtaskLineRoundsMiddle": true,

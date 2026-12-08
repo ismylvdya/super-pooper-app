@@ -42,13 +42,6 @@ struct AppEventTests {
         #expect(events.sent.isEmpty)
     }
 
-    @Test func resettingTheOrderIsReported() async throws {
-        let model = try makeModel()
-        await model.setPoolOrder(["Сдать отчёт"])
-        await model.resetOrder()
-        #expect(events.sent == [.orderReset])
-    }
-
     /// Errors reach the frontend as facts: the store's and the vault's by kind, any other by domain and code.
     @Test func errorsBecomeFailuresWithTheirFacts() {
         #expect(AppFailure(TaskStoreError.nameTaken("A")) == .nameTaken("A"))

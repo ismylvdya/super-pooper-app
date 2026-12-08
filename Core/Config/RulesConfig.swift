@@ -274,8 +274,3 @@ struct RulesConfig: Codable, Hashable, Sendable {
     let settingsPreview: SettingsPreview
     let layoutEstimates: LayoutEstimates
 }
-
-/// Order of the pool sort criteria (`sort.json`).
-struct SortConfig: Codable, Hashable, Sendable {
-    let pool: [PoolSortCriterion]
-}

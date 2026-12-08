@@ -213,7 +213,6 @@ struct RootView: View {
         case .archive: ArchiveScreen()
         case .trash: TrashScreen()
         case .routines: RoutinesScreen()
-        case .poolOrder: PoolOrderScreen()
         case .chipOrder: ChipOrderScreen()
         case .conflicts: ConflictsScreen()
         case .conflict(let name): ConflictVersionsScreen(noteName: name)

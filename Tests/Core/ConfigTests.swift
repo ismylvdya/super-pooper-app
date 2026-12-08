@@ -9,7 +9,6 @@ struct ConfigTests {
         #expect(config.todayStacked.blocks.map(\.block) == [.pool, .timeline])
         #expect(config.todayStacked.axis == .vertical)
         #expect(config.todaySideBySide.axis == .horizontal)
-        #expect(config.sort.pool == PoolSortCriterion.allCases)
         #expect(config.rules.timeEstimates.map(\.minutes) == [2, 15, 60, 240])
     }
 

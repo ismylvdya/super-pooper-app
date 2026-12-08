@@ -57,21 +57,6 @@ final class DerivedStatePublisher {
         return plan
     }
 
-    /// The pool by the pool's rules alone, as if its lines had no order (Reset sort).
-    func sortedPool() -> [String] {
-        let date = day.clock.now
-        let context = day.context(at: date)
-        let unordered = tasks.tasks.map { task in
-            var task = task
-            task.storeOrder = nil
-            return task
-        }
-        let plan = DayPlanning.plan(config: config, settings: settings.settings, tasks: unordered, events: sources.events,
-                                    reminders: sources.reminders, dayState: day.dayState, sections: sections.snapshot(on: context.today),
-                                    context: context, eventsKnown: sources.eventsKnown)
-        return plan.pool.map(\.id)
-    }
-
     var problemCount: Int { tasks.fileProblems.count + plan(at: day.clock.now).problems.count }
 
     /// The widget snapshot and reload, and the notification schedule. The notification center can be slow to answer

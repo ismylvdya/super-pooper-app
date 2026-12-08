@@ -53,7 +53,10 @@ struct SettingsMigrationTests {
     /// The sort rules of the routines by part of the day are gone; a user's own order of the rules keeps the rest.
     @Test func retiredSortRulesLeaveTheVaultSettings() {
         let note = Data(#"{"pool": {"criteria": ["morningRoutine", "highPriority", "habitTimeOfDay", "shortFirst"]}}"#.utf8)
-        #expect(SyncedSettings.merged(note: note, over: TestConfig.defaults).pool.criteria == ["highPriority", "shortFirst"])
+        let settings = SyncedSettings.merged(note: note, over: TestConfig.defaults)
+        #expect(settings.pool == TestConfig.defaults.pool)
+        let written = try? JSONEncoder.store.encode(SyncedSettings(settings))
+        #expect(written.map { String(decoding: $0, as: UTF8.self).contains("criteria") } == false)
     }
 
     /// With the old accent gone from the settings, the tokens take an accent override like any other color.
