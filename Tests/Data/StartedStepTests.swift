@@ -51,7 +51,7 @@ struct StartedStepTests {
         _ = try await store.create(NoteDraft.subtask(of: "Trip"), named: "Pack")
         let pack = try #require(try await store.load().tasks.first { $0.name == "Pack" })
         _ = try await store.apply([.started(true)], to: pack)
-        await store.mirror(DayMirror(sections: [.init(title: "Day", names: ["Pack", "Trip"])], timed: [:]))
+        try await store.mirror(DayMirror(sections: [.init(title: "Day", names: ["Pack", "Trip"])], timed: [:]))
         let tasks = try await store.load().tasks
         let step = try #require(tasks.first { $0.name == "Pack" })
         #expect(step.projects == ["Trip"])

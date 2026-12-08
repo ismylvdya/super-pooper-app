@@ -109,15 +109,20 @@ struct DayMirror: Equatable, Sendable {
 }
 
 
+/// A store that can move a family to the trash in one operation.
+protocol TaskFamilyDeleting: Sendable {
+    func deleteFamily(_ task: TaskItem) async throws -> TrashedNote?
+}
+
 /// A store whose lines have an order a person sets.
 protocol TaskOrdering: Sendable {
-    func reorder(_ ids: [TaskID]) async throws
+    func reorder(_ ids: [TaskID]) async throws -> [TaskItem]
 }
 
 /// Keeps the store's own look of today in step with the app's.
 protocol DayMirroring: Sendable {
     /// Says where each habit's line stands now; nil when nothing was written.
-    func mirror(_ day: DayMirror) async -> [TaskID: TaskDue]?
+    func mirror(_ day: DayMirror) async throws -> [TaskID: TaskDue]?
     /// Today's look in the file, when it was changed elsewhere since this device last saw it; nil otherwise.
     func changedLook() async -> DayLook?
     /// Today's look in the file as it is, when the file is about today: what its lines say about the habits' times.

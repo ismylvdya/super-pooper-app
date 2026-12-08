@@ -40,14 +40,18 @@ struct DayPoolRows {
         return before + rows + after
     }
 
-    func move(_ newer: [ListSection<DayItem>], model: AppModel, day: LocalDate, savesOrder: Bool) {
+    func sectionChanges(in newer: [ListSection<DayItem>]) -> [(name: String, section: String)] {
         let previous = Dictionary(sections.flatMap { section in section.items.map { ($0.id, section.id) } },
                                   uniquingKeysWith: { first, _ in first })
         let moved = newer.filter { section in sections.contains { $0.id == section.id } }
-        let groups = moved.flatMap { section in
+        return moved.flatMap { section in
             section.items.filter { previous[$0.id] != section.id }.map { ($0.id, section.id) }
         }
-        let order = savesOrder ? moved.flatMap(\.items).map(\.id) : nil
+    }
+
+    func move(_ newer: [ListSection<DayItem>], model: AppModel, day: LocalDate) {
+        let groups = sectionChanges(in: newer)
+        let order = newer.flatMap(\.items).map(\.id)
         Task { await model.relocatePoolRows(groups, order: order, on: day) }
     }
 }

@@ -36,5 +36,6 @@ struct RoutinesScreen: View {
             guard let part = HabitTimeOfDay(rawValue: section.id) else { continue }
             model.updateSettings { $0.habits[keyPath: AppSettings.Habits.routine(part)] = section.items.map(\.id) }
         }
+        Task { await model.reorderTasks(sections.flatMap(\.items).map(\.id)) }
     }
 }

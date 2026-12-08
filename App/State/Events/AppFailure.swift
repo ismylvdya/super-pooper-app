@@ -5,6 +5,7 @@ enum AppFailure: Equatable, Sendable {
     case vaultNotSelected
     case vaultBookmarkInvalid
     case vaultAccessDenied
+    case vaultFile(FileProblem)
     case nameTaken(String)
     case invalidName(String)
     case noteMissing(String)
@@ -24,6 +25,8 @@ enum AppFailure: Equatable, Sendable {
         case TaskStoreError.invalidName(let name): self = .invalidName(name)
         case TaskStoreError.fileMissing(let name): self = .noteMissing(name)
         case TaskStoreError.notConfirmed(let name): self = .writeNotConfirmed(name)
+        case TaskStoreError.notDownloaded(let file): self = .vaultFile(.notDownloaded(file: file))
+        case TaskStoreError.folderMissing(let folder): self = .vaultFile(.tasksFolderMissing(folder))
         case CalendarEditError.eventNotFound: self = .eventNotFound
         case ReminderEditError.reminderNotFound: self = .reminderNotFound
         default: self = .system(domain: (error as NSError).domain, code: (error as NSError).code)

@@ -34,7 +34,7 @@ struct NoteBodyTests {
         await repository.setBodyReadable(false, of: name)
         await model.openBody(of: name)
         await repository.setBodyReadable(true, of: name)
-        await model.sync(announce: true)
+        await model.sync()
         #expect(model.noteBody(name) == .read("Заметка к задаче."))
     }
 

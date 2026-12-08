@@ -19,20 +19,18 @@ extension TaskFileStore {
         for file in snapshot.habits.values {
             guard let line = snapshot.document.openLine(of: file.id), let date = logicalDay(of: line), date < day else { continue }
             guard let (item, schedule) = schedule(of: file, snapshot: snapshot) else { continue }
-            guard let kept = snapshot.document.remove(where: { $0.id == file.id && $0.completed == nil })?.entry else { continue }
-            var carried = kept
-            guard item.habit.showInToday, !isClosed(item, on: date), !schedule.occurs(on: day) else {
-                // No line until the mirror writes one: its subtasks wait beside, naming it.
-                var none: [TaskEntry] = []
-                give([file.id: kept.children], to: &none, document: &snapshot.document)
+            let comesUp = item.habit.showInToday && !isClosed(item, on: day)
+            let occursToday = schedule.occurs(on: day)
+            let carried = comesUp && !occursToday && !isClosed(item, on: date)
+            let first = comesUp && (occursToday || carried) ? day : day.adding(days: 1)
+            let next = carried ? day : schedule.recurrence?.firstDay(onOrAfter: first)
+            guard let next else {
+                removeHabitLine(file.id, from: &snapshot.document)
                 continue
             }
-            carried.date = day
-            carried.time = nil
-            carried.zone = nil
-            carried.alarm = nil
-            carried.isOverdue = true
-            snapshot.document.insert(carried, into: .soon)
+            var replacement = habitLine(file, item: item, date: next, time: carried ? nil : file.reminderTimes.first, isOverdue: carried)
+            replacement.children = line.children
+            snapshot.document.update(id: file.id) { $0 = replacement }
         }
     }
 
@@ -78,21 +76,30 @@ extension TaskFileStore {
 
 extension TaskFileStore: TaskOrdering {
     /// The lines of `ids` take the places they have between them in the order given; every other line stays where it is.
-    func reorder(_ ids: [TaskID]) async throws {
+    func reorder(_ ids: [TaskID]) async throws -> [TaskItem] {
         try await location.withRoot { root in
             var snapshot = try await read(root: root)
-            let wanted = ids.map(\.value)
-            let members = Set(wanted)
+            gatherSubtasks(&snapshot.document, habits: Set(snapshot.habits.keys))
+            let rank = Dictionary(ids.enumerated().map { ($1.value, $0) }, uniquingKeysWith: { first, _ in first })
+
+            func reorderSiblings(_ entries: inout [TaskEntry]) {
+                let places = entries.indices.filter { entries[$0].id.flatMap { rank[$0] } != nil }
+                let ordered = places.map { entries[$0] }.sorted {
+                    ($0.id.flatMap { rank[$0] } ?? .max) < ($1.id.flatMap { rank[$0] } ?? .max)
+                }
+                for (place, entry) in zip(places, ordered) { entries[place] = entry }
+                for index in entries.indices { reorderSiblings(&entries[index].children) }
+            }
+
             for section in snapshot.document.sections.indices {
+                guard let kind = snapshot.document.sections[section].kind, kind != .done, kind != .trash else { continue }
                 for group in snapshot.document.sections[section].groups.indices {
-                    let entries = snapshot.document.sections[section].groups[group].entries
-                    let places = entries.indices.filter { entries[$0].id.map(members.contains) ?? false }
-                    guard places.count > 1 else { continue }
-                    let here = wanted.compactMap { id in entries.first { $0.id == id } }
-                    for (place, entry) in zip(places, here) { snapshot.document.sections[section].groups[group].entries[place] = entry }
+                    reorderSiblings(&snapshot.document.sections[section].groups[group].entries)
                 }
             }
             try write(snapshot.document, root: root)
+            snapshot.indexNames()
+            return items(of: snapshot)
         }
     }
 }

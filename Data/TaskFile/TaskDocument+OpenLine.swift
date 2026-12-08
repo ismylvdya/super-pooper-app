@@ -8,7 +8,7 @@ extension TaskDocument {
     }
 
     /// The item's line: a habit's open one, not its days in Done, which have its id too; with no open one, nothing: its days stand in Done's file.
-    func openLine(of id: String, format: TaskFileFormat) -> OpenLine? {
+    func openLine(of id: String, format: TaskFileFormat, in writtenText: String) -> OpenLine? {
         func find(_ entries: [TaskEntry], where isIt: (TaskEntry) -> Bool) -> TaskEntry? {
             for entry in entries {
                 if entry.id == id, isIt(entry) { return entry }
@@ -27,7 +27,12 @@ extension TaskDocument {
         }
         guard let entry = found(where: { kind, entry in kind != .trash && !(kind == .done && entry.writesID) }) ?? found(where: { _, _ in true }) else { return nil }
         let wanted = entry.line(format: format)
-        let lines = tasksText(format: format).components(separatedBy: "\n")
-        return lines.firstIndex { $0.trimmingCharacters(in: .whitespaces) == wanted }.map { OpenLine(number: $0, name: entry.name) }
+        let lines = writtenText.components(separatedBy: "\n")
+        let exact = lines.firstIndex { $0.trimmingCharacters(in: .whitespaces) == wanted }
+        let index = exact ?? lines.firstIndex { line in
+            let parsed = TaskEntry(line: line.trimmingCharacters(in: .whitespaces), format: format)
+            return parsed?.name == entry.name && (!entry.writesID || parsed?.id == id)
+        }
+        return index.map { OpenLine(number: $0, name: entry.name) }
     }
 }

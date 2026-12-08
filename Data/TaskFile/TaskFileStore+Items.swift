@@ -42,24 +42,21 @@ extension TaskFileStore {
         let target = TaskSection.of(updated, current: place.section)
         let parent = updated.projects.first.flatMap(snapshot.id(ofName:))
         let order = changes.compactMap { change -> Int?? in if case .subtaskOrder(let value) = change { value } else { nil } }.last
-        let day = parent.flatMap { followedDay(of: $0, in: snapshot.document) }
-        // A date taken off a subtask of a dated parent takes it out from under it: there it would just follow again.
-        let goesOut = updated.due == nil && day != nil
-        if target == place.section, parent == place.parent ?? place.tag, order == nil, !(goesOut && place.parent != nil) {
+        // The inherited day is a view of the parent. Only an explicit date edit belongs on this line.
+        if place.entry.date == nil, !changes.contains(where: { $0.field == .due }) { updated.due = nil }
+        if target == place.section, parent == place.parent ?? place.tag, order == nil {
             snapshot.document.update(id: id) { line in
                 line.update(from: updated, format: format)
-                if place.parent != nil { line.leaveDate(to: day) }
             }
             return
         }
         guard var taken = snapshot.document.remove(where: { $0.id == id })?.entry else { throw TaskStoreError.fileMissing(name) }
         taken.update(from: updated, format: format)
+        if target != place.section { collectLinkedChildren(of: &taken, from: &snapshot.document) }
         taken.parent = nil
         if let parent {
-            var nested = taken
-            nested.leaveDate(to: day)
-            if !goesOut, self.place(of: parent, in: snapshot.document)?.section == target,
-               snapshot.document.insert(nested, under: parent, at: order.flatMap { $0 }) { return }
+            if self.place(of: parent, in: snapshot.document)?.section == target,
+               snapshot.document.insert(taken, under: parent, at: order.flatMap { $0 }) { return }
             taken.parent = parent
         }
         snapshot.document.insert(taken, into: target)
@@ -95,18 +92,15 @@ extension TaskFileStore {
             note.id = TaskID(id)
             note.timeEstimate = rules.estimateMinutes(note.timeEstimate)
             let parent = note.projects.first.flatMap(snapshot.id(ofName:))
-            let day = parent.flatMap { followedDay(of: $0, in: snapshot.document) }
             if note.isHabit {
                 // A repeat with no day of its own starts from today: its first day is the nearest one that fits.
                 note.recurrence = note.recurrence.map { $0.startDate == nil ? $0.starting(today()) : $0 }
-                let file = HabitFile(id: id, item: note, parent: parent, note: draft.body)
+                let file = HabitFile(id: id, item: note, parent: nil, note: draft.body)
                 try write(file, root: root)
                 snapshot.habits[id] = file
                 snapshot.indexNames()
                 return habit(of: file, snapshot: snapshot)
             }
-            // A subtask without a date stands on its parent's day, so it goes where the parent is, in today's pool too.
-            if note.due == nil, let day { note.due = TaskDue(day: day) }
             if let parent, place(of: parent, in: snapshot.document)?.entry.inTodayPool == true { note.isInTodayPool = true }
             var entry = TaskEntry(name: final)
             entry.id = id
@@ -115,10 +109,8 @@ extension TaskFileStore {
             entry.note = Self.lines(of: draft.body)
             let target = TaskSection.of(note, current: .soon)
             if let parent {
-                var nested = entry
-                nested.leaveDate(to: day)
                 if place(of: parent, in: snapshot.document)?.section == target,
-                   snapshot.document.insert(nested, under: parent, at: note.subtaskOrder) {
+                   snapshot.document.insert(entry, under: parent, at: note.subtaskOrder) {
                     try write(snapshot.document, root: root)
                     snapshot.indexNames()
                     return try current(id: id, name: final, snapshot: snapshot)
@@ -239,7 +231,7 @@ extension TaskFileStore {
             taken.completed = nil
             taken.id = TaskLineIDs.open(taken.name)
             snapshot.document.insert(taken, into: .soon)
-            try write(snapshot.document, root: root)
+            try write(snapshot.document, root: root, activeFirst: true)
             snapshot.indexNames()
             return try current(id: TaskLineIDs.open(taken.name), name: taken.name, snapshot: snapshot)
         }

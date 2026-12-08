@@ -19,6 +19,7 @@ final class DerivedStatePublisher {
     private let notifications: NotificationScheduling
     private let alarms: AlarmScheduling
     private let mirroring: DayMirroring?
+    private let appEvents: AppEventSink
     private let queue = NotificationQueue()
     /// Alarms stopped with their slider whose notification is still to be shown (key and day), right away by the next plan.
     private var stoppedAlarms: [NotificationSnooze] = []
@@ -26,7 +27,7 @@ final class DerivedStatePublisher {
     private var plans: [Int: CachedPlan] = [:]
 
     init(config: AppConfig, tasks: TaskState, day: DayStateController, sections: DaySectionsController, sources: SourcesController,
-         settings: SettingsController, services: AppServices) {
+         settings: SettingsController, services: AppServices, appEvents: AppEventSink) {
         self.config = config
         self.tasks = tasks
         self.day = day
@@ -40,6 +41,7 @@ final class DerivedStatePublisher {
         notifications = services.notifications
         alarms = services.alarms
         mirroring = services.mirroring
+        self.appEvents = appEvents
     }
 
     /// Today (`dayOffset` 0) or another day browsed on Today.
@@ -74,11 +76,11 @@ final class DerivedStatePublisher {
         }
         widgets.reloadAll()
         queue.schedulePlan { [weak self] in await self?.reschedule(context: context) }
-        mirrorToday()
+        await mirrorToday()
     }
 
     /// The store's file looks as today does (`DayMirroring`).
-    private func mirrorToday() {
+    private func mirrorToday() async {
         guard let mirroring else { return }
         let plan = plan(at: day.clock.now)
         let sections = plan.sections.map { section in
@@ -93,9 +95,12 @@ final class DerivedStatePublisher {
             }
         }
         let mirror = DayMirror(sections: sections, timed: timed, skipped: day.skippedNames)
-        Task {
-            // A habit closed today has its line on its next day now, and that day's pool shows it.
-            if let lines = await mirroring.mirror(mirror) { tasks.setNextLines(lines) }
+        do {
+            if let lines = try await mirroring.mirror(mirror) { tasks.setNextLines(lines) }
+        } catch VaultAccessError.notSelected {
+            // No vault is expected during onboarding.
+        } catch {
+            appEvents.send(.failure(AppFailure(error)))
         }
     }
 

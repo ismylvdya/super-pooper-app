@@ -17,6 +17,15 @@ struct DateTextTests {
         #expect(DueText.format(TaskDue("2026-11-06T09:00"), context: context) == L10n.format("due.dayAndTime", "Nov 6", "09:00"))
     }
 
+
+    @Test func relativeDatesNameTheLogicalDayBeforeThree() {
+        let midnight = TestCalendar.context("2026-10-21", "00:30")
+        let after = TestCalendar.context("2026-10-21", "03:00")
+        #expect(DueText.format(TaskDue("2026-10-20"), context: midnight) == "Today (Oct 20)")
+        #expect(DueText.format(TaskDue("2026-10-21"), context: midnight) == "Tomorrow (Oct 21)")
+        #expect(DueText.format(TaskDue("2026-10-21"), context: after) == "Tomorrow")
+    }
+
     @Test func aDayIsFormattedAsItsOwnDateInAnyZone() {
         for zone in ["Pacific/Kiritimati", "Asia/Jakarta", "Europe/Belgrade", "America/New_York", "Pacific/Pago_Pago"] {
             let calendar = TestCalendar.calendar(in: zone)

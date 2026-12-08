@@ -173,16 +173,11 @@ final class NoteCommands {
         }
         do {
             let created = try await store.create(draft, named: name)
-            tasks.written(created)
+            tasks.created(created)
             for subtask in draft.subtasks.map({ $0.trimmingCharacters(in: .whitespacesAndNewlines) }) where !subtask.isEmpty {
                 try await createSubtask(subtask, of: created)
             }
             if let order = placement?.listOrder(named: created.name) {
-                // A new line stands last in its list: from there it takes the spot it was dropped at.
-                if var made = tasks.task(named: created.name) {
-                    made.storeOrder = (order.compactMap { tasks.task(named: $0)?.storeOrder }.max() ?? 0) + 1
-                    tasks.replace(made)
-                }
                 await reorderTasks(order)
             } else if let placement {
                 await placements.place(created.name, at: placement)
@@ -212,20 +207,8 @@ final class NoteCommands {
         await writer.reorder(names)
     }
 
-    /// A subtask dragged onto another one on the parent's page takes its place; the list (and the pool) shows the new
-    /// order at once, the places are written to the subtasks after.
-    func moveSubtask(_ name: String, onto target: String, of parent: String) {
-        for (subtask, place) in SubtaskOrder.moving(name, onto: target, in: tasks.subtasks(of: parent)) {
-            guard let seen = tasks.task(named: subtask) else { continue }
-            tasks.replace(seen.applying([.subtaskOrder(place)]))
-            // Written as read before, so the new place is not taken for a change made elsewhere.
-            Task { await writer.write(seen, [.subtaskOrder(place)]) }
-        }
-        Task { await derived.publish() }
-    }
-
     private func createSubtask(_ name: String, of parent: TaskItem) async throws {
-        tasks.written(try await store.create(.subtask(of: parent), named: name))
+        tasks.created(try await store.create(.subtask(of: parent), named: name))
     }
 
     // MARK: - Rename and delete
@@ -239,9 +222,14 @@ final class NoteCommands {
         var trashed: [TrashedNote]? = []
         do {
             try await backups.backup(notes, reason: "delete")
-            for note in notes {
-                if let place = try await store.delete(note) { trashed?.append(place) }
-                tasks.remove(note)
+            if let familyStore = store as? TaskFamilyDeleting {
+                if let place = try await familyStore.deleteFamily(task) { trashed?.append(place) }
+                notes.forEach(tasks.remove)
+            } else {
+                for note in notes {
+                    if let place = try await store.delete(note) { trashed?.append(place) }
+                    tasks.remove(note)
+                }
             }
             sections.forget(notes.map(\.name))
             if announcing { appEvents.send(.deleted(task.name)) }

@@ -18,8 +18,12 @@ enum TodayPool {
     /// What the day's turn of `today` puts the mark on, by name: `isDue` for each task, the waiting steps and what the
     /// review planned the day before kept out (`isNotTomorrow`) left out.
     static func dayTurn(_ tasks: [TaskItem], today: LocalDate, boundary: LocalTime) -> Set<String> {
-        let waiting = TaskSteps.waiting(in: tasks)
-        return Set(tasks.filter { !$0.isNotTomorrow && isDue($0, today: today, boundary: boundary, waiting: waiting) }.map(\.name))
+        let steps = TaskSteps.plan(in: tasks)
+        let families = TaskFamilies(tasks)
+        return Set(tasks.filter { task in
+            (steps.projectOf[task.name] != nil || families.placementOwner(of: task) == nil)
+                && !task.isNotTomorrow && isDue(task, today: today, boundary: boundary, waiting: steps.waiting)
+        }.map(\.name))
     }
 
     /// Kept out of tomorrow's pool in the review planned today: what tomorrow's turn would bring that is marked so.
@@ -37,12 +41,6 @@ enum TodayPool {
             if task.isInTodayPool { task.status = .thisWeek }
             return task
         }
-    }
-
-    /// A task taken out of today's pool or brought into it takes its open subtasks along, all the way down: they stand
-    /// under it there. The ones that already are where it goes need nothing.
-    static func following(_ parent: TaskItem, into inPool: Bool, in tasks: [TaskItem]) -> [String] {
-        SubtaskCascade.subtasks(of: parent, in: tasks, change: .completion).filter { $0.isInTodayPool != inPool }.map(\.name)
     }
 
     /// The task as an edit leaves it: a date set to today or earlier brings it into the pool (a time today puts it on the

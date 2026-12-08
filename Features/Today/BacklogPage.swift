@@ -33,7 +33,7 @@ struct BacklogPage: View {
                         dropIn: dropIn, onDropIn: newItemDropped, space: carry?.space, name: list.id,
                         features: .tasksPool.union(.nesting),
                         onTap: { handler.run(registry.definition(.open), taskName: $0.id) },
-                        onRefresh: { await model.sync(announce: true) }) { row($0) }
+                        onRefresh: { await model.sync() }) { row($0) }
             .engineNewItem(dropIn, owner: "backlog.\(list.id)") { router.takesNewItemOnTasks }
             .overlay(alignment: .top) {
                 if rows.isEmpty {
@@ -81,10 +81,7 @@ struct BacklogPage: View {
 
     private func row(_ item: DayItem) -> ListRowContent {
         let started = item.task.isStarted
-        return ListRowContent(title: item.task.name, chips: RowChip.chips(for: item, order: chipOrder).map { chip in
-            ListChip(kind: chip.kind.rawValue, content: .icon(.app(icons[chip.look.icon])),
-                     color: ThemeColor(UIColor(tokens.color(of: chip.look, onFill: item.task.isHighPriority))))
-        }, icon: started ? .app(icons[.started]) : nil, iconColor: started ? ThemeColor(tokens.uiColor(.started)) : nil, iconGap: ListTheme.taskIconGap(started: started), overline: item.project)
+        return ListRowContent(title: item.task.name, chips: RowChip.listChips(for: item, order: chipOrder, icons: icons, tokens: tokens), icon: started ? .app(icons[.started]) : nil, iconColor: started ? ThemeColor(tokens.uiColor(.started)) : nil, iconGap: ListTheme.taskIconGap(started: started), overline: item.project)
     }
 
     /// The "+" let go: under the row above (the right part), or at its spot of the list.

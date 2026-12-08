@@ -13,6 +13,7 @@ struct DayRules: Codable, Hashable, Sendable {
     /// The evening and overnight window for turning the day early, on the phone's clock.
     var earlyDayTurnFrom: LocalTime
     var earlyDayTurnUntil: LocalTime
+    var relativeDateUntil: LocalTime
 
     func earlyDayTurnTarget(in context: DayContext) -> LocalDate? {
         let time = LocalTime(context.now, in: context.calendar)

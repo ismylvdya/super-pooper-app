@@ -11,7 +11,7 @@ struct SubtaskNestingTests {
 
     @Test func subtasksFollowTheirParentIndented() {
         let plan = DayScenario(tasks: [boxes, other, van, parent]).build()
-        #expect(plan.poolNames == ["Pay rent", "Move flat", "Book a van", "Buy boxes"])
+        #expect(plan.poolNames == ["Pay rent", "Move flat", "Buy boxes", "Book a van"])
         #expect(plan.pool.map(\.depth) == [0, 0, 1, 1])
         #expect(plan.pool.map(\.hasSubtasks) == [false, true, false, false])
     }
@@ -20,6 +20,20 @@ struct SubtaskNestingTests {
         var scenario = DayScenario(tasks: [boxes, other, van, parent])
         scenario.manualOrder = ["Buy boxes", "Pay rent", "Book a van", "Move flat"]
         #expect(scenario.build().poolNames == ["Pay rent", "Move flat", "Buy boxes", "Book a van"])
+    }
+
+
+    @Test func finishingAHabitHidesItsFamilyForTheDayAndKeepsChildMarks() {
+        let habit = makeHabit("Practice", status: .habit)
+        let child = makeTask("Find the book") { $0.projects = [habit.name] }
+        let today = TestCalendar.context().today
+        #expect(DayScenario(tasks: [habit, child]).build().poolNames == [habit.name, child.name])
+
+        let marked = habit.applying([.mark(.done, on: today)])
+        #expect(DayScenario(tasks: [marked, child]).build().pool.isEmpty)
+        #expect(child.status == .thisWeek)
+        let tomorrow = TestCalendar.context("2026-10-22", "12:00")
+        #expect(DayScenario(tasks: [marked, child]).build(at: tomorrow).poolNames == [habit.name, child.name])
     }
 
     @Test func aSubtaskWhoseParentIsElsewhereStaysWhereItIs() {

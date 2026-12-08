@@ -11,7 +11,6 @@ struct FeatureFlags: Codable, Hashable, Sendable {
     var problemBadge: Bool
     var backups: Bool
     var haptics: Bool
-    var syncBanner: Bool
     var archive: Bool
     var backgroundRefresh: Bool
     /// Done tasks move to the done folder as soon as they are done (`DoneFiling`).

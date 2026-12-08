@@ -5,15 +5,25 @@ import SwiftUI
 struct MoreMenu<Content: View>: View {
     @Environment(\.tokens) private var tokens
     @Environment(\.icons) private var icons
+    @Environment(\.vaultSyncInProgress) private var syncInProgress
     var accessibilityID = "more"
     @ViewBuilder let content: () -> Content
 
     var body: some View {
-        Menu { content() } label: { Image(systemName: icons[.more]) }
-            .tint(tokens.color(.accent))
-            .accessibilityLabel(Text("common.more"))
-            .accessibilityIdentifier(accessibilityID)
+        if syncInProgress {
+            ProgressView()
+                .accessibilityLabel(Text("sync.inProgress"))
+        } else {
+            Menu { content() } label: { Image(systemName: icons[.more]) }
+                .tint(tokens.color(.accent))
+                .accessibilityLabel(Text("common.more"))
+                .accessibilityIdentifier(accessibilityID)
+        }
     }
+}
+
+extension EnvironmentValues {
+    @Entry var vaultSyncInProgress = false
 }
 
 /// A menu keeps template icons bright on disabled rows. Give the unavailable icon the same dim color as its title.

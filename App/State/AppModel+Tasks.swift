@@ -177,9 +177,6 @@ extension AppModel {
 
     func reorderTasks(_ names: [String]) async { await parts.notes.reorderTasks(names) }
     func addSubtask(_ name: String, to parent: String) async { await parts.notes.addSubtask(name, to: parent) }
-    func moveSubtask(_ name: String, onto target: String, of parent: String) {
-        parts.notes.moveSubtask(name, onto: target, of: parent)
-    }
 
     // MARK: - Text
 

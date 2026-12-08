@@ -16,7 +16,7 @@ struct DebugSettingsSection: View {
                         $0.sources.anchorCalendarIDs = [sources.calendarID]
                         $0.sources.reminderListIDs = [sources.reminderListID]
                     }
-                    await model.sync(announce: true)
+                    await model.sync()
                 }
             } label: {
                 PlateRow(icon: .debugSeed, title: "settings.debug.seed")

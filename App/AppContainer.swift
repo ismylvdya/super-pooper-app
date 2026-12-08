@@ -50,8 +50,10 @@ final class AppContainer {
         }
         let clock = launch.clock(calendar: calendar.current)
 
-        let vaultLocation: VaultLocating = launch.vaultURL().map(FixedVaultLocation.init(url:))
+        let location: VaultLocating = launch.vaultURL().map(FixedVaultLocation.init(url:))
             ?? BookmarkVaultLocation(store: shared)
+        let activity = VaultActivity()
+        let vaultLocation = TrackedVaultLocation(base: location, activity: activity)
         let settingsStore = SettingsStore(store: shared, defaults: config.defaultSettings)
         let dayStateStore = DayStateStore(store: shared)
         let fileSystem = CoordinatedFileSystem()
@@ -101,7 +103,7 @@ final class AppContainer {
                                          styleKey: {
                                              let settings = settingsStore.load()
                                              return [settings.notifications.alarmSnoozeText, settings.notifications.alarmSnoozeIcon, settings.colors["alarmButton"] ?? "", settings.colors["alarmButtonText"] ?? ""].joined(separator: "|")
-                                         }))
+                                         }), vaultActivity: activity)
 
         let banners = BannerCenter()
         self.banners = banners
@@ -155,7 +157,7 @@ final class AppContainer {
             _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .provisional])
         }
         #endif
-        await model.sync(announce: false)
+        await model.sync()
         await signingReminder.schedule(now: model.clock.now)
         // The settings note read by the sync must not undo what the launch asked for.
         applyLaunchOverrides()

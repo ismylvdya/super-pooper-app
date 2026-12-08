@@ -22,8 +22,8 @@ final class SyncService: SettingsObserver {
     @ObservationIgnored private let appEvents: AppEventSink
     @ObservationIgnored private let dayCommands: DayCommands
     @ObservationIgnored private var running: Task<Void, Never>?
-    /// Another sync was asked for while one runs (`true`: with the banner).
-    @ObservationIgnored private var again: Bool?
+    /// Another sync was asked for while one runs.
+    @ObservationIgnored private var again = false
 
     init(config: AppConfig, services: AppServices, tasks: TaskState, settings: SettingsController, day: DayStateController,
          sources: SourcesController, writer: NoteWriter, texts: NoteTextEditor, derived: DerivedStatePublisher,
@@ -43,28 +43,26 @@ final class SyncService: SettingsObserver {
     }
 
     /// Another sync waits for the running one.
-    var isSyncQueued: Bool { again != nil }
+    var isSyncQueued: Bool { again }
 
     /// A vault folder is chosen (it may still be loading).
     var hasVault: Bool { services.vault.hasVault }
     var vaultName: String? { services.vault.displayName }
 
-    /// `announce` reports what changed (pull-to-refresh). A call while a sync runs does not start a second one in
-    /// parallel: the running sync reads everything once more when it is done (the vault or settings may have changed
-    /// since it started), and the call waits for that.
-    func sync(announce: Bool) async {
+    /// A call during sync waits for the running sync and one pass over the updated vault and settings.
+    func sync() async {
         if let running {
-            again = (again ?? false) || announce
+            again = true
             await running.value
             return
         }
         let task = Task {
-            var next: Bool? = announce
-            while let current = next {
-                again = nil
-                await performSync(announce: current)
-                next = again
-            }
+            isSyncing = true
+            defer { isSyncing = false }
+            repeat {
+                again = false
+                await performSync()
+            } while again
         }
         running = task
         await task.value
@@ -72,7 +70,7 @@ final class SyncService: SettingsObserver {
     }
 
     func ensureLoaded() async {
-        if !hasLoaded { await sync(announce: false) }
+        if !hasLoaded { await sync() }
     }
 
     var canSimulateDayTurn: Bool {
@@ -90,7 +88,7 @@ final class SyncService: SettingsObserver {
             appEvents.send(.failure(AppFailure(error)))
             return
         }
-        await sync(announce: false)
+        await sync()
         if tasks.vaultState == .ready && tasks.fileProblems.isEmpty {
             day.markReviewShown()
             appEvents.send(.dayTurnSimulated)
@@ -106,21 +104,21 @@ final class SyncService: SettingsObserver {
         guard wait > 0 else { return }
         try? await Task.sleep(for: .seconds(wait))
         guard !Task.isCancelled else { return }
-        await sync(announce: false)
+        await sync()
     }
 
     /// The phone moved to another time zone or its clock jumped: the day is worked out again in the calendar as it is
     /// now, and the widgets and the notifications follow (a full sync, as at launch).
     func timeDidChange() async {
         day.refreshCalendar()
-        await sync(announce: false)
+        await sync()
     }
 
     func selectVault(_ url: URL) async {
         SyncLog.logger.info("vault selected: \(url.path, privacy: .public)")
         do {
             try services.vault.select(url)
-            await sync(announce: true)
+            await sync()
             if tasks.chosenFolder.isWholeVault { appEvents.send(.wholeVaultChosen) }
         } catch {
             SyncLog.logger.error("vault selection failed: \(String(describing: error), privacy: .public)")
@@ -134,7 +132,7 @@ final class SyncService: SettingsObserver {
     func settingsDidChange(from old: AppSettings) async {
         let new = settings.settings
         if old.sources != new.sources { await sources.refresh() }
-        if old.vault != new.vault { await sync(announce: false) }
+        if old.vault != new.vault { await sync() }
         day.rollDayIfNeeded()
         if new.replansDay(comparedTo: old) {
             await derived.publish()
@@ -143,15 +141,13 @@ final class SyncService: SettingsObserver {
         }
     }
 
-    private func performSync(announce: Bool) async {
-        isSyncing = true
-        defer { isSyncing = false }
+    private func performSync() async {
         // The scan and the calendars read the folder and the lists from the settings file.
         settings.writeWaiting()
         day.rollDayIfNeeded()
 
-        let previousTasks = tasks.tasks
-        var report = SyncReport()
+        var conflicts: [String] = []
+        var promoted: [String] = []
         var scanFailed = false
         let started = Date()
         if services.vault.hasVault {
@@ -161,14 +157,26 @@ final class SyncService: SettingsObserver {
                 let result = try await services.tasks.load()
                 SyncLog.logger.info("vault scan: \(result.tasks.count) tasks in \(Date().timeIntervalSince(started), format: .fixed(precision: 2)) s")
                 tasks.setScanResult(result)
-                await takeInChangedLook()
+                if let problem = result.fileProblems.first {
+                    appEvents.send(.failure(.vaultFile(problem)))
+                    scanFailed = true
+                }
                 if let folder = services.folder { tasks.setChosenFolder(await folder.chosenFolder()) }
-                await settings.syncWithVaultNote()
-                report.conflicts = result.conflicted
-                if config.flags.autoPromote { report.promoted = await autoPromote() }
-                await writer.fileAwayDoneTasks()
+                if !scanFailed {
+                    await takeInChangedLook()
+                    do {
+                        try await settings.syncWithVaultNote()
+                    } catch {
+                        appEvents.send(.failure(AppFailure(error)))
+                    }
+                    conflicts = result.conflicted
+                    if config.flags.autoPromote { promoted = await autoPromote() }
+                    await writer.fileAwayDoneTasks()
+                }
             } catch {
-                tasks.setVaultState(.failed(AppFailure(error)))
+                let failure = AppFailure(error)
+                tasks.setVaultState(.failed(failure))
+                appEvents.send(.failure(failure))
                 scanFailed = true
             }
         } else {
@@ -177,17 +185,13 @@ final class SyncService: SettingsObserver {
         await sources.refresh()
         SyncLog.logger.info("sources ready after \(Date().timeIntervalSince(started), format: .fixed(precision: 2)) s")
 
-        if hasLoaded {
-            let diff = SyncReport(old: previousTasks, new: tasks.tasks)
-            report.added = diff.added
-            report.changed = diff.changed
-            report.removed = diff.removed
-        }
         hasLoaded = true
         // A vault that could not be read this time leaves the notifications and the widgets as they were.
         if !scanFailed { await derived.publish() }
         let problems = derived.problemCount
-        tell(report, announce: announce, newProblems: day.announceProblems(problems), problems: problems)
+        if !conflicts.isEmpty { appEvents.send(.conflictsFound(conflicts)) }
+        if !promoted.isEmpty { appEvents.send(.promoted(promoted)) }
+        if day.announceProblems(problems), config.flags.problemBadge { appEvents.send(.problemsFound(problems)) }
         await texts.reopenUnavailable()
     }
 
@@ -217,14 +221,5 @@ final class SyncService: SettingsObserver {
             promoted.append(task.name)
         }
         return promoted
-    }
-
-    private func tell(_ report: SyncReport, announce: Bool, newProblems: Bool, problems: Int) {
-        if !report.conflicts.isEmpty { appEvents.send(.conflictsFound(report.conflicts)) }
-        if !report.promoted.isEmpty { appEvents.send(.promoted(report.promoted)) }
-        if announce, config.flags.syncBanner {
-            appEvents.send(.synced(added: report.added.count, changed: report.changed.count, removed: report.removed.count))
-        }
-        if newProblems, config.flags.problemBadge { appEvents.send(.problemsFound(problems)) }
     }
 }

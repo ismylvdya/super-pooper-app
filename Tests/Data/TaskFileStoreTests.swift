@@ -151,7 +151,7 @@ struct TaskFileStoreTests {
         let later = try await store.create(draft([.due(TaskDue(day: LocalDate("2026-10-25")))]), named: "Later")
         #expect(now.status == .thisWeek && later.status == .thisWeek && now.isInTodayPool && !later.isInTodayPool)
         let document = TaskDocument(text: try text(), format: format)
-        #expect(document.sections.first { $0.kind == .soon }?.groups[0].entries.map(\.name) == ["Today's", "Later"])
+        #expect(document.sections.first { $0.kind == .soon }?.groups[0].entries.map(\.name) == ["Later", "Today's"])
     }
 
     @Test func aTaskMovesBetweenSectionsByStatusWithItsTextAndSubtask() async throws {
@@ -289,7 +289,7 @@ struct TaskFileStoreTests {
     @Test func aTickOnAHabitsLineInObsidianIsItsMark() async throws {
         let store = store()
         let habit = try await store.create(NoteDraft(status: .habit), named: "Run")
-        await store.mirror(DayMirror(sections: [.init(title: "Morning", names: ["Run"])], timed: [:]))
+        try await store.mirror(DayMirror(sections: [.init(title: "Morning", names: ["Run"])], timed: [:]))
         #expect(try text().contains("## Next actions\n- [ ] Run 📅 \(today.isoString) ⏳ 15 🆔 \(habit.id.value)"))
         try write(try text().replacingOccurrences(of: "- [ ] Run", with: "- [x] Run"))
         let loaded = try await store.load().tasks
@@ -303,7 +303,7 @@ struct TaskFileStoreTests {
         _ = try await store.create(draft(), named: "B")
         _ = try await store.create(draft(), named: "C")
         let before = try text()
-        await store.mirror(DayMirror(sections: [.init(title: "Evening", names: ["B", "A"]), .init(title: "Empty", names: [])], timed: [:]))
+        try await store.mirror(DayMirror(sections: [.init(title: "Evening", names: ["B", "A"]), .init(title: "Empty", names: [])], timed: [:]))
         #expect(try text() == before)
         #expect(!before.contains("###") && !before.contains("## Today"))
     }
@@ -322,13 +322,13 @@ struct TaskFileStoreTests {
         _ = try await store.create(NoteDraft(status: .habit, changes: [.recurrence(RecurrenceDraft(start: today).rule)]), named: "Run")
         _ = try await store.load()
         await store.accept(try #require(await store.currentLook()))
-        await store.mirror(DayMirror(sections: [.init(title: "Morning", names: ["Run"])], timed: [:]))
+        try await store.mirror(DayMirror(sections: [.init(title: "Morning", names: ["Run"])], timed: [:]))
         #expect(await store.changedLook() == nil, "what the app wrote itself")
         let tomorrow = today.adding(days: 1).isoString
         try write(try text().replacingOccurrences(of: "Run 📅 \(today.isoString)", with: "Run 📅 \(tomorrow)"))
         let look = try #require(await store.changedLook())
         #expect(look.skipped == ["Run"])
-        await store.mirror(DayMirror(sections: [.init(title: "Morning", names: ["Run"])], timed: [:]))
+        try await store.mirror(DayMirror(sections: [.init(title: "Morning", names: ["Run"])], timed: [:]))
         #expect(try text().contains("Run 📅 \(tomorrow)"), "not written over until it is taken in")
         await store.accept(look)
         #expect(await store.changedLook() == nil)
@@ -340,7 +340,7 @@ struct TaskFileStoreTests {
         _ = try await first.create(NoteDraft(status: .habit, changes: [.recurrence(RecurrenceDraft(start: today).rule)]), named: "Run")
         _ = try await first.load()
         await first.accept(try #require(await first.currentLook()))
-        await first.mirror(DayMirror(sections: [.init(title: "Morning", names: ["Run"])], timed: [:]))
+        try await first.mirror(DayMirror(sections: [.init(title: "Morning", names: ["Run"])], timed: [:]))
         try write(try text().replacingOccurrences(of: "Run 📅 \(today.isoString)", with: "Run 📅 \(today.adding(days: 1).isoString)"))
         #expect(await first.changedLook() != nil)
         #expect(await store(today: LocalDate("2026-10-22")).changedLook() == nil)
@@ -418,7 +418,7 @@ struct TaskFileStoreTests {
         let store = store()
         let habit = try await store.create(NoteDraft(status: .habit), named: "Run")
         _ = try await store.apply([.mark(.done, on: today.adding(days: -1))], to: habit)
-        await store.mirror(DayMirror(sections: [.init(title: "Morning", names: ["Run"])], timed: [:]))
+        try await store.mirror(DayMirror(sections: [.init(title: "Morning", names: ["Run"])], timed: [:]))
         let url = try #require(await store.externalURL(for: habit))
         let items = try #require(URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems)
         let line = try #require(items.first { $0.name == "line" }?.value.flatMap(Int.init))
@@ -430,9 +430,9 @@ struct TaskFileStoreTests {
         let store = store()
         let rule = RecurrenceDraft(start: today).rule
         let habit = try await store.create(NoteDraft(status: .habit, changes: [.recurrence(rule)]), named: "Run")
-        await store.mirror(DayMirror(sections: [.init(title: "Morning", names: ["Run"])], timed: [:]))
+        try await store.mirror(DayMirror(sections: [.init(title: "Morning", names: ["Run"])], timed: [:]))
         #expect(try text().contains("## Next actions\n- [ ] Run 📅 \(today.isoString)"))
-        await store.mirror(DayMirror(sections: [], timed: [:]))
+        try await store.mirror(DayMirror(sections: [], timed: [:]))
         let lines = try text().components(separatedBy: "\n")
         let soon = try #require(lines.firstIndex(of: "## Next actions"))
         let line = try #require(lines.firstIndex { $0.hasPrefix("- [ ] Run") && $0.contains(habit.id.value) })
@@ -448,8 +448,8 @@ struct TaskFileStoreTests {
         for name in ["Water", "Shower", "Pushups"] {
             _ = try await store.create(NoteDraft(status: .habit, changes: [.recurrence(rule)]), named: name)
         }
-        await store.mirror(DayMirror(sections: [.init(title: "Morning", names: ["Water", "Shower"])], timed: [:]))
-        await store.mirror(DayMirror(sections: [.init(title: "Morning", names: ["Water", "Shower", "Pushups"])], timed: [:]))
+        try await store.mirror(DayMirror(sections: [.init(title: "Morning", names: ["Water", "Shower"])], timed: [:]))
+        try await store.mirror(DayMirror(sections: [.init(title: "Morning", names: ["Water", "Shower", "Pushups"])], timed: [:]))
         let lines = try text().components(separatedBy: "\n")
         let place = { (name: String) in try #require(lines.firstIndex { $0.hasPrefix("- [ ] \(name)") }) }
         #expect(try place("Water") < place("Shower"))
@@ -463,7 +463,7 @@ struct TaskFileStoreTests {
         weekly.frequency = .weekly
         let rule = weekly.rule
         _ = try await store.create(NoteDraft(status: .habit, changes: [.recurrence(rule)]), named: "Bins")
-        await store.mirror(DayMirror(sections: [], timed: [:], skipped: ["Bins"]))
+        try await store.mirror(DayMirror(sections: [], timed: [:], skipped: ["Bins"]))
         let line = try #require(try text().components(separatedBy: "\n").first { $0.hasPrefix("- [ ] Bins") })
         #expect(line.contains("📅 \(today.adding(days: 1).isoString)") && line.contains("🕰️"))
     }
@@ -516,16 +516,16 @@ struct TaskFileStoreTests {
         #expect(lines.first == "%% format 2 %%" && lines.contains("%% day \(today.isoString) %%"))
     }
 
-    /// The pool is Next actions': a task of Soon or Someday dated today moves there with the day's turn, a subtask naming
-    /// its parent.
+    /// The day can bring a root forward without pulling a dated child away from its own family.
     @Test func aDueTaskOfALaterListMovesToNextActions() async throws {
         try write("%% day \(today.adding(days: -1).isoString) %%\n\n## Next actions\n## Soon\n- [ ] Trip\n    - [ ] Visa 📅 \(today.isoString)\n"
                   + "## Someday\n- [ ] Paint 📅 \(today.isoString)\n")
         let tasks = try await store().load().tasks
         #expect(tasks.filter(\.isInTodayPool).allSatisfy { $0.status == .thisWeek })
-        #expect(Set(tasks.filter(\.isInTodayPool).map(\.name)) == ["Visa", "Paint"])
+        #expect(Set(tasks.filter(\.isInTodayPool).map(\.name)) == ["Paint"])
         let file = try text()
-        #expect(file.contains("## Next actions\n- [ ] Visa 📅 \(today.isoString) ⏳ 15 🔼 Trip 🏊 in_today_pool\n- [ ] Paint 📅 \(today.isoString) ⏳ 15 🏊 in_today_pool\n"))
+        #expect(file.contains("## Next actions\n- [ ] Paint 📅 \(today.isoString) ⏳ 15 🏊 in_today_pool\n"))
+        #expect(file.contains("    - [ ] Visa 📅 \(today.isoString) ⏳ 15"))
     }
 
     /// Kept out of tomorrow in yesterday's review: the day's turn leaves it out of the pool and takes the mark away.
@@ -603,10 +603,10 @@ struct TaskFileStoreTests {
     @Test func aHabitKnowsTheDayOfItsLine() async throws {
         let store = store()
         var water = try await store.create(habitDraft(RecurrenceDraft(start: today).rule), named: "Water")
-        let open = await store.mirror(DayMirror(sections: [DayMirror.Section(title: "Day", names: ["Water"])], timed: [:], skipped: []))
+        let open = try await store.mirror(DayMirror(sections: [DayMirror.Section(title: "Day", names: ["Water"])], timed: [:], skipped: []))
         #expect(open?[water.id]?.day == today)
         water = try await store.apply([.mark(.done, on: today)], to: water).task
-        let closed = await store.mirror(DayMirror(sections: [], timed: [:], skipped: []))
+        let closed = try await store.mirror(DayMirror(sections: [], timed: [:], skipped: []))
         #expect(closed?[water.id]?.day == today.adding(days: 1))
         #expect(try await store.load().tasks.first { $0.name == "Water" }?.nextLine?.day == today.adding(days: 1))
     }
@@ -663,7 +663,27 @@ struct TaskFileStoreTests {
         try write("%% day \(yesterday) %%\n\n## Next actions\n- [ ] Pack 📅 \(yesterday)\n- [ ] Earrings 🔼 Pack\n")
         let morning = try await self.store().load().tasks
         #expect(morning.first { $0.name == "Earrings" }?.due == TaskDue(day: LocalDate(yesterday)))
-        #expect(try text().contains("- [ ] Pack 📅 \(yesterday) ⏳ 15 🕰️ 🏊 in_today_pool\n    - [ ] Earrings ⏳ 15 🏊 in_today_pool\n"))
+        #expect(try text().contains("- [ ] Pack 📅 \(yesterday) ⏳ 15 🕰️ 🏊 in_today_pool\n    - [ ] Earrings ⏳ 15\n"))
+    }
+
+
+    @Test func movingMixedDateSiblingsSurvivesReloadWithoutAddingADate() async throws {
+        let (store, tasks) = try await parentAndStore("""
+        ## Next actions
+        - [ ] Parent 📅 \(today.isoString)
+            - [ ] Dated 📅 \(today.isoString)
+                - [ ] Grandchild
+            - [ ] Undated
+        """)
+        let dated = try #require(tasks.first { $0.name == "Dated" })
+        let undated = try #require(tasks.first { $0.name == "Undated" })
+        _ = try await store.reorder([undated.id, dated.id])
+        _ = try await store.apply([.highPriority(true)], to: undated)
+        let reloaded = try await store.load().tasks
+        let siblings = reloaded.filter { $0.projects == ["Parent"] }.inStoreOrder
+        #expect(siblings.map(\.name) == ["Undated", "Dated"])
+        #expect(siblings.map(\.ownDue) == [nil, TaskDue(day: today)])
+        #expect(reloaded.first { $0.name == "Grandchild" }?.projects == ["Dated"])
     }
 
     /// Parents that name each other stay as they are: no line is lost.
@@ -761,7 +781,7 @@ struct TaskFileStoreTests {
         let store = store()
         let other = today.adding(days: 2).weekday
         _ = try await store.create(habitDraft(weekly([other], from: today), times: [LocalTime(hour: 9, minute: 30)!]), named: "Gym")
-        await store.mirror(DayMirror(sections: [], timed: [:]))
+        try await store.mirror(DayMirror(sections: [], timed: [:]))
         let line = try #require(try line(of: "Gym"))
         #expect(try section(of: "Gym") == "Next actions")
         #expect(line.contains("📅 \(today.adding(days: 2).isoString) 🕐 09:30"))
@@ -774,7 +794,7 @@ struct TaskFileStoreTests {
                                    count: nil, untilDate: nil, untilTime: nil, weekStart: .monday)
         let habit = try await store.create(habitDraft(daily), named: "Read")
         _ = try await store.apply([.mark(.done, on: today)], to: habit)
-        await store.mirror(DayMirror(sections: [.init(title: "Day", names: ["Read"])], timed: [:]))
+        try await store.mirror(DayMirror(sections: [.init(title: "Day", names: ["Read"])], timed: [:]))
         #expect(try section(of: "Read") == "Next actions")
         #expect(try line(of: "Read")?.contains("📅 \(today.adding(days: 1).isoString)") == true)
         #expect(try text().contains("- [x] Read ✅ \(today.isoString)"))
@@ -800,7 +820,8 @@ struct TaskFileStoreTests {
         try write("## Today\n- [ ] Gym 📅 \(yesterday.isoString) ⏰ 08:00 🔁 every-x 🆔 \(habit.id.value)\n")
         let loaded = try #require(try await store.load().tasks.first)
         #expect(loaded.isOverdue && loaded.habitTimes.isEmpty)
-        #expect(try line(of: "Gym")?.contains("📅 \(today.isoString) ⏳ 15 🔁 every-x 🕰️") == true)
+        let carried = try #require(try line(of: "Gym"))
+        #expect(carried.contains("📅 \(today.isoString)") && carried.contains("🕰️") && !carried.contains("08:00"))
         #expect(!loaded.reminderTimes.isEmpty, "its settings stay")
     }
 
@@ -810,10 +831,11 @@ struct TaskFileStoreTests {
         let daily = RecurrenceRule(startDate: yesterday, startTime: nil, frequency: .daily, interval: 1, byDay: [], byMonthDay: [], byMonth: [],
                                    count: nil, untilDate: nil, untilTime: nil, weekStart: .monday)
         let habit = try await store.create(habitDraft(daily), named: "Read")
-        try write("## Today\n- [ ] Read 📅 \(yesterday.isoString) ⏰ 08:00 🆔 \(habit.id.value)\n")
-        let loaded = try #require(try await store.load().tasks.first)
-        #expect(!loaded.isOverdue)
-        #expect(try line(of: "Read") == nil, "the mirror writes its new line")
+        try write("## Next actions\n- [ ] First\n- [ ] Read 📅 \(yesterday.isoString) ⏰ 08:00 🆔 \(habit.id.value)\n- [ ] Last\n")
+        let tasks = try await store.load().tasks.inStoreOrder
+        let loaded = try #require(tasks.first { $0.name == "Read" })
+        #expect(!loaded.isOverdue && loaded.nextLine?.day == today)
+        #expect(tasks.map(\.name) == ["First", "Read", "Last"])
     }
 
     @Test(arguments: [

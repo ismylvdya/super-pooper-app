@@ -26,4 +26,5 @@ struct AppServices {
     let notificationImage: NotificationImageStore
     let signature: AppSignatureReading
     var alarms: AlarmScheduling = NoAlarms()
+    var vaultActivity: VaultActivity? = nil
 }

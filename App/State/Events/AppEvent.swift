@@ -22,7 +22,6 @@ enum AppEvent: Equatable, Sendable {
     case conflictsFound([String])
     case conflictResolved(String)
     /// What a sync the user asked for changed, per kind.
-    case synced(added: Int, changed: Int, removed: Int)
     /// The day has more problems than the user was last told about.
     case problemsFound(Int)
     /// The folder chosen is a whole vault rather than its tasks folder.

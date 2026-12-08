@@ -27,7 +27,7 @@ struct HabitDragTests {
     }
 
     private func sync(_ model: AppModel) async {
-        await model.sync(announce: false)
+        await model.sync()
         await model.waitForNotifications()
     }
 

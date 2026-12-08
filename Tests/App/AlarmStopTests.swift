@@ -20,7 +20,7 @@ struct AlarmStopTests {
         await model.alarmStopped(key: "task|Call", day: LocalDate(TestCalendar.wednesday))
         await model.waitForNotifications()
         // Shown once, right away; the plans after it do not show it again.
-        await model.sync(announce: false)
+        await model.sync()
         await model.waitForNotifications()
         let log = await recorder.log
         #expect(log.filter { $0.hasSuffix(" now task|Call") }.count == 1, "\(log)")

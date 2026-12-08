@@ -2,27 +2,49 @@ import Foundation
 
 /// The trash (a section of the file for tasks, a folder beside the habits for habits), the day's look, links into
 /// Obsidian, backups and what the chosen folder is.
-extension TaskFileStore: TaskTrash, DayMirroring, ExternalLinking, TaskBackups, FolderInspecting {
+extension TaskFileStore: TaskTrash, TaskFamilyDeleting, DayMirroring, ExternalLinking, TaskBackups, FolderInspecting {
     private static let taskPrefix = "task:"
     private static let habitPrefix = "habit:"
 
     func delete(_ task: TaskItem) async throws -> TrashedNote? {
+        try await deleteFamily(task)
+    }
+
+    func deleteFamily(_ task: TaskItem) async throws -> TrashedNote? {
         try await location.withRoot { root in
             var snapshot = try await read(root: root)
             let id = task.id.value
-            if snapshot.habits[id] != nil {
+            if let habit = snapshot.habits[id] {
                 let source = habitsFolder(root: root).appendingPathComponent(id + ".json")
-                try fileSystem.move(source, to: habitsTrash(root: root).appendingPathComponent(id + ".json"))
-                while removeHabitLine(id, from: &snapshot.document) != nil {}
-                try write(snapshot.document, root: root)
-                return TrashedNote(id: Self.habitPrefix + id, name: task.name, trashedAt: fileSystem.modificationDate(of: source))
+                let destination = habitsTrash(root: root).appendingPathComponent(id + ".json")
+                let timestamp = fileSystem.modificationDate(of: source)
+                var entry = TaskEntry(name: habit.name)
+                entry.id = id
+                entry.writesID = true
+                entry.deleted = today()
+                while let taken = snapshot.document.remove(in: .soon, where: { $0.id == id && $0.completed == nil }) {
+                    entry.children += taken.entry.children
+                }
+                collectLinkedChildren(of: &entry, from: &snapshot.document)
+                snapshot.document.insert(entry, into: .trash, atTop: true)
+                try fileSystem.move(source, to: destination)
+                do {
+                    guard fileSystem.isMoved(source, to: destination) else { throw TaskStoreError.notConfirmed(habit.name) }
+                    try write(snapshot.document, root: root)
+                } catch {
+                    if fileSystem.isMoved(source, to: destination) { try? fileSystem.move(destination, to: source) }
+                    throw error
+                }
+                return TrashedNote(id: Self.habitPrefix + id, name: task.name, trashedAt: timestamp)
             }
+            let originalParent = place(of: id, in: snapshot.document).flatMap { $0.parent ?? $0.tag }
             guard let taken = snapshot.document.remove(where: { $0.id == id }) else { throw TaskStoreError.fileMissing(task.name) }
             // A subtask that went along with its parent is in the trash already.
             guard taken.section != .trash else { return nil }
             var entry = taken.entry
+            collectLinkedChildren(of: &entry, from: &snapshot.document)
             entry.deleted = today()
-            entry.parent = nil
+            entry.parent = originalParent
             snapshot.document.insert(entry, into: .trash, atTop: true)
             try write(snapshot.document, root: root)
             TaskLineIDs.assign(to: &snapshot.document, habits: Set(snapshot.habits.keys))
@@ -37,7 +59,7 @@ extension TaskFileStore: TaskTrash, DayMirroring, ExternalLinking, TaskBackups, 
             var notes: [TrashedNote] = []
             for section in snapshot.document.sections where section.kind == .trash {
                 for entry in section.groups.flatMap(\.entries) {
-                    guard let id = entry.id else { continue }
+                    guard let id = entry.id, !entry.writesID else { continue }
                     notes.append(TrashedNote(id: Self.taskPrefix + id, name: entry.name, trashedAt: entry.deleted?.startDate(in: calendar)))
                 }
             }
@@ -80,28 +102,48 @@ extension TaskFileStore: TaskTrash, DayMirroring, ExternalLinking, TaskBackups, 
                 }
                 file.timeEstimate = minutes
                 try write(file, root: root)
+                if let family = snapshot.document.remove(in: .trash, where: { $0.id == id })?.entry {
+                    snapshot.indexNames()
+                    for var child in family.children {
+                        recoverNames(in: &child, snapshot: &snapshot)
+                        child.parent = id
+                        snapshot.document.insert(child, into: .soon)
+                    }
+                    try write(snapshot.document, root: root, activeFirst: true)
+                }
                 try fileSystem.remove(url)
                 return file.name
             }
             let id = String(note.id.dropFirst(Self.taskPrefix.count))
             guard var taken = snapshot.document.remove(where: { $0.id == id })?.entry else { throw TaskStoreError.fileMissing(note.name) }
             snapshot.indexNames()
-            taken.name = UniqueName.free(taken.name) { snapshot.isTaken($0) }
-            taken.deleted = nil
-            taken.id = TaskLineIDs.open(taken.name)
-            snapshot.document.insert(taken, into: .soon)
-            try write(snapshot.document, root: root)
+            recoverNames(in: &taken, snapshot: &snapshot)
+            let parent = taken.parent
+            taken.parent = nil
+            if let parent, snapshot.names[parent] != nil {
+                let parentSection = place(of: parent, in: snapshot.document)?.section
+                if parentSection == nil || parentSection == .done || !snapshot.document.insert(taken, under: parent) {
+                    taken.parent = parent
+                    snapshot.document.insert(taken, into: .soon)
+                }
+            } else {
+                snapshot.document.insert(taken, into: .soon)
+            }
+            try write(snapshot.document, root: root, activeFirst: true)
             return taken.name
         }
     }
 
     func deletePermanently(_ note: TrashedNote) async throws {
         try await location.withRoot { root in
+            var snapshot = try await read(root: root)
             if note.id.hasPrefix(Self.habitPrefix) {
-                try fileSystem.remove(habitsTrash(root: root).appendingPathComponent(String(note.id.dropFirst(Self.habitPrefix.count)) + ".json"))
+                let id = String(note.id.dropFirst(Self.habitPrefix.count))
+                _ = snapshot.document.remove(in: .trash, where: { $0.id == id })
+                try write(snapshot.document, root: root)
+                try fileSystem.remove(habitsTrash(root: root).appendingPathComponent(id + ".json"))
                 return
             }
-            var snapshot = try await read(root: root)
             let id = String(note.id.dropFirst(Self.taskPrefix.count))
             _ = snapshot.document.remove(where: { $0.id == id })
             try write(snapshot.document, root: root)
@@ -115,8 +157,8 @@ extension TaskFileStore: TaskTrash, DayMirroring, ExternalLinking, TaskBackups, 
     /// out of today, or not theirs today) on their next day (`waitingHabitLines`). A task's line says itself where it
     /// stands, so it is left as it is. A look changed elsewhere and not taken in yet is not written over: the next sync
     /// brings it in. Says where each habit's line stands now; nil when nothing was written.
-    func mirror(_ day: DayMirror) async -> [TaskID: TaskDue]? {
-        try? await location.withRoot { root -> [TaskID: TaskDue]? in
+    func mirror(_ day: DayMirror) async throws -> [TaskID: TaskDue]? {
+        try await location.withRoot { root -> [TaskID: TaskDue]? in
             var snapshot = try await read(root: root)
             guard changedLook(in: snapshot) == nil else { return nil }
             let dayOfFile = today()
@@ -132,7 +174,7 @@ extension TaskFileStore: TaskTrash, DayMirroring, ExternalLinking, TaskBackups, 
                 return self.habitLine(file, item: item, date: dayOfFile, time: day.timed[name], isOverdue: wasOverdue.contains(id))
             }
             var document = snapshot.document
-            guard let list = document.sections.firstIndex(where: { $0.kind == .soon }) else { return nil }
+            guard document.sections.contains(where: { $0.kind == .soon }) else { return nil }
 
             let pooled = day.sections.flatMap(\.names)
             let timed = day.timed.keys.sorted().filter { !pooled.containsNoteName($0) }
@@ -225,9 +267,11 @@ extension TaskFileStore: TaskTrash, DayMirroring, ExternalLinking, TaskBackups, 
         let settings = vaultSettings()
         return try? await location.withRoot { root in
             let document = try await read(root: root).document
-            return ObsidianLink.url(relativePath: VaultPaths.relative(fileURL(root: root), to: root), root: root, folder: chosenFolder(root: root),
+            let url = fileURL(root: root)
+            let writtenText = try fileSystem.read(url).text
+            return ObsidianLink.url(relativePath: VaultPaths.relative(url, to: root), root: root, folder: chosenFolder(root: root),
                                     vaultName: settings.obsidianVault, pathPrefix: settings.obsidianPathPrefix, obsidian: obsidian,
-                                    line: document.openLine(of: task.id.value, format: format))
+                                    line: document.openLine(of: task.id.value, format: format, in: writtenText))
         }
     }
 

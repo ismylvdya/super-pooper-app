@@ -24,22 +24,20 @@ struct SubtaskCascadeAppTests {
         #expect(names(model) == ["Move", "Buy boxes"])
     }
 
-    @Test func completingAParentCompletesItsSubtasksAllTheWayDown() async throws {
+    @Test func completingAParentLeavesItsChildCheckboxesAlone() async throws {
         let model = try #require(PreviewModel.make(tasks: family, delay: NoDelay())).model
         await model.perform(.done, on: "Renovation")
-        // Done tasks are filed away at once.
-        #expect(names(model) == ["Move", "Buy boxes"])
-        let filed = Dictionary(uniqueKeysWithValues: model.filedTasks.map { ($0.name, $0) })
-        #expect(Set(filed.keys) == ["Renovation", "Paint", "Buy paint"])
-        #expect(filed.values.allSatisfy { $0.status == .done && $0.completedDate == model.context().today })
+        #expect(model.task(named: "Renovation")?.status == .done)
+        #expect(model.task(named: "Paint")?.status == .thisWeek)
+        #expect(model.task(named: "Buy paint")?.status == .thisWeek)
     }
 
-    /// Done from the task page's status picker goes through the same writer.
-    @Test func aStatusOfDoneTakesTheSubtasksAlongToo() async throws {
+    @Test func completingAChildLeavesItsParentAndChildrenOpen() async throws {
         let model = try #require(PreviewModel.make(tasks: family, delay: NoDelay())).model
         await model.setStatus(.done, of: "Paint")
-        #expect(Set(model.filedTasks.map(\.name)) == ["Paint", "Buy paint"])
+        #expect(model.task(named: "Paint")?.status == .done)
         #expect(model.task(named: "Renovation")?.status == .thisWeek)
+        #expect(model.task(named: "Buy paint")?.status == .thisWeek)
     }
 
     @Test func reopeningTheParentBringsNoSubtaskBack() async throws {

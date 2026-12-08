@@ -3,7 +3,7 @@ import SwiftUI
 /// What a task's property looks like wherever it is drawn as a chip or an icon: its symbol and its color. One table
 /// for the chips of the rows, their order in the settings and the morning review.
 enum ChipLook: CaseIterable {
-    case problem, high, needEnergy, pleasant, habit, overdue
+    case problem, high, needEnergy, pleasant, habit, overdue, date
 
     var icon: Icon {
         switch self {
@@ -13,6 +13,7 @@ enum ChipLook: CaseIterable {
         case .pleasant: .pleasant
         case .habit: .habit
         case .overdue: .overdue
+        case .date: .due
         }
     }
 
@@ -21,7 +22,7 @@ enum ChipLook: CaseIterable {
         switch self {
         case .needEnergy: .energyOnFill
         case .pleasant: .heartOnFill
-        case .problem, .high, .habit, .overdue: nil
+        case .problem, .high, .habit, .overdue, .date: nil
         }
     }
 
@@ -34,6 +35,7 @@ enum ChipLook: CaseIterable {
         case .pleasant: .heart
         case .habit: .habit
         case .overdue: .overdue
+        case .date: nil
         }
     }
 }

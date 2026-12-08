@@ -44,7 +44,6 @@ extension ActionID {
     var subtaskChange: SubtaskCascade.Change? {
         switch self {
         case .delete: .deletion
-        case .done: .completion
         default: nil
         }
     }

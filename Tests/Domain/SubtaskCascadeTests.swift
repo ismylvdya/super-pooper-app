@@ -61,7 +61,7 @@ struct SubtaskCascadeTests {
         #expect(try going(with: "A", in: loop, .deletion) == ["B"])
     }
 
-    @Test func onlyDeleteAndDoneTakeSubtasksAlong() {
-        #expect(ActionID.allCases.filter { $0.subtaskChange != nil } == [.done, .delete])
+    @Test func onlyDeletionTakesSubtasksAlong() {
+        #expect(ActionID.allCases.filter { $0.subtaskChange != nil } == [.delete])
     }
 }

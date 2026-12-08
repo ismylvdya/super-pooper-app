@@ -24,6 +24,7 @@ extension TaskItem {
             case .poolSection(let value): task.poolSection = value
             case .due(let value):
                 task.due = value
+                task.inheritsDueDate = nil
                 task.isOverdue = false
                 // A task's alarm is of its time: with the time it goes.
                 if value?.time == nil, !task.isHabit { task.alarms = [] }

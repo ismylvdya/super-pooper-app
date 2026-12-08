@@ -144,7 +144,13 @@ actor TaskFileStore: TaskStore {
             _ = try? backups.backup([url, done].filter(fileSystem.fileExists), reason: "estimates")
         }
         var snapshot = Snapshot(document: document, habits: habits)
-        TaskLineIDs.assign(to: &snapshot.document, habits: Set(snapshot.habits.keys))
+        let deleted = (try? fileSystem.contents(of: habitsTrash(root: root))) ?? []
+        let deletedIDs = deleted.compactMap { url -> String? in
+            let name = ICloudPlaceholder.realName(of: url.lastPathComponent) ?? url.lastPathComponent
+            guard (name as NSString).pathExtension == "json" else { return nil }
+            return (name as NSString).deletingPathExtension
+        }
+        TaskLineIDs.assign(to: &snapshot.document, habits: Set(snapshot.habits.keys).union(deletedIDs))
         snapshot.indexNames()
         return snapshot
     }
@@ -217,13 +223,15 @@ actor TaskFileStore: TaskStore {
 
     /// Writes the file when it changed; what was written is read back before it counts.
     /// Done first: a write cut short leaves a line in both files, never in neither.
-    func write(_ document: TaskDocument, root: URL) throws {
-        for (kind, url) in [(TaskSection.done, doneURL(root: root)), (.trash, trashURL(root: root))] {
-            try write(document.archiveText(in: kind, format: format), to: url, named: url.lastPathComponent)
-        }
+    func write(_ document: TaskDocument, root: URL, activeFirst: Bool = false) throws {
         var document = document
         updateVaultIndex(in: &document, root: root)
-        try write(document.tasksText(format: format), to: fileURL(root: root), named: format.file)
+        let active = (fileURL(root: root), document.tasksText(format: format))
+        let archives = [(TaskSection.done, doneURL(root: root)), (.trash, trashURL(root: root))]
+            .map { ($0.1, document.archiveText(in: $0.0, format: format)) }
+        for (url, text) in activeFirst ? [active] + archives : archives + [active] {
+            try write(text, to: url, named: url.lastPathComponent)
+        }
     }
 
     private func write(_ text: String, to url: URL, named name: String) throws {

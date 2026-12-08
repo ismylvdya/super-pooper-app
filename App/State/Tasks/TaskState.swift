@@ -58,6 +58,17 @@ final class TaskState {
         replace(task)
     }
 
+    func created(_ task: TaskItem) {
+        if let place = task.storeOrder {
+            for index in tasks.indices {
+                if let previous = tasks[index].storeOrder, previous >= place {
+                    tasks[index].storeOrder = previous + 1
+                }
+            }
+        }
+        written(task)
+    }
+
     func remove(_ task: TaskItem) {
         tasks.removeAll { $0.id == task.id }
         removedDuringSync?.insert(task.id)

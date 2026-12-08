@@ -33,14 +33,14 @@ struct AppParts {
         let rules = config.rules
         let store = services.tasks
         let backups = BackupPolicy(isOn: config.flags.backups, backups: services.backups)
-        settings = SettingsController(store: services.settingsStore, note: services.settingsNote, rules: rules, delay: delay)
+        settings = SettingsController(store: services.settingsStore, note: services.settingsNote, rules: rules, delay: delay, appEvents: appEvents)
         day = DayStateController(clock: clock, calendar: calendar, store: services.dayStateStore, settings: settings)
         sections = DaySectionsController(store: services.daySectionStore, day: day, definitions: rules.pool.defaultSections)
         tasks = TaskState()
         sources = SourcesController(calendars: services.calendars, reminders: services.reminders,
                                     notifications: services.notifications, config: config, settings: settings, day: day)
         derived = DerivedStatePublisher(config: config, tasks: tasks, day: day, sections: sections, sources: sources,
-                                        settings: settings, services: services)
+                                        settings: settings, services: services, appEvents: appEvents)
         writer = NoteWriter(tasks: tasks, store: store, day: day, derived: derived, backups: backups, appEvents: appEvents,
                             filesDoneTasks: config.flags.fileDoneTasks)
         texts = NoteTextEditor(tasks: tasks, store: store, appEvents: appEvents, delay: delay,

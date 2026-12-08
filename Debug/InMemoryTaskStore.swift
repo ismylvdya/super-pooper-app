@@ -2,7 +2,7 @@
 import Foundation
 
 /// Task notes in memory for previews and tests of the app state.
-actor InMemoryTaskStore: TaskStore, TaskTrash, VersionConflictResolving, ExternalLinking, TaskBackups, FolderInspecting {
+actor InMemoryTaskStore: TaskStore, TaskTrash, TaskOrdering, VersionConflictResolving, ExternalLinking, TaskBackups, FolderInspecting {
     /// Notes moved to the done folder.
     private var filed: [TaskItem] = []
     /// Notes moved to the trash, by where they lie there.
@@ -56,6 +56,16 @@ actor InMemoryTaskStore: TaskStore, TaskTrash, VersionConflictResolving, Externa
         let updated = settled(task.applying(changes), was: task, changes: changes)
         tasks = tasks.map { $0.name == task.name ? updated : $0 }
         return TaskWriteResult(task: updated, hadConflict: false)
+    }
+
+    func reorder(_ ids: [TaskID]) async throws -> [TaskItem] {
+        tasks = tasks.inStoreOrder
+        let byID = Dictionary(tasks.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let wanted = Set(ids)
+        let places = tasks.indices.filter { wanted.contains(tasks[$0].id) }
+        for (place, task) in zip(places, ids.compactMap { byID[$0] }) { tasks[place] = task }
+        for index in tasks.indices { tasks[index].storeOrder = index }
+        return tasks
     }
 
     func text(of task: TaskItem) async throws -> String {

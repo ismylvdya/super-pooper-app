@@ -7,7 +7,12 @@ enum BacklogContents {
         let shown = plan.pool.map(\.id) + plan.timeline.compactMap(\.taskItem).map(\.id)
         let filter = TaskListFilter(statuses: [level])
         let waiting = TaskSteps.waiting(in: tasks)
-        let held = tasks.filter { filter.matches($0, rules: rules) && !shown.containsNoteName($0.name) && !waiting.contains($0.name) }
+        let families = TaskFamilies(tasks)
+        let held = tasks.filter { task in
+            filter.matches(task, rules: rules) && !shown.containsNoteName(task.name) && !waiting.contains(task.name)
+                && !families.isBlocked(task, on: plan.today)
+                && !families.ancestors(of: task).contains { shown.containsNoteName($0.name) }
+        }
         return NameOrder.sorted(held).inStoreOrder
     }
 }

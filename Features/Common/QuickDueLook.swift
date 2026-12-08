@@ -10,10 +10,10 @@ extension QuickDue {
     }
 
     /// The day's name, as a due date says it.
-    var title: LocalizedStringKey {
+    func title(in context: DayContext) -> String {
         switch self {
-        case .today: "due.today"
-        case .tomorrow: "due.tomorrow"
+        case .today: RelativeDayText.format("due.today", day: context.today, context: context)
+        case .tomorrow: RelativeDayText.format("due.tomorrow", day: context.today.adding(days: 1), context: context)
         }
     }
 

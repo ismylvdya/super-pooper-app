@@ -121,12 +121,12 @@ struct AppModelTests {
     /// wipe the notifications and the widgets: they keep the last known tasks.
     @Test func aFailedScanKeepsTheWidgetSnapshot() async throws {
         let model = try makeModel()
-        await model.sync(announce: false)
+        await model.sync()
         let before = try #require(model.parts.services.snapshotStore.load()).tasks.count
         #expect(before > 0)
         let repository = try #require(model.parts.services.tasks as? InMemoryTaskStore)
         await repository.failScans(with: CocoaError(.fileReadNoPermission))
-        await model.sync(announce: false)
+        await model.sync()
         #expect(model.parts.services.snapshotStore.load()?.tasks.count == before)
     }
 
@@ -136,11 +136,11 @@ struct AppModelTests {
         let model = try makeModel()
         let root = try await model.parts.services.vault.withRoot { $0 }
         try FileManager.default.createDirectory(at: root.appendingPathComponent("TaskNotes/Tasks"), withIntermediateDirectories: true)
-        await model.sync(announce: false)
+        await model.sync()
         let file = root.appendingPathComponent(model.config.rules.vault.settingsFile)
         #expect(FileManager.default.fileExists(atPath: file.path))
         model.updateSettings { $0.timeline.hoursBefore = 5 }
-        await model.sync(announce: false)
+        await model.sync()
         #expect(model.settings.timeline.hoursBefore == 5)
         let written = try JSONDecoder.store.decode(SyncedSettings.self, from: Data(contentsOf: file))
         #expect(written == SyncedSettings(model.settings))
@@ -168,9 +168,9 @@ struct AppModelTests {
         let repository = try #require(model.parts.services.tasks as? InMemoryTaskStore)
         let slowScan = AsyncGate()
         await repository.holdScans(at: slowScan)
-        async let first: Void = model.sync(announce: false)
+        async let first: Void = model.sync()
         await slowScan.arrived()
-        let second = Task { await model.sync(announce: true) }
+        let second = Task { await model.sync() }
         while !model.parts.sync.isSyncQueued { await Task.yield() }
         await slowScan.open()
         await first
@@ -208,7 +208,7 @@ struct AppModelTests {
         let repository = try #require(model.parts.services.tasks as? InMemoryTaskStore)
         let slowScan = AsyncGate()
         await repository.holdScans(at: slowScan)
-        async let running: Void = model.sync(announce: false)
+        async let running: Void = model.sync()
         await slowScan.arrived()
         let created = await model.create(NoteDraft(status: .thisWeek), named: "Новая во время синка")
         await slowScan.open()
@@ -245,7 +245,7 @@ struct AppModelTests {
         await model.setPoolOrder(manual)
         let ordered = model.plan(at: model.clock.now).pool.map(\.id)
         #expect(ordered != auto)
-        await model.sync(announce: false)
+        await model.sync()
         #expect(model.plan(at: model.clock.now).pool.map(\.id) == ordered)
     }
 
@@ -279,8 +279,8 @@ struct AppModelTests {
 
     @Test func overlappingSyncsRunOnce() async throws {
         let model = try makeModel()
-        async let first: Void = model.sync(announce: false)
-        async let second: Void = model.sync(announce: false)
+        async let first: Void = model.sync()
+        async let second: Void = model.sync()
         _ = await (first, second)
         #expect(model.hasLoaded)
         #expect(!model.isSyncing)

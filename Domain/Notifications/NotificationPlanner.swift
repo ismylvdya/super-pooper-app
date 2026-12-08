@@ -40,6 +40,8 @@ struct NotificationPlanner: Sendable {
     func all(tasks: [TaskItem], reminders: [ReminderItem], events: [CalendarEvent] = [], skipped: Set<String>,
              todayTimes: TodayTimes = TodayTimes(), context: DayContext) -> [PlannedNotification] {
         let occurrence = TaskOccurrence(days: context.days)
+        let families = TaskFamilies(tasks)
+        let steps = TaskSteps.plan(in: tasks)
         var result: [PlannedNotification] = []
 
         for task in tasks {
@@ -66,6 +68,14 @@ struct NotificationPlanner: Sendable {
                 }
             } else if TaskStatus.open.contains(task.status), let due = task.due, let time = due.time {
                 let day = context.logicalDay(of: due)
+                let excluded = day == context.today ? skipped : []
+                guard !steps.waiting.contains(task.name), !families.isBlocked(task, on: day, skipped: excluded) else { continue }
+                if steps.projectOf[task.name] == nil, let owner = families.placementOwner(of: task) {
+                    let focused = day == context.today ? context : context.focused(on: context.date(day, context.boundary))
+                    let membership = DayMembership(occurrence: occurrence, context: focused)
+                    let included = day == context.today ? membership.isInDay(owner, skipped: skipped) : membership.isOnOtherDay(owner)
+                    guard included else { continue }
+                }
                 let blocks = day == context.today ? todayTimes.blocks(of: task, written: [time]) : [BlockTime(time)]
                 guard day != context.today || !skipped.containsNoteName(task.name), let block = blocks.first else { continue }
                 let fire = block.isMoved ? context.moment(block.time, onLogicalDay: day) : context.date(due.day, time)

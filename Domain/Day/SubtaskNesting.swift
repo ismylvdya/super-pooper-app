@@ -27,7 +27,8 @@ enum SubtaskNesting {
             nested.depth = depth
             nested.hasSubtasks = !(children[item.id] ?? []).isEmpty
             result.append(nested)
-            for child in SubtaskOrder.stable(children[item.id] ?? [], order: \.task.subtaskOrder) { place(child, depth: depth + 1) }
+            let siblings = SubtaskOrder.stable(children[item.id] ?? [], order: \.task.subtaskOrder)
+            for child in TaskLineOrder.sorted(siblings, by: \.task) { place(child, depth: depth + 1) }
         }
         for root in roots { place(root, depth: 0) }
         // Subtasks of each other (a loop of parents) have no root: they keep their places at the end.

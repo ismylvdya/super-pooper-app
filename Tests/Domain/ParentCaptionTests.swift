@@ -9,7 +9,7 @@ struct ParentCaptionTests {
     private let today = TaskDue(day: LocalDate(TestCalendar.wednesday))
 
     @Test func aSubtaskAloneInThePoolNamesItsParent() {
-        let parent = makeTask("Trip", status: .someday)
+        let parent = makeTask("Trip", status: .someday) { $0.showsAsProject = true }
         let child = makeTask("Pack") {
             $0.projects = ["Trip"]
             $0.due = today

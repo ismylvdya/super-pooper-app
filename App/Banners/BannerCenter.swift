@@ -8,8 +8,6 @@ import Observation
 final class BannerCenter {
     struct Banner: Identifiable, Equatable {
         enum Style: Equatable {
-            /// Sync finished.
-            case synced
             case info
             case success
             /// Something needs attention but nothing failed (e.g. a note changed in two places).
@@ -19,7 +17,7 @@ final class BannerCenter {
             /// Good or neutral news (green): nothing to do about it.
             var isGood: Bool {
                 switch self {
-                case .info, .synced, .success: true
+                case .info, .success: true
                 case .warning, .problem: false
                 }
             }

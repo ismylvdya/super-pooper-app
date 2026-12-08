@@ -8,6 +8,7 @@
     ],
     "earlyDayTurnFrom": "18:00",
     "earlyDayTurnUntil": "03:00",
+    "relativeDateUntil": "03:00",
     "eventLinkToleranceSeconds": 60
   },
   "timeEstimates": [

@@ -108,6 +108,7 @@ struct RootView: View {
         // The user's colors and opacity sit closest to the views, over the bundled tokens of `appConfig`.
         .designTokens(tokens)
         .environment(\.rules, container.config.rules)
+        .environment(\.vaultSyncInProgress, model.isSyncing)
         .environment(model)
         .environment(taskDrag)
         .environment(container.router)
@@ -121,7 +122,7 @@ struct RootView: View {
             switch phase {
             case .active where model.hasLoaded:
                 Task {
-                    await model.sync(announce: false)
+                    await model.sync()
                     openReviewIfNeeded()
                 }
             case .background:

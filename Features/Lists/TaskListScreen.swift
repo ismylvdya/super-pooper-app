@@ -28,7 +28,7 @@ struct TaskListScreen: View {
                         features: .all.subtracting([.crossList, .crossSection, .renameSections]), lockedSections: [Self.filed],
                         onTap: { if $0.filed == nil { router.open(.task($0.item.id)) } },
                         onRefresh: {
-                            await model.sync(announce: true)
+                            await model.sync()
                             await model.openList(listID)
                         }) { row($0) }
             .ignoresSafeArea()
@@ -152,10 +152,7 @@ struct TaskListScreen: View {
 
     /// The row's chips, in the pool's order.
     private func chips(_ item: DayItem) -> [ListChip] {
-        RowChip.chips(for: item, order: chipOrder).map { chip in
-            ListChip(kind: chip.kind.rawValue, content: .icon(.app(icons[chip.look.icon])),
-                     color: ThemeColor(UIColor(tokens.color(of: chip.look, onFill: item.task.isHighPriority))))
-        }
+        RowChip.listChips(for: item, order: chipOrder, icons: icons, tokens: tokens)
     }
 
     /// The "+" let go: under the row above (over the right part), or at its spot of its level.

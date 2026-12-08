@@ -20,7 +20,7 @@ struct MorningReviewPage: View {
 
 /// The review's table, its title and its "…"; `openSearch` and `openTask` open their
 /// pages where the review's host keeps pages. The table is a list of the list engine (`ReorderableList`): the day's
-/// groups as its sections, what was set aside as a last section that stays as it is (`lockedSections`), and a scrolling footer.
+/// groups as its sections, a last section for set-aside items, and a scrolling footer.
 struct MorningReviewList: View {
     @Environment(AppModel.self) private var model
     @Environment(Router.self) private var router
@@ -47,12 +47,13 @@ struct MorningReviewList: View {
                                definitions: rules.pool.defaultSections, includesEmpty: true)
         let setAside = setAsideItems(today: plan.today)
         let row = ReviewRow(model: model, tokens: tokens, icons: icons, rules: rules, chipOrder: chipOrder) { pickingDue = $0 }
-        ReorderableList(sections: Binding(get: { sections(pool, setAside: setAside) }, set: { pool.move($0, model: model, day: plan.today, savesOrder: true) }), look: "lists",
+        ReorderableList(sections: Binding(get: { sections(pool, setAside: setAside) },
+                                          set: { moved($0, pool: pool, setAside: setAside, day: plan.today) }), look: "lists",
                         actions: { engine.menu(.context(of: $0.task), for: $0, isToday: true) },
                         traits: traits, swipes: { swipes(for: $0, setAside: setAside) },
                         onNest: { nested($0, $1) }, dropIn: dropIn, onDropIn: { newItemDropped($0, pool: pool, day: plan.today) },
-                        features: .all.subtracting([.crossList, .renameSections]), lockedSections: [Self.setAsideSection],
-                        onTap: { openTask($0.id) }, onRefresh: { await model.sync(announce: true) }, footer: footer) { row.content($0) }
+                        features: .all.subtracting([.crossList, .renameSections]),
+                        onTap: { openTask($0.id) }, onRefresh: { await model.sync() }, footer: footer) { row.content($0) }
             .ignoresSafeArea()
             .engineNewItem(dropIn, owner: Self.newItemOwner, takes: takesNewItem)
             .actionConfirmation($pendingAction) { handler.run($0) }
@@ -92,6 +93,29 @@ struct MorningReviewList: View {
         SubtaskNesting.nested(model.setAsideToday.map { $0.isHabit ? DayItem(habit: $0, on: today) : DayItem(listed: $0) })
     }
 
+    private func moved(_ sections: [ListSection<DayItem>], pool: DayPoolRows, setAside: [DayItem], day: LocalDate) {
+        let previous = Set(setAside.map(\.id))
+        let aside = sections.first { $0.id == Self.setAsideSection }?.items ?? []
+        let current = Set(aside.map(\.id))
+        let order = sections.flatMap(\.items).map(\.id)
+        let groups = pool.sectionChanges(in: sections)
+        let putAside = familyRoots(aside, moving: current.subtracting(previous))
+        let returned = familyRoots(setAside, moving: previous.subtracting(current))
+        Task {
+            for item in putAside {
+                await model.perform(item.isHabit ? .skipToday : .notToday, on: item.id, day: day)
+            }
+            for item in returned { await model.perform(.returnToToday, on: item.id, day: day) }
+            await model.relocatePoolRows(groups, order: order, on: day)
+        }
+    }
+
+    private func familyRoots(_ items: [DayItem], moving names: Set<String>) -> [DayItem] {
+        items.filter { item in
+            names.contains(item.id) && !item.task.projects.contains(where: names.contains)
+        }
+    }
+
     /// A carried row went into a family (today), or out of one to the top level where it was let go.
     private func nested(_ name: String, _ nest: ListNest<String>) {
         Task {
@@ -126,7 +150,7 @@ struct MorningReviewList: View {
 
     @ViewBuilder private func dueSheet(today: LocalDate) -> some View {
         if let name = pickingDue, let task = model.task(named: name) {
-            let due = task.due ?? TaskDue(day: today, time: rules.editing.defaultTime)
+            let due = task.ownDue ?? TaskDue(day: today, time: rules.editing.defaultTime)
             DuePickerSheet(pick: DuePick(day: due.day, time: due.time), choosesZone: false) { pick in
                 Task { await model.setLocalDue(pick?.due, of: name) }
             }

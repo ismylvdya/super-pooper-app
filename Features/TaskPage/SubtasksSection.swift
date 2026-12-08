@@ -22,13 +22,17 @@ struct SubtasksSection: View {
 
     var body: some View {
         if let draft = editor.draft {
-            PlateSection(header: header, info: "info.taskPage.subtasks") { draftRows(draft) }
+            VStack(alignment: .leading, spacing: 0) {
+                SectionHeader(title: Text(header), info: "info.taskPage.subtasks")
+                draftRows(draft)
+                    .padding(tokens.space(.plateInner))
+            }
         } else {
             VStack(alignment: .leading, spacing: 0) {
                 SectionHeader(title: Text(header), info: "info.taskPage.subtasks")
                 let rows = tree
                 if !rows.isEmpty {
-                    ReorderableList(sections: Binding(get: { [ListSection(id: "subtasks", title: "", items: rows)] }, set: { moved($0, was: rows) }),
+                    ReorderableList(sections: Binding(get: { [ListSection(id: "subtasks", title: "", items: rows)] }, set: moved),
                                     look: "lists", actions: { engine.menu(.context(of: $0.task), for: $0) },
                                     traits: traits, swipes: { engine.swipes(.listTask, for: $0) }, onNest: nested,
                                     features: [.carry, .menu, .swipes, .nesting, .treeLines, .haptics, .dim, .scrollIndicator, .wrapTitles],
@@ -71,9 +75,12 @@ struct SubtasksSection: View {
         let isDone = item.task.isDone(on: model.context().today)
         let isLater = model.waitingSteps.contains(item.id)
         let started = item.task.isStarted && !isDone
-        return ListRowContent(title: item.task.name,
-                              chips: isLater ? [ListChip(kind: "later", content: .text(L10n.string("taskPage.steps.later")),
-                                                         color: ThemeColor(tokens.uiColor(.secondaryText)))] : [],
+        var chips = RowChip.listChips(for: item, order: [.date], icons: icons, tokens: tokens)
+        if isLater {
+            chips.append(ListChip(kind: "later", content: .text(L10n.string("taskPage.steps.later")),
+                                  color: ThemeColor(tokens.uiColor(.secondaryText))))
+        }
+        return ListRowContent(title: item.task.name, chips: chips,
                               icon: started ? .app(icons[.started]) : nil,
                               iconColor: ThemeColor(tokens.uiColor(.started)), iconGap: ListTheme.taskIconGap(started: started),
                               titleColor: isDone || isLater ? ThemeColor(tokens.uiColor(.secondaryText)) : nil)
@@ -86,16 +93,8 @@ struct SubtasksSection: View {
         return traits
     }
 
-    /// A subtask carried to another's place among the same parent's subtasks takes that place.
-    private func moved(_ sections: [ListSection<DayItem>], was old: [DayItem]) {
-        let before = old.map(\.id), after = sections.flatMap(\.items).map(\.id)
-        guard let first = before.indices.first(where: { after.indices.contains($0) && before[$0] != after[$0] }) else { return }
-        let candidate = after[first]
-        let name = before.filter { $0 != candidate } == after.filter { $0 != candidate } ? candidate : before[first]
-        guard let at = after.firstIndex(of: name), before.indices.contains(at) else { return }
-        let target = before[at]
-        let parent = old.first { $0.id == name }.flatMap { $0.task.projects.first } ?? editor.task.name
-        model.moveSubtask(name, onto: target, of: parent)
+    private func moved(_ sections: [ListSection<DayItem>]) {
+        Task { await model.reorderTasks(sections.flatMap(\.items).map(\.id)) }
     }
 
     /// Carried over the right part: under the one above; out from under its parent: a subtask of this task again.

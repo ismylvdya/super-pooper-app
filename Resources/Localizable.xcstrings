@@ -562,61 +562,6 @@
         }
       }
     },
-    "banner.sync.added": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld new"
-          }
-        }
-      }
-    },
-    "banner.sync.changed": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld changed"
-          }
-        }
-      }
-    },
-    "banner.sync.changes": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Synced"
-          }
-        }
-      }
-    },
-    "banner.sync.removed": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld removed"
-          }
-        }
-      }
-    },
-    "banner.sync.upToDate": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Synced. Everything is up to date."
-          }
-        }
-      }
-    },
     "banner.undo": {
       "extractionState": "manual",
       "localizations": {
@@ -896,6 +841,7 @@
         }
       }
     },
+    "chipOrder.date": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Date" } } } },
     "chipOrder.feel": {
       "extractionState": "manual",
       "localizations": {
@@ -1447,6 +1393,7 @@
         }
       }
     },
+    "due.relativeWithDate": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "%1$@ (%2$@)" } } } },
     "due.today": {
       "extractionState": "manual",
       "localizations": {
@@ -6202,6 +6149,7 @@
         }
       }
     },
+    "sync.inProgress": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Syncing" } } } },
     "taskPage.note.finish": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Finish editing description" } } } },
     "taskPage.note.unavailable": {
       "extractionState": "manual",

@@ -23,7 +23,7 @@ struct SnoozeFlowTests {
 
         func sync(at moment: Date) async {
             clock.now = moment
-            await model.sync(announce: false)
+            await model.sync()
             await model.waitForNotifications()
         }
     }

@@ -7,6 +7,12 @@ enum FailureText {
         case .vaultNotSelected: L10n.string("error.vault.notSelected")
         case .vaultBookmarkInvalid: L10n.string("error.vault.bookmark")
         case .vaultAccessDenied: L10n.string("error.vault.access")
+        case .vaultFile(let problem):
+            switch problem {
+            case .notDownloaded(let file): file + " · " + L10n.string("problem.notDownloaded")
+            case .unreadable(let file, let reason): file + " · " + reason
+            case .tasksFolderMissing(let folder): folder + " · " + L10n.string("problem.folderMissing")
+            }
         case .nameTaken(let name): L10n.format("error.rename.taken", name)
         case .invalidName(let name): L10n.format("error.rename.invalid", name)
         case .noteMissing(let name): L10n.format("error.file.missing", name)

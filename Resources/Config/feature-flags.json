@@ -9,7 +9,6 @@
   "problemBadge": true,
   "backups": true,
   "haptics": true,
-  "syncBanner": true,
   "archive": true,
   "backgroundRefresh": true
 }

@@ -20,7 +20,7 @@ struct HabitsScreen: View {
         ReorderableList(sections: Binding(get: { sections(today: today) }, set: moved), look: "lists",
                         actions: { engine(today: today).menu(.habitDay, for: $0) },
                         features: [.carry, .menu, .haptics, .autoscroll, .dim, .scrollIndicator, .wrapTitles], onTap: { router.open(.task($0.id)) },
-                        onRefresh: { await model.sync(announce: true) },
+                        onRefresh: { await model.sync() },
                         footer: model.habits.isEmpty ? AnyView(empty) : nil) { item in
             row(item.task, today: today)
         }

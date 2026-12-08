@@ -60,7 +60,7 @@ enum TaskSteps {
             (children[task.name.noteName] ?? []).filter { !$0.status.isCompleted }.sorted { first, second in
                 switch (first.subtaskOrder, second.subtaskOrder) {
                 case let (one?, other?) where one != other: one < other
-                default: (first.storeOrder ?? 0) < (second.storeOrder ?? 0)
+                default: (first.storeOrder ?? .max) < (second.storeOrder ?? .max)
                 }
             }
         }

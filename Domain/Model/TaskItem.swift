@@ -15,6 +15,8 @@ struct TaskItem: Identifiable, Hashable, Codable, Sendable {
     /// does not come into the pool and is not checked off.
     var showsAsProject = false
     var due: TaskDue?
+    var inheritsDueDate: Bool?
+    var ownDue: TaskDue? { inheritsDueDate == true ? nil : due }
     var timeEstimate: Int?
     /// Names of the items this one is a subtask of.
     var projects: [String] = []

@@ -51,7 +51,7 @@ struct ZonedTaskEditsTests {
     /// A dated task of Soon stays in its list (a date is a deadline): auto-promotion is off.
     @Test func aDatedSoonTaskStaysInItsList() async throws {
         let model = try makeModel([jakartaTask("Visa", due: "2026-10-26T05:00", status: .halfYear)])
-        await model.sync(announce: false)
+        await model.sync()
         #expect(model.task(named: "Visa")?.status == .halfYear)
     }
 

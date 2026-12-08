@@ -34,7 +34,7 @@ final class AppModel {
     var access: SourceAccessState { parts.sources.access }
     var trashedNotes: [TrashedNote] { parts.trash.notes }
     var hasLoaded: Bool { parts.sync.hasLoaded }
-    var isSyncing: Bool { parts.sync.isSyncing }
+    var isSyncing: Bool { parts.sync.isSyncing || parts.services.vaultActivity?.isActive == true }
 
     /// The text of a note open on its page.
     func noteBody(_ name: String) -> NoteBody? { parts.texts.bodies[name] }
@@ -132,7 +132,7 @@ final class AppModel {
 
     /// Full sync: the tasks, auto-promotion, Calendar and Reminders, then widgets and notifications. `announce` reports
     /// what changed (pull to refresh).
-    func sync(announce: Bool) async { await parts.sync.sync(announce: announce) }
+    func sync() async { await parts.sync.sync() }
     func ensureLoaded() async { await parts.sync.ensureLoaded() }
     func syncWhenTheDayEnds() async { await parts.sync.syncWhenTheDayEnds() }
     var canSimulateDayTurn: Bool { parts.sync.canSimulateDayTurn }

@@ -34,9 +34,10 @@ struct NoteTextField: View {
                         finish()
                     } label: {
                         Image(systemName: icons[.markDone])
+                            .font(.system(size: tokens.size(.doneMark)))
                             .foregroundStyle(tokens.color(.secondaryText))
                     }
-                    .buttonStyle(.glass)
+                    .buttonStyle(.plain)
                     .accessibilityLabel(Text("taskPage.note.finish"))
                 }
             }
@@ -102,7 +103,9 @@ private struct NoteTextView: UIViewRepresentable {
         }
 
         func textViewDidBeginEditing(_ textView: UITextView) { parent.isFocused = true }
-        func textViewDidEndEditing(_ textView: UITextView) { parent.isFocused = false }
+        func textViewDidEndEditing(_ textView: UITextView) {
+            if parent.isFocused { parent.isFocused = false }
+        }
 
         func textViewDidChange(_ textView: UITextView) { changed(textView) }
 

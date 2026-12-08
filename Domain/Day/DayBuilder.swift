@@ -16,10 +16,15 @@ struct DayBuilder: Sendable {
         var problems: [PlanProblem] = []
         // A task shown one at a time is in the day only through its next action, which carries the task's name (`TaskSteps`).
         let steps = TaskSteps.plan(in: inputs.tasks)
+        let families = TaskFamilies(inputs.tasks)
+        func appears(_ task: TaskItem) -> Bool {
+            inputs.isOtherDay ? membership.isOnOtherDay(task) : membership.isInDay(task, skipped: inputs.skipped)
+        }
         for task in inputs.tasks {
-            let inDay = inputs.isOtherDay
-                ? membership.isOnOtherDay(task)
-                : membership.isInDay(task, skipped: inputs.skipped)
+            let owner = steps.projectOf[task.name] == nil ? families.placementOwner(of: task) : nil
+            let inDay = !families.isBlocked(task, on: context.today, skipped: inputs.skipped)
+                && !inputs.skipped.containsNoteName(task.name)
+                && (owner.map(appears) ?? appears(task))
             let taskProblems = dayProblems.problems(of: task)
             // Problems of done or archived tasks are not reported.
             if inDay || (task.isHabit && !task.isArchived) || !task.status.isCompleted {
@@ -30,6 +35,7 @@ struct DayBuilder: Sendable {
             guard inDay, !task.showsAsProject, !steps.waiting.contains(task.name), !steps.projects.contains(task.name) else { continue }
             var item = DayItem(task: task, state: membership.state(of: task), problems: taskProblems)
             item.project = steps.projectOf[task.name]
+            if let owner, !times.times(of: task).isEmpty { item.project = task.projects.first ?? owner.name }
             items.append(item)
         }
 
@@ -42,8 +48,12 @@ struct DayBuilder: Sendable {
         // today brings the habit there, even if another of its blocks stays on the timeline.
         // Another day's pool holds what is particular to that day (D-187): a habit that comes up every day is left out of it
         // (its block with a time stays on the timeline); the rest comes with the day's turn.
-        let poolItems = items.filter { !$0.isFinished && (!timedNames.contains($0.id) || times.isPooledToday($0)) }
+        let poolCandidates = items.filter { !$0.isFinished && (!timedNames.contains($0.id) || times.isPooledToday($0)) }
             .filter { !inputs.isOtherDay || $0.task.recurrence?.isEveryDay != true }
+        let pooled = Set(poolCandidates.map { $0.task.id })
+        let poolItems = poolCandidates.filter { item in
+            steps.projectOf[item.id] != nil || (families.placementOwner(of: item.task).map { pooled.contains($0.id) } ?? true)
+        }
 
         let sorted = SubtaskNesting.nested(TaskLineOrder.sorted(poolItems, by: \.task))
         let daySections = inputs.sections ?? .defaults(on: context.today, definitions: sections)

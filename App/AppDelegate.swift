@@ -12,7 +12,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         MainActor.assumeIsolated {
             AppActionBridge.syncHandler = {
                 guard case .success(let container) = AppContainer.shared else { return }
-                await container.model.sync(announce: false)
+                await container.model.sync()
             }
             AppActionBridge.alarmStopHandler = { key, day in
                 guard case .success(let container) = AppContainer.shared else { return }

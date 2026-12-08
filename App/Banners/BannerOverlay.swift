@@ -53,7 +53,7 @@ struct BannerOverlay: View {
 
     private func icon(_ style: BannerCenter.Banner.Style) -> Icon {
         switch style {
-        case .info, .synced: .sync
+        case .info: .sync
         case .success: .markDone
         case .warning, .problem: .problem
         }

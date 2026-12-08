@@ -2,7 +2,7 @@ import SwiftUI
 
 /// The kinds of property chips at the right of a task row; the user sets their order (Settings → Pool).
 enum RowChipKind: String, CaseIterable, Hashable, Sendable {
-    case problem, overdue, feel, habit
+    case problem, overdue, feel, habit, date
 
     /// The saved order (raw names); kinds it lacks follow in the built-in order, unknown names are skipped.
     static func ordered(_ names: [String]) -> [RowChipKind] {
@@ -17,6 +17,7 @@ enum RowChipKind: String, CaseIterable, Hashable, Sendable {
         case .overdue: [.overdue]
         case .feel: [.needEnergy, .pleasant]
         case .habit: [.habit]
+        case .date: [.date]
         }
     }
 
@@ -25,7 +26,7 @@ enum RowChipKind: String, CaseIterable, Hashable, Sendable {
 
     /// Only shows something about the task, cannot be changed from a chip (a habit or a repeatable task, overdue, a
     /// problem); the feel is set by a chip of its own. The morning review shows these right of the name (D-185).
-    var isIndicator: Bool { self != .feel }
+    var isIndicator: Bool { self != .feel && self != .date }
 }
 
 /// The property chips shown at the right of a task title.
@@ -45,6 +46,7 @@ struct RowChip: Identifiable {
         case .problem: return item.problems.isEmpty ? nil : .problem
         case .overdue: return task.isOverdue ? .overdue : nil
         case .habit: return task.isHabit ? .habit : nil
+        case .date: return task.ownDue != nil ? .date : nil
         case .feel:
             switch task.feel {
             case .needEnergy: return .needEnergy

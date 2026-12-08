@@ -39,13 +39,13 @@ struct HabitSubtaskStoreTests {
         let run = try await habit(store, named: "Run")
         _ = try await store.load()
         await store.accept(try #require(await store.currentLook()))
-        _ = await store.mirror(DayMirror(sections: [.init(title: "Day", names: ["Run"])], timed: [:]))
+        _ = try await store.mirror(DayMirror(sections: [.init(title: "Day", names: ["Run"])], timed: [:]))
         let shoes = try await store.create(.subtask(of: run), named: "Shoes")
         #expect(!shoes.isHabit && shoes.projects == ["Run"] && shoes.due == TaskDue(day: today))
-        _ = await store.mirror(DayMirror(sections: [.init(title: "Day", names: ["Run", "Shoes"])], timed: [:]))
+        _ = try await store.mirror(DayMirror(sections: [.init(title: "Day", names: ["Run", "Shoes"])], timed: [:]))
         #expect(try text().contains("- [ ] Run 📅 \(today.isoString) ⏳ 15 🔁 every-day 🆔 \(run.id.value)\n    - [ ] Shoes ⏳ 15\n"))
         _ = try await store.apply([.mark(.done, on: today)], to: run)
-        _ = await store.mirror(DayMirror(sections: [], timed: [:]))
+        _ = try await store.mirror(DayMirror(sections: [], timed: [:]))
         let tomorrow = today.adding(days: 1).isoString
         #expect(try text().contains("- [ ] Run 📅 \(tomorrow) ⏳ 15 🔁 every-day 🆔 \(run.id.value)\n    - [ ] Shoes ⏳ 15\n"))
         #expect(try await store.load().tasks.first { $0.name == "Shoes" }?.due == TaskDue(day: today.adding(days: 1)))
@@ -66,23 +66,25 @@ struct HabitSubtaskStoreTests {
         #expect(try await store.text(of: stretch) == "slowly")
         #expect(!FileManager.default.fileExists(atPath: habitsFolder.appendingPathComponent("sub1.json").path))
         await store.accept(try #require(await store.currentLook()))
-        _ = await store.mirror(DayMirror(sections: [.init(title: "Day", names: ["Run"])], timed: [:]))
+        _ = try await store.mirror(DayMirror(sections: [.init(title: "Day", names: ["Run"])], timed: [:]))
         let written = try text()
-        #expect(written.contains("🆔 \(run.id.value)\n    - [ ] Stretch ⏳ 60 🏊 in_today_pool\n        slowly\n"), Comment(rawValue: written))
+        #expect(written.contains("🆔 \(run.id.value)\n    - [ ] Stretch ⏳ 60\n        slowly\n"), Comment(rawValue: written))
     }
 
     /// Deleted with its habit, a subtask goes to the trash too, not lost with the habit's line.
-    @Test func aSubtaskOutlivesItsHabitsLineGoing() async throws {
+    @Test func deletingAndRestoringAHabitKeepsItsFamily() async throws {
         let store = store()
         let run = try await habit(store, named: "Run")
         _ = try await store.load()
         await store.accept(try #require(await store.currentLook()))
-        _ = await store.mirror(DayMirror(sections: [.init(title: "Day", names: ["Run"])], timed: [:]))
-        let shoes = try await store.create(.subtask(of: run), named: "Shoes")
-        _ = try await store.delete(run)
-        #expect(try text().contains("- [ ] Shoes ⏳ 15 🔼"))
-        _ = try await store.delete(shoes)
-        #expect(Set(try await store.notes().map(\.name)) == ["Run", "Shoes"])
+        _ = try await store.mirror(DayMirror(sections: [.init(title: "Day", names: ["Run"])], timed: [:]))
+        _ = try await store.create(.subtask(of: run), named: "Shoes")
+        let deleted = try await store.delete(run)
+        #expect(try await store.load().tasks.isEmpty)
+        #expect(try await store.notes().map(\.name) == ["Run"])
+        _ = try await store.restore(try #require(deleted))
+        let tasks = try await store.load().tasks
+        #expect(tasks.first { $0.name == "Shoes" }?.projects == ["Run"])
     }
 
     /// The pool's order is the order of the lines (D-180): the mirror writes a habit's line anew in its place, and every
@@ -92,12 +94,12 @@ struct HabitSubtaskStoreTests {
         let run = try await habit(store, named: "Run")
         _ = try await store.load()
         await store.accept(try #require(await store.currentLook()))
-        _ = await store.mirror(DayMirror(sections: [.init(title: "Day", names: ["Run"])], timed: [:]))
+        _ = try await store.mirror(DayMirror(sections: [.init(title: "Day", names: ["Run"])], timed: [:]))
         let text = try self.text().replacingOccurrences(of: "## Next actions\n", with: "## Next actions\n- [ ] First 🏊 in_today_pool\n")
         try text.write(to: folder.appendingPathComponent(format.folder).appendingPathComponent(format.file), atomically: true, encoding: .utf8)
-        _ = await store.mirror(DayMirror(sections: [.init(title: "Day", names: ["Run"])], timed: [:]))
+        _ = try await store.mirror(DayMirror(sections: [.init(title: "Day", names: ["Run"])], timed: [:]))
         let lines = try self.text().components(separatedBy: "\n")
-        let first = try #require(lines.firstIndex(of: "- [ ] First 🏊 in_today_pool"))
+        let first = try #require(lines.firstIndex(of: "- [ ] First ⏳ 15 🏊 in_today_pool"))
         let habit = try #require(lines.firstIndex { $0.contains("🆔 \(run.id.value)") })
         #expect(first < habit, "the habit's line stays after the line put before it")
         let tasks = try await store.load().tasks

@@ -10,6 +10,7 @@ extension TaskEntry {
         item.stepsOneByOne = stepsOneByOne
         item.showsAsProject = showsAsProject
         item.due = date.map { TaskDue(day: $0, time: time) } ?? follows.map { TaskDue(day: $0) }
+        item.inheritsDueDate = date == nil && follows != nil ? true : nil
         item.timeEstimate = estimate
         item.alarms = alarm.map { [TimeAlarm(sound: $0 == format.alarmDefaultSound ? nil : $0)] } ?? []
         item.projects = parentName.map { [$0] } ?? []

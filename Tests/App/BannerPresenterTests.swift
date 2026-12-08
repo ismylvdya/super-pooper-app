@@ -7,16 +7,6 @@ import Testing
 struct BannerPresenterTests {
     private func banner(_ event: AppEvent) -> BannerCenter.Banner { BannerPresenter.banner(for: event) }
 
-    /// Each kind of change has its own element (an icon and its number); a kind with nothing is left out.
-    @Test func aSyncCountsEachKindOnItsOwn() {
-        let synced = banner(.synced(added: 2, changed: 0, removed: 1))
-        #expect(synced.text == L10n.string("banner.sync.changes"))
-        #expect(synced.style == .synced)
-        #expect(synced.counts.map(\.icon) == [.syncAdded, .syncRemoved])
-        #expect(synced.counts.map(\.value) == [2, 1])
-        #expect(synced.counts.map(\.label) == [L10n.format("banner.sync.added", 2), L10n.format("banner.sync.removed", 1)])
-    }
-
     /// Select mode: the text counts the notes, each named on its own line under it, never joined in one line.
     @Test func aBatchUndoBannerCountsTheNotes() {
         let offer = UndoOffer(id: UUID(), action: .delete, names: ["Milk", "Bank"], along: ["Draft"])
@@ -25,12 +15,6 @@ struct BannerPresenterTests {
         #expect(batch.items == ["Milk", "Bank", "Draft"])
         #expect(batch.undo == offer.id)
         #expect(banner(.undoable(UndoOffer(id: UUID(), action: .done, names: ["Milk"]))).text == "Marked “Milk” done.")
-    }
-
-    @Test func aSyncWithoutChangesSaysUpToDate() {
-        let synced = banner(.synced(added: 0, changed: 0, removed: 0))
-        #expect(synced.text == L10n.string("banner.sync.upToDate"))
-        #expect(synced.counts.isEmpty)
     }
 
     /// The conflict banner opens the conflicts page of the Settings tab; other banners open nothing.

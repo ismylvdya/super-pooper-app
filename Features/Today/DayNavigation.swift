@@ -19,10 +19,12 @@ struct DayNavigation: View {
     private enum Part { case previous, name, next }
 
     var body: some View {
-        let today = model.context().today
+        let context = model.context()
+        let today = context.today
         let style: DayName.Style = .date
-        let title = DayName.title(today.adding(days: dayOffset), offset: dayOffset, style: style, calendar: model.calendar)
-        let names = DayName.frameNames(style, around: today, calendar: model.calendar)
+        let shown = today.adding(days: dayOffset)
+        let title = DayName.title(shown, offset: dayOffset, style: style, calendar: model.calendar, context: context)
+        let names = DayName.frameNames(style, around: today, calendar: model.calendar) + [title]
         let layout = bottom == nil ? AnyLayout(HStackLayout(spacing: 0)) : AnyLayout(VStackLayout(spacing: 0))
         let order = PhysicalBottom.physicalOrder([Part.previous, .name, .next], bottom: bottom)
         let nameIndex = order.firstIndex(of: .name) ?? 0

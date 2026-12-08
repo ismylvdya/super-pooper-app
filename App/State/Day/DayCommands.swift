@@ -38,7 +38,7 @@ final class DayCommands {
     /// into today's pool, as from a backlog page.
     func returnToToday(_ name: String) async {
         guard let task = tasks.task(named: name) else { return }
-        if task.isHabit {
+        if task.isHabit || TaskFamilies(tasks.tasks).placementOwner(of: task) != nil {
             day.unskip(name)
             await derived.publish()
         } else {
@@ -49,15 +49,8 @@ final class DayCommands {
     /// Not today for a task (`NotToday`).
     func notToday(_ name: String, on day: LocalDate?) async {
         guard isToday(day), let task = tasks.task(named: name), let local = localTask(named: name) else { return }
+        if TaskFamilies(tasks.tasks).placementOwner(of: task) != nil { self.day.skip(name) }
         await write(task, NotToday.changes(for: local, context: self.day.context()))
-        await carrySubtasks(of: task, into: false)
-    }
-
-    /// The open subtasks of a task taken out of today's pool or brought into it go along (`TodayPool.following`).
-    func carrySubtasks(of task: TaskItem, into inPool: Bool) async {
-        for name in TodayPool.following(task, into: inPool, in: tasks.tasks) {
-            await writer.edit(name) { _ in [.inTodayPool(inPool)] }
-        }
     }
 
     /// The pool in a new order: its lines take that order in the store (D-180).
@@ -103,7 +96,7 @@ final class DayCommands {
         } else {
             await write(task, TaskScheduling.changes(unscheduling: local, context: day.context()))
         }
-        if isToday(shown) { await setPoolOrder(poolOrder) }
+        await setPoolOrder(poolOrder)
     }
 
     /// A block dragged from the timeline can land in the pool (`TaskScheduling.canSendToPool`).
@@ -122,7 +115,7 @@ final class DayCommands {
     /// A worm dropped whole: every member goes into the section (nil: stays where it stands).
     func moveTasks(_ names: [String], toSection id: String?, poolOrder: [String], on date: LocalDate) {
         for name in names { placeInSection(name, id, on: date) }
-        if isToday(date) { Task { await setPoolOrder(poolOrder) } }
+        Task { await setPoolOrder(poolOrder) }
         Task { await derived.publish() }
     }
 
@@ -135,7 +128,7 @@ final class DayCommands {
         }
         guard case .pool(_, let section, let day) = placement, let order = placement.poolOrder(named: name) else { return }
         placeInSection(name, section, on: day)
-        if isToday(day) { await setPoolOrder(order) }
+        await setPoolOrder(order)
         await derived.publish()
     }
 

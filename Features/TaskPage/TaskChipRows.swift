@@ -51,7 +51,7 @@ struct TaskChipRows: View {
         let context = model.context()
         let selected = QuickDue.selection(of: editor.task, context: context)
         ForEach(QuickDue.allCases, id: \.self) { chip in
-            ToggleChip(icon: chip.icon, title: chip.title, tint: .task, isOn: selected == chip, fadesTitle: fades) {
+            ToggleChip(icon: chip.icon, title: LocalizedStringKey(chip.title(in: context)), tint: .task, isOn: selected == chip, fadesTitle: fades) {
                 Haptics.play(.select)
                 editor.edit { [.due(QuickDue.toggling(chip, task: $0, context: context))] }
             }

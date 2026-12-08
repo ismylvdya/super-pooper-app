@@ -19,6 +19,7 @@ final class SettingsController {
     @ObservationIgnored private let note: SettingsNoteRepository
     @ObservationIgnored private let rules: RulesConfig
     @ObservationIgnored private let delay: Delay
+    @ObservationIgnored private let appEvents: AppEventSink
     /// The settings file write and what the change brings, waiting for the changes to stop.
     @ObservationIgnored private var save: Task<Void, Never>?
     /// The settings before the changes still waiting there; nil when nothing waits.
@@ -27,11 +28,12 @@ final class SettingsController {
     /// A change not written to the vault note yet.
     @ObservationIgnored private var notePending = false
 
-    init(store: SettingsStore, note: SettingsNoteRepository, rules: RulesConfig, delay: Delay) {
+    init(store: SettingsStore, note: SettingsNoteRepository, rules: RulesConfig, delay: Delay, appEvents: AppEventSink) {
         self.store = store
         self.note = note
         self.rules = rules
         self.delay = delay
+        self.appEvents = appEvents
         settings = store.load()
     }
 
@@ -64,12 +66,13 @@ final class SettingsController {
 
     /// The vault's settings note wins over this device, after this device's unwritten change went there; the first
     /// time, this device writes it.
-    func syncWithVaultNote() async {
+    func syncWithVaultNote() async throws {
         await flushNote()
-        if let json = await note.read() {
+        guard !notePending else { return }
+        if let json = try await note.read() {
             apply(note: json)
-        } else if let json = try? JSONEncoder.store.encode(SyncedSettings(settings)) {
-            try? await note.write(json)
+        } else {
+            try await note.write(JSONEncoder.store.encode(SyncedSettings(settings)))
         }
     }
 
@@ -124,8 +127,11 @@ final class SettingsController {
         do {
             try await note.write(json)
             notePending = false
+        } catch VaultAccessError.notSelected {
+            notePending = true
         } catch {
             notePending = true
+            appEvents.send(.failure(AppFailure(error)))
         }
     }
 }

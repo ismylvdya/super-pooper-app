@@ -25,10 +25,7 @@ struct ReviewRow {
 
     /// The chips that only show something, in the pool's order (`RowChipKind.isIndicator`).
     private func indicators(_ item: DayItem) -> [ListChip] {
-        RowChip.chips(for: item, order: chipOrder.filter(\.isIndicator)).map { chip in
-            ListChip(kind: chip.kind.rawValue, content: .icon(.app(icons[chip.look.icon])),
-                     color: ThemeColor(UIColor(tokens.color(of: chip.look, onFill: item.task.isHighPriority))))
-        }
+        RowChip.listChips(for: item, order: chipOrder.filter(\.isIndicator), icons: icons, tokens: tokens)
     }
 
     private func chips(_ item: DayItem) -> [ListActionChip] {
@@ -58,17 +55,17 @@ struct ReviewRow {
     /// Tomorrow are logical days, as the task page's chips.
     private func due(_ task: TaskItem) -> ListActionChip {
         let context = model.context()
-        let selected = QuickDue.selection(of: task.due, context: context)
+        let selected = QuickDue.selection(of: task.ownDue, context: context)
         var choices = QuickDue.allCases.map { chip in
-            ListChoice(id: "\(chip)", title: L10n.string(chip.key), isOn: selected == chip) {
-                Task { await model.setLocalDue(QuickDue.toggling(chip, due: task.due, context: context), of: task.name) }
+            ListChoice(id: "\(chip)", title: chip.title(in: context), isOn: selected == chip) {
+                Task { await model.setLocalDue(QuickDue.toggling(chip, due: task.ownDue, context: context), of: task.name) }
             }
         }
-        choices.append(ListChoice(id: "exact", title: L10n.string("review.due.exact"), isOn: task.due != nil && selected == nil) {
+        choices.append(ListChoice(id: "exact", title: L10n.string("review.due.exact"), isOn: task.ownDue != nil && selected == nil) {
             pickDue(task.name)
         })
         return planningChip("due", icon: .due, label: "taskPage.due.date",
-                            value: task.due.map { DueText.format($0, context: context) }, isOn: task.due != nil, choices: choices)
+                            value: task.ownDue.map { DueText.format($0, context: context) }, isOn: task.ownDue != nil, choices: choices)
     }
 
     private func estimate(_ task: TaskItem) -> ListActionChip {
@@ -98,15 +95,5 @@ struct ReviewRow {
                 Task { _ = await model.setStatus(status, of: task.name) }
             }
         }))
-    }
-}
-
-extension QuickDue {
-    /// The day's name's String Catalog key, for a menu line of the engine.
-    var key: String {
-        switch self {
-        case .today: "due.today"
-        case .tomorrow: "due.tomorrow"
-        }
     }
 }

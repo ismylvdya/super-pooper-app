@@ -3,12 +3,6 @@ import Foundation
 /// A subtask goes with its parent: a line under a parent without a date of its own stands on the parent's day and in its
 /// list, wherever the parent moves. A subtask with its own date, time or list is on its own.
 extension TaskFileStore {
-    /// The day the subtasks without a date of the open line `id` stand on: none while it has no date itself.
-    func followedDay(of id: String, in document: TaskDocument) -> LocalDate? {
-        guard let place = place(of: id, in: document), place.entry.box != .done else { return nil }
-        return logicalDay(of: place.entry.following(place.parentEntry))
-    }
-
     /// The tasks standing under the line `id`, all the way down.
     func subtasks(under id: String, snapshot: Snapshot) -> [TaskItem] {
         var owners: Set<String> = [id]
@@ -23,15 +17,13 @@ extension TaskFileStore {
         return found
     }
 
-    /// What a day's turn or a hand in Obsidian leaves: a `🔼` line in its parent's section, undated or on its parent's day,
-    /// goes under it, and a line under a parent stops repeating the parent's day.
+    /// Recover tagged children in the same section. Their own dates and times stay on their own lines.
     func gatherSubtasks(_ document: inout TaskDocument, habits: Set<String>) {
         var strays: [(id: String, parent: String)] = []
         document.walk { entry, section, parent, _ in
-            guard parent == nil, section != .done, section != .trash, entry.box != .done, entry.time == nil,
-                  let id = entry.id, !habits.contains(id), let owner = entry.parent, owner != id, !habits.contains(owner),
-                  let home = place(of: owner, in: document), home.section == section, home.entry.box != .done,
-                  entry.date == nil || logicalDay(of: entry) == logicalDay(of: home.entry.following(home.parentEntry)) else { return }
+            guard parent == nil, section != .done, section != .trash,
+                  let id = entry.id, !habits.contains(id), let owner = entry.parent, owner != id,
+                  let home = place(of: owner, in: document), home.section == section else { return }
             strays.append((id, owner))
         }
         for stray in strays {
@@ -43,22 +35,33 @@ extension TaskFileStore {
                 document.insert(taken.entry, into: taken.section)
             }
         }
-        func settle(_ entries: inout [TaskEntry], under parent: TaskEntry?) {
-            for index in entries.indices {
-                if let id = entries[index].id, !habits.contains(id), let parent { entries[index].leaveDate(to: logicalDay(of: parent)) }
-                let owner = entries[index].following(parent)
-                settle(&entries[index].children, under: owner)
-            }
-        }
-        for section in document.sections.indices where document.sections[section].kind.map({ $0 != .done && $0 != .trash }) == true {
-            for group in document.sections[section].groups.indices { settle(&document.sections[section].groups[group].entries, under: nil) }
-        }
     }
 }
 
-extension TaskEntry {
-    /// An open line standing on its parent's `day` with no time says nothing of its own: it follows.
-    mutating func leaveDate(to day: LocalDate?) {
-        if box != .done, time == nil, date != nil, date == day { date = nil }
+extension TaskFileStore {
+    func recoverNames(in entry: inout TaskEntry, snapshot: inout Snapshot) {
+        entry.name = UniqueName.free(entry.name) { snapshot.isTaken($0) }
+        let id = TaskLineIDs.open(entry.name)
+        entry.id = id
+        entry.deleted = nil
+        snapshot.names[id] = entry.name
+        for index in entry.children.indices { recoverNames(in: &entry.children[index], snapshot: &snapshot) }
+    }
+
+    /// Collects both indented children and older children kept on their own line with a parent tag.
+    func collectLinkedChildren(of entry: inout TaskEntry, from document: inout TaskDocument) {
+        guard let id = entry.id else { return }
+        var linked: [String] = []
+        document.walk { child, section, parent, _ in
+            if section != .done, section != .trash, parent == nil, child.parent == id, let childID = child.id {
+                linked.append(childID)
+            }
+        }
+        for childID in linked {
+            guard var child = document.remove(where: { $0.id == childID })?.entry else { continue }
+            child.parent = nil
+            entry.children.append(child)
+        }
+        for index in entry.children.indices { collectLinkedChildren(of: &entry.children[index], from: &document) }
     }
 }

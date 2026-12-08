@@ -14,7 +14,7 @@ private struct SyncOnPull: ViewModifier {
 
     func body(content: Content) -> some View {
         content.refreshable {
-            await model.sync(announce: true)
+            await model.sync()
             await then?()
         }
     }

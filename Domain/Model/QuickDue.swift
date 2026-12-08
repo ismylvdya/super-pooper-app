@@ -26,13 +26,13 @@ enum QuickDue: CaseIterable, Sendable {
 
     /// The chip of a note as written, judged on the phone's day (a time kept in a zone of its own is moved first).
     static func selection(of task: TaskItem, context: DayContext) -> QuickDue? {
-        selection(of: ZonedTimes.local(task, calendar: context.calendar, today: context.today).due, context: context)
+        selection(of: ZonedTimes.local(task, calendar: context.calendar, today: context.today).ownDue, context: context)
     }
 
     /// Tapping a chip on a note as written: the day is chosen on the phone's clock, the `due` written in the note's zone.
     static func toggling(_ chip: QuickDue, task: TaskItem, context: DayContext) -> TaskDue? {
         let local = ZonedTimes.local(task, calendar: context.calendar, today: context.today)
-        return ZonedTimes.stored(toggling(chip, due: local.due, context: context), of: task, calendar: context.calendar)
+        return ZonedTimes.stored(toggling(chip, due: local.ownDue, context: context), of: task, calendar: context.calendar)
     }
 }
 
@@ -48,6 +48,6 @@ enum DateChip {
     /// The day and time the chip shows: as the note has them, in its own zone if it has one, as the date sheet does. A zone
     /// added to a time does not change the time.
     static func shown(of task: TaskItem, context: DayContext) -> (day: LocalDate?, time: LocalTime?) {
-        (title(for: task.due, context: context), task.due?.time)
+        (title(for: task.ownDue, context: context), task.ownDue?.time)
     }
 }

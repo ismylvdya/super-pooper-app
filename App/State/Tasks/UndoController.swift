@@ -105,7 +105,7 @@ final class UndoController {
         }
         for before in step.notes {
             guard let now = tasks.task(named: before.name) else { continue }
-            await writer.write(now, TaskRestoring.edits(restoring: before, from: now), cascades: false)
+            await writer.write(now, TaskRestoring.edits(restoring: before, from: now))
         }
         day.restore(step.day)
         sections.restore(step.sections)

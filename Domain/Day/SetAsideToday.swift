@@ -7,10 +7,14 @@ import Foundation
 enum SetAsideToday {
     static func notes(in tasks: [TaskItem], skipped: [String], today: LocalDate, boundary: LocalTime) -> [TaskItem] {
         let waiting = TaskSteps.waiting(in: tasks)
+        let families = TaskFamilies(tasks)
         let found = tasks.filter { task in
-            if task.isHabit { return task.isInTodayHabits && skipped.containsNoteName(task.name) }
-            return !task.isInTodayPool && TodayPool.isDue(task, today: today, boundary: boundary, waiting: waiting)
+            guard !task.isDone(on: today), !task.isArchived, !waiting.contains(task.name) else { return false }
+            let owner = families.placementOwner(of: task) ?? task
+            if skipped.containsNoteName(task.name) && !task.isHabit { return true }
+            if owner.isHabit { return owner.isInTodayHabits && skipped.containsNoteName(owner.name) }
+            return !owner.isInTodayPool && TodayPool.isDue(owner, today: today, boundary: boundary, waiting: waiting)
         }
-        return NameOrder.sorted(found)
+        return TaskLineOrder.sorted(found)
     }
 }

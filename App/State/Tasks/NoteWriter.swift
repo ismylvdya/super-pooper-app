@@ -2,8 +2,7 @@ import Foundation
 
 /// Every edit of a task's or habit's fields goes through here. The edits of one note run one after another, and each
 /// decides from the note as the edit before it left it: a second quick tap (a toggle, a habit mark) does not repeat the
-/// first one's decision. After a write the fields changed in two places are reported, a task written done takes its open
-/// subtasks along (`SubtaskCascade`), a habit's new rule reaches its repeatable subtasks, the widgets and notifications follow, and what is done is filed away.
+/// first one's decision. After a verified write the app updates the tasks, widgets and notifications.
 @MainActor
 final class NoteWriter {
     private let tasks: TaskState
@@ -13,6 +12,7 @@ final class NoteWriter {
     private let backups: BackupPolicy
     private let appEvents: AppEventSink
     private let filesDoneTasks: Bool
+    private var pendingOrder: Task<Void, Never>?
     /// The edit of each note still running.
     private var pendingEdits: [String: Task<Void, Never>] = [:]
     /// What filing made of each note, by its id before (Undo brings a task done a moment ago back).
@@ -53,14 +53,10 @@ final class NoteWriter {
         await pendingEdits[name]?.value
     }
 
-    /// `cascades`: a task written done takes its open subtasks along; Undo, which puts back what was, does not.
     @discardableResult
-    func write(_ task: TaskItem, _ changes: [TaskEdit], cascades: Bool = true) async -> Bool {
+    func write(_ task: TaskItem, _ changes: [TaskEdit]) async -> Bool {
         guard !changes.isEmpty else { return true }
         guard let written = await apply(changes, to: task) else { return false }
-        if cascades, task.status != .done, written.status == .done, !written.isHabit {
-            await completeSubtasks(of: written)
-        }
         await derived.publish()
         if DoneFiling.isDue(written) { await fileAwayDoneTasks() }
         return true
@@ -80,29 +76,34 @@ final class NoteWriter {
         }
     }
 
-    /// A task just completed takes its open subtasks along, all the way down, done the same day; reopening it later
-    /// leaves them done.
-    private func completeSubtasks(of parent: TaskItem) async {
-        let marking = TaskMarking(today: day.context().today)
-        for subtask in SubtaskCascade.subtasks(of: parent, in: tasks.tasks, change: .completion) {
-            await apply(marking.changes(marking: subtask, as: .done), to: subtask)
-        }
-    }
-
     /// Lines in a new order (a list's rows dragged, the pool's order, D-180): shown at once, and the store's lines take the
     /// places they have between them. Items with no place of their own yet (a store without lines) take one in that order.
     func reorder(_ names: [String]) async {
-        let items = names.compactMap(tasks.task(named:))
-        guard !items.isEmpty else { return }
-        let known = items.compactMap(\.storeOrder).sorted()
-        let places = known.count == items.count ? known : Array(1...items.count)
-        for (item, place) in zip(items, places) {
-            var moved = item
-            moved.storeOrder = place
-            tasks.replace(moved)
+        let previous = pendingOrder
+        let reorder = Task { @MainActor in
+            await previous?.value
+            for name in names { await waitForEdits(of: name) }
+            let items = names.compactMap(tasks.task(named:))
+            guard !items.isEmpty else { return }
+            do {
+                if let ordering = store as? TaskOrdering {
+                    let written = try await ordering.reorder(items.map(\.id))
+                    written.forEach(tasks.written)
+                } else {
+                    for (place, item) in items.enumerated() {
+                        var moved = item
+                        moved.storeOrder = place
+                        tasks.written(moved)
+                    }
+                }
+                await derived.publish()
+            } catch {
+                appEvents.send(.failure(AppFailure(error)))
+            }
         }
-        try? await (store as? TaskOrdering)?.reorder(items.map(\.id))
-        await derived.publish()
+        pendingOrder = reorder
+        await reorder.value
+        if pendingOrder == reorder { pendingOrder = nil }
     }
 
     /// Changes decided on the day's view of `task` (`DayStateController.local`) go back into the note's own zone.
@@ -125,7 +126,9 @@ final class NoteWriter {
     /// write that marks a task done and at every sync (a task done in Obsidian).
     func fileAwayDoneTasks() async {
         guard filesDoneTasks else { return }
-        for task in DoneFiling.due(tasks.tasks) { await fileAway(task) }
+        for task in DoneFiling.due(tasks.tasks) where tasks.subtasks(of: task.name).isEmpty {
+            await fileAway(task)
+        }
     }
 
     private func fileAway(_ task: TaskItem) async {

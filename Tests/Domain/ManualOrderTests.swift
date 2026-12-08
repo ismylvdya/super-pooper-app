@@ -2,8 +2,7 @@ import Foundation
 import Testing
 @testable import SuperPooperApp
 
-/// The pool order the user dragged in the morning review (kept for today only).
-/// Auto order of the base tasks: A (high priority), B (2 min), C (1 h).
+/// The pool reflects the same stored line order on each day.
 @Suite("Manual pool order")
 struct ManualOrderTests {
     private let context = TestCalendar.context(TestCalendar.wednesday, "10:00")
@@ -11,8 +10,8 @@ struct ManualOrderTests {
     private let b = makeTask("B") { $0.timeEstimate = 2 }
     private let c = makeTask("C") { $0.timeEstimate = 60 }
 
-    @Test func baseTasksAutoSortAsADocumentedStartingPoint() {
-        #expect(DayScenario(tasks: [c, b, a]).build(at: context).poolNames == ["A", "B", "C"])
+    @Test func tasksWithoutALineKeepTheirInputOrder() {
+        #expect(DayScenario(tasks: [c, b, a]).build(at: context).poolNames == ["C", "B", "A"])
     }
 
     @Test func knownTasksKeepTheUserOrder() {
@@ -25,21 +24,21 @@ struct ManualOrderTests {
         #expect(ordered(["C", "A", "B"], [slowA, urgentB, c]) == ["C", "A", "B"])
     }
 
-    @Test func aNewTaskIsInsertedRightAfterItsAutoSortedNeighbour() {
+    @Test func anUnplacedTaskFollowsTheStoredLines() {
         let energy = makeTask("N energy") { $0.feel = .needEnergy }
-        #expect(DayScenario(tasks: [a, b, c, energy]).build(at: context).poolNames == ["A", "N energy", "B", "C"])
+        #expect(DayScenario(tasks: [a, b, c, energy]).build(at: context).poolNames == ["A", "B", "C", "N energy"])
         #expect(ordered(["C", "B", "A"], [a, b, c, energy]) == ["C", "B", "A", "N energy"])
     }
 
-    @Test func severalNewTasksEachFollowTheirOwnNeighbour() {
+    @Test func unplacedTasksKeepTheirRelativeOrder() {
         let energy = makeTask("N energy") { $0.feel = .needEnergy }
         let halfHour = makeTask("N half hour") { $0.timeEstimate = 30 }
-        #expect(ordered(["C", "B", "A"], [a, b, c, energy, halfHour]) == ["C", "B", "N half hour", "A", "N energy"])
+        #expect(ordered(["C", "B", "A"], [a, b, c, energy, halfHour]) == ["C", "B", "A", "N energy", "N half hour"])
     }
 
-    @Test func aNewTaskThatSortsFirstGoesToTheTop() {
+    @Test func aNewTaskWithTheFirstLineGoesToTheTop() {
         let urgent = makeTask("Urgent") { $0.isHighPriority = true; $0.due = TaskDue("2026-10-21") }
-        #expect(ordered(["C", "A", "B"], [a, b, c, urgent]) == ["Urgent", "C", "A", "B"])
+        #expect(ordered(["Urgent", "C", "A", "B"], [a, b, c, urgent]) == ["Urgent", "C", "A", "B"])
     }
 
     @Test func namesThatAreNoLongerInThePoolAreIgnored() {
@@ -51,11 +50,10 @@ struct ManualOrderTests {
         #expect(ordered(["C", "A", "B"], [a, b, doneC]) == ["A", "B"])
     }
 
-    @Test func resetToAutoRestoresTheSortedOrder() {
-        var scenario = DayScenario(tasks: [a, b, c], manualOrder: ["C", "B", "A"])
+    @Test func theSameLineOrderSurvivesADayTurn() {
+        let scenario = DayScenario(tasks: [a, b, c], manualOrder: ["C", "B", "A"])
         #expect(scenario.build(at: context).poolNames == ["C", "B", "A"])
-        scenario.manualOrder = nil
-        #expect(scenario.build(at: context).poolNames == ["A", "B", "C"])
+        #expect(scenario.build(at: context.focused(on: context.dayEnd)).poolNames == ["C", "B", "A"])
     }
 
     @Test func timelineTasksInTheManualOrderStayOnTheTimeline() {

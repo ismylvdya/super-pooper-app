@@ -37,7 +37,7 @@ extension DayCommands {
             let selected = sections.snapshot(on: date).order.first { $0.id == section }
             let tag = selected.flatMap { PoolSectionTag.tag(of: $0, definitions: sections.definitions) }
             destination = .pool(date, sectionTag: section == nil ? task.poolSection : tag)
-            order = date == context.today ? rows : []
+            order = rows
             parent = nested
         }
         var edits = TaskPlacementMove.changes(for: local, to: destination, fromScheduled: fromScheduled, context: context)
@@ -50,10 +50,8 @@ extension DayCommands {
         switch landing {
         case .pool(let date, let section, _, _):
             placeInSection(name, section, on: date)
-            await carrySubtasks(of: task, into: date == context.today)
         case .list, .scheduled:
             sections.update(on: context.today) { $0 = $0.removing([name]) }
-            await carrySubtasks(of: task, into: false)
         }
         if order.isEmpty { await derived.publish() }
         else { await setPoolOrder(order) }

@@ -11,7 +11,7 @@ enum Icon: String, CaseIterable, Codable, Sendable {
     case started
     case vault, calendars, reminderLists, notifications, allDayEvent, alarm, alarmOn, stopAlarm, chosen
     case dayBoundary, energyHour, timelineLayout, hoursAfter, hoursBefore, halves, fontSize, poolCount
-    case archive, delete, search, resetOrder, resetSort, morningReview, newSubtask, steps, add, newItem, colors, remove, chevron, status, note, title, recurrence
+    case archive, delete, search, resetOrder, morningReview, newSubtask, steps, add, newItem, colors, remove, chevron, status, note, title, recurrence
     case checkboxOpen, markDone
     case emptyVault, debugSeed, permissionGranted
     case tabToday, tabHabits, tabSettings

@@ -9,12 +9,14 @@ enum DayName {
     /// The days named by a word rather than a date, by their distance from today.
     private static let named: [Int: String] = [-1: "day.yesterday", 0: "day.today", 1: "day.tomorrow"]
 
-    static func title(_ day: LocalDate, offset: Int, style: Style, calendar: Calendar) -> String {
+    static func title(_ day: LocalDate, offset: Int, style: Style, calendar: Calendar, context: DayContext? = nil) -> String {
         switch style {
         case .weekday:
             return offset == 0 ? L10n.string("day.todayShort") : weekday(day, calendar: calendar)
         case .date:
-            return named[offset].map(L10n.string) ?? dated(day, calendar: calendar)
+            guard let key = named[offset] else { return dated(day, calendar: calendar) }
+            if offset >= 0, let context { return RelativeDayText.format(key, day: day, context: context) }
+            return L10n.string(key)
         }
     }
 

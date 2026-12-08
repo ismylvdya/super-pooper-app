@@ -33,8 +33,6 @@ final class BannerPresenter: AppEventSink {
         case .conflictsFound(let names):
             BannerCenter.Banner(text: L10n.string("banner.conflict"), style: .warning,
                                 opens: BannerTarget(tab: .settings, routes: [.conflicts]), items: names)
-        case .synced(let added, let changed, let removed):
-            synced(added: added, changed: changed, removed: removed)
         case .problemsFound(let count):
             BannerCenter.Banner(text: L10n.format("banner.problems", count), style: .problem)
         case .wholeVaultChosen:
@@ -76,15 +74,5 @@ final class BannerPresenter: AppEventSink {
         }
         return BannerCenter.Banner(text: L10n.format(String("banner.undoable.many.") + offer.action.rawValue, offer.names.count),
                                    style: .success, items: offer.names + offer.along, undo: offer.id)
-    }
-
-    /// "Synced" and a count per kind of change, each its own element; the kinds without one are left out.
-    private static func synced(added: Int, changed: Int, removed: Int) -> BannerCenter.Banner {
-        let counts = [(Icon.syncAdded, added, "banner.sync.added"), (.syncChanged, changed, "banner.sync.changed"),
-                      (.syncRemoved, removed, "banner.sync.removed")]
-            .filter { $0.1 > 0 }
-            .map { BannerCount(icon: $0.0, value: $0.1, label: L10n.format($0.2, $0.1)) }
-        let text = counts.isEmpty ? L10n.string("banner.sync.upToDate") : L10n.string("banner.sync.changes")
-        return BannerCenter.Banner(text: text, style: .synced, counts: counts)
     }
 }

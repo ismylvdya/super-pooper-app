@@ -294,7 +294,7 @@ extension TaskDocument {
     /// Puts an entry under the one with the id `parent`; false when there is none.
     mutating func insert(_ entry: TaskEntry, under parent: String, at spot: Int? = nil) -> Bool {
         update(id: parent) { owner in
-            let index = min(spot ?? owner.children.count, owner.children.count)
+            let index = max(0, min(spot ?? owner.children.count, owner.children.count))
             owner.children.insert(entry, at: index)
         }
     }

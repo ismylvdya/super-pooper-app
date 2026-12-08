@@ -26,8 +26,6 @@ struct PoolBlock: View {
     /// The edges of the list that lie under a system bar.
     let barEdges: Edge.Set
     @State private var dropIn = ListDropIn()
-    /// Bumped when a move is refused, so the list shows the pool as it is again.
-    @State private var revision = 0
 
     var body: some View {
         ReorderableList(sections: Binding(get: { sections }, set: moved), look: "pool",
@@ -35,9 +33,8 @@ struct PoolBlock: View {
                         onRename: { model.renameSection($0, to: $1, on: plan.today) }, traits: traits, onNest: nested,
                         dropIn: dropIn, onDropIn: newItemDropped, space: carry?.space, name: TasksCarry.pool, features: features,
                         onTap: { handler.run(registry.definition(.open), taskName: $0.id) },
-                        onRefresh: { await model.sync(announce: true) },
+                        onRefresh: { await model.sync() },
                         footer: isLaterDay && !plan.pool.isEmpty ? AnyView(hint("pool.laterDay")) : nil) { row($0) }
-            .id(revision)
             .engineNewItem(dropIn, owner: Self.newItemOwner) {
                 router.takesNewItemOnTasks
             }
@@ -55,12 +52,7 @@ struct PoolBlock: View {
     /// A day after today: its pool fills up only with its turn.
     private var isLaterDay: Bool { plan.today > model.context().today }
 
-    /// No swipes in the pool; today's rows nest; another day's pool has no headers to rename.
-    private var features: ListFeatures {
-        var features: ListFeatures = .tasksPool.union([.crossSection, .renameSections])
-        if plan.isToday { features.insert(.nesting) }
-        return features
-    }
+    private var features: ListFeatures { .tasksPool.union([.crossSection, .renameSections, .nesting]) }
 
     private var pool: DayPoolRows {
         DayPoolRows(plan: plan, daySections: model.sections(on: plan.today), definitions: rules.pool.defaultSections)
@@ -69,13 +61,10 @@ struct PoolBlock: View {
     private var sections: [ListSection<DayItem>] { pool.sections }
 
     private func moved(_ new: [ListSection<DayItem>]) {
-        pool.move(new, model: model, day: plan.today, savesOrder: plan.isToday)
-        if !plan.isToday, zip(new, sections).allSatisfy({ Set($0.items.map(\.id)) == Set($1.items.map(\.id)) }) {
-            revision += 1
-        }
+        pool.move(new, model: model, day: plan.today)
     }
 
-    /// Carried into a family (today), or out of one to the top level where it was let go.
+    /// Carried into a family, or out of one to the top level where it was let go.
     private func nested(_ name: String, _ nest: ListNest<String>) {
         Task {
             if let parent = nest.parent {
@@ -98,7 +87,7 @@ struct PoolBlock: View {
             let lines = item.hasSubtasks ? 0 : rules.pool.extraLines(forEstimate: rules.day.estimate(of: item.task))
             return lines == 0 ? nil : ListTheme.app.rows.minHeight + CGFloat(lines) * tokens.uiFont(.taskTitle).lineHeight
         }
-        traits.canNest = { [model, plan] child, parent in plan.isToday && model.canNest(child.id, order: [parent.id, child.id]) }
+        traits.canNest = { [model] child, parent in model.canNest(child.id, order: [parent.id, child.id]) }
         return traits
     }
 
@@ -111,10 +100,7 @@ struct PoolBlock: View {
     }
 
     private func chips(_ item: DayItem) -> [ListChip] {
-        RowChip.chips(for: item, order: chipOrder).map { chip in
-            ListChip(kind: chip.kind.rawValue, content: .icon(.app(icons[chip.look.icon])),
-                     color: ThemeColor(UIColor(tokens.color(of: chip.look, onFill: item.task.isHighPriority))))
-        }
+        RowChip.listChips(for: item, order: chipOrder, icons: icons, tokens: tokens)
     }
 
     /// The "+" let go: under the row above, or at its spot of its section.

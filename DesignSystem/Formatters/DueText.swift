@@ -7,13 +7,13 @@ enum DueText {
         let distance = context.today.days(until: context.logicalDay(of: due))
         let dayText: String
         switch distance {
-        case 0: dayText = L10n.string("due.today")
-        case 1: dayText = L10n.string("due.tomorrow")
+        case 0: dayText = RelativeDayText.format("due.today", day: context.today, context: context)
+        case 1: dayText = RelativeDayText.format("due.tomorrow", day: context.today.adding(days: 1), context: context)
         case -1: dayText = L10n.string("due.yesterday")
         case 2...6: dayText = due.day.weekday.name(.short, in: calendar)
         default: dayText = DateText.format(due.day, .dateTime.month(.abbreviated).day(), calendar: calendar)
         }
         guard let time = due.time else { return dayText }
-        return distance == 0 ? time.string : L10n.format("due.dayAndTime", dayText, time.string)
+        return distance == 0 && !RelativeDayText.includesDate(in: context) ? time.string : L10n.format("due.dayAndTime", dayText, time.string)
     }
 }
