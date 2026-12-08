@@ -19,6 +19,9 @@ struct TaskDocument: Equatable, Sendable {
 
     private static let sectionPrefix = "## "
     private static let groupPrefix = "### "
+    private static let indexStart = "%% SuperPooper index %%"
+    private static let manualIndexStart = "%% SuperPooper index: manual %%"
+    private static let indexEnd = "%% End SuperPooper index %%"
 
     var prelude: [String] = []
     var sections: [Section] = []
@@ -31,16 +34,16 @@ struct TaskDocument: Equatable, Sendable {
     }
 
     init(text: String, format: TaskFileFormat) {
+        let lines = Self.withoutIndex(text.components(separatedBy: "\n"))
         var kinds = Dictionary(TaskSection.allCases.map { (format.title(of: $0), $0) }, uniquingKeysWith: { first, _ in first })
             .merging(format.legacySections) { current, _ in current }
             .merging(format.legacyTodaySections.map { ($0, TaskSection.soon) }) { current, _ in current }
         // A file with no Next actions is an older one, where its title today meant what Next actions is.
-        if !text.components(separatedBy: "\n").contains(Self.sectionPrefix + format.sections.soon) {
+        if !lines.contains(Self.sectionPrefix + format.sections.soon) {
             kinds[format.sections.halfYear] = .soon
         }
         // Where lines go: the deepest entries open now, by their indents.
         var path: [(indent: Int, keys: [Int])] = []
-        let lines = text.components(separatedBy: "\n")
         let alarmClockRings = lines.contains(format.formatMarker)
         for line in lines where line != format.formatMarker {
             if line.hasPrefix(Self.sectionPrefix) {
@@ -135,7 +138,28 @@ struct TaskDocument: Equatable, Sendable {
     }
 
     func tasksText(format: TaskFileFormat) -> String {
-        text(of: sections.filter { $0.kind != .done && $0.kind != .trash }, prelude: prelude, format: format)
+        let body = text(of: sections.filter { $0.kind != .done && $0.kind != .trash }, prelude: prelude, format: format)
+        let links = [format.doneFile, format.trashFile].map { file in
+            "## [[\((file as NSString).deletingPathExtension)]]  "
+        }
+        let index = [Self.indexStart] + links + [Self.indexEnd]
+        return body + "\n" + index.joined(separator: "\n") + "\n"
+    }
+
+    private static func withoutIndex(_ lines: [String]) -> [String] {
+        var ranges: [ClosedRange<Int>] = []
+        var start: Int?
+        for (index, line) in lines.enumerated() {
+            if line == indexStart || line == manualIndexStart {
+                start = index
+            } else if line == indexEnd, let first = start {
+                ranges.append(first...index)
+                start = nil
+            }
+        }
+        var remaining = lines
+        for range in ranges.reversed() { remaining.removeSubrange(range) }
+        return remaining
     }
 
     func archiveText(in kind: TaskSection, format: TaskFileFormat) -> String {

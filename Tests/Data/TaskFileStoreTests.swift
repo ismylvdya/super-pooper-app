@@ -42,11 +42,9 @@ struct TaskFileStoreTests {
     }
 
 
-    @Test func legacyVaultMovesTrashOutAndIndexesSettings() async throws {
+    @Test func legacyVaultMovesTrashOutAndAddsArchiveLinks() async throws {
         let manager = file.deletingLastPathComponent()
         let legacy = manager.appendingPathComponent(format.legacyFile)
-        let settings = folder.appendingPathComponent(TestConfig.rules.vault.settingsFile)
-        try "{}".write(to: settings, atomically: true, encoding: .utf8)
         try "## Next actions\n- [ ] Open\n## Trash\n- [ ] Old 🗑️ 2026-10-21\n".write(to: legacy, atomically: true, encoding: .utf8)
         let store = store()
 
@@ -55,9 +53,40 @@ struct TaskFileStoreTests {
         #expect(!FileManager.default.fileExists(atPath: legacy.path))
         let active = try String(contentsOf: file, encoding: .utf8)
         #expect(!active.contains("## Trash"))
-        #expect(active.contains("|Trash.md]]") && active.contains("|Done.md]]"))
-        #expect(active.contains("|\(TestConfig.rules.vault.settingsFile)]]"))
+        #expect(active.hasSuffix(archiveLinks))
         #expect(try await store.notes().map(\.name) == ["Old"])
+    }
+
+
+    private let archiveLinks = "%% SuperPooper index %%\n## [[Done]]  \n## [[Trash]]  \n%% End SuperPooper index %%\n"
+
+    @Test func syncReplacesTheOldTreeAndKeepsOneFooter() async throws {
+        let store = store()
+        try write("""
+        \(format.formatMarker)
+        %% SuperPooper index %%
+        └── [[Settings.json]]
+        %% End SuperPooper index %%
+        Intro
+
+        ## Next actions
+        - [ ] Open
+            Description
+
+        ## My section
+        My text
+
+        """ + archiveLinks)
+        let result = try await store.load()
+        #expect(result.tasks.map(\.name) == ["Open"])
+        let saved = try String(contentsOf: file, encoding: .utf8)
+        #expect(saved.hasSuffix(archiveLinks))
+        #expect(!saved.contains("Settings.json"))
+        #expect(saved.contains("Intro") && saved.contains("    Description") && saved.contains("## My section\nMy text"))
+        #expect(saved.components(separatedBy: "%% SuperPooper index %%").count == 2)
+
+        _ = try await store.load()
+        #expect(try String(contentsOf: file, encoding: .utf8) == saved)
     }
 
     private func draft(_ changes: [TaskEdit] = []) -> NoteDraft { NoteDraft(status: .thisWeek, changes: changes) }

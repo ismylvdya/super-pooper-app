@@ -125,7 +125,6 @@ actor TaskFileStore: TaskStore {
                 document.takeArchive(kind, of: TaskDocument(text: try fileSystem.read(archive).text, format: format))
             }
         }
-        updateVaultIndex(in: &document, root: root)
         if hasInlineArchive { try write(document, root: root) }
         var hasLegacyQuantity = false
         document.walk { entry, section, _, _ in
@@ -224,8 +223,6 @@ actor TaskFileStore: TaskStore {
     /// Writes the file when it changed; what was written is read back before it counts.
     /// Done first: a write cut short leaves a line in both files, never in neither.
     func write(_ document: TaskDocument, root: URL, activeFirst: Bool = false) throws {
-        var document = document
-        updateVaultIndex(in: &document, root: root)
         let active = (fileURL(root: root), document.tasksText(format: format))
         let archives = [(TaskSection.done, doneURL(root: root)), (.trash, trashURL(root: root))]
             .map { ($0.1, document.archiveText(in: $0.0, format: format)) }
