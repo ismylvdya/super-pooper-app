@@ -32,12 +32,32 @@ struct TaskFileStoreTests {
     /// The tasks file and, when there is one, Done's beside it.
     private func text() throws -> String {
         let finished = (try? String(contentsOf: doneFile, encoding: .utf8)) ?? ""
-        return try String(contentsOf: file, encoding: .utf8) + finished
+        let trash = (try? String(contentsOf: file.deletingLastPathComponent().appendingPathComponent(format.trashFile), encoding: .utf8)) ?? ""
+        return try String(contentsOf: file, encoding: .utf8) + finished + trash
     }
 
     private func write(_ text: String) throws {
         try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
         try text.write(to: file, atomically: true, encoding: .utf8)
+    }
+
+
+    @Test func legacyVaultMovesTrashOutAndIndexesSettings() async throws {
+        let manager = file.deletingLastPathComponent()
+        let legacy = manager.appendingPathComponent(format.legacyFile)
+        let settings = folder.appendingPathComponent(TestConfig.rules.vault.settingsFile)
+        try "{}".write(to: settings, atomically: true, encoding: .utf8)
+        try "## Next actions\n- [ ] Open\n## Trash\n- [ ] Old 🗑️ 2026-10-21\n".write(to: legacy, atomically: true, encoding: .utf8)
+        let store = store()
+
+        #expect(try await store.load().tasks.map(\.name) == ["Open"])
+        #expect(try await store.load().tasks.map(\.name) == ["Open"])
+        #expect(!FileManager.default.fileExists(atPath: legacy.path))
+        let active = try String(contentsOf: file, encoding: .utf8)
+        #expect(!active.contains("## Trash"))
+        #expect(active.contains("|Trash.md]]") && active.contains("|Done.md]]"))
+        #expect(active.contains("|\(TestConfig.rules.vault.settingsFile)]]"))
+        #expect(try await store.notes().map(\.name) == ["Old"])
     }
 
     private func draft(_ changes: [TaskEdit] = []) -> NoteDraft { NoteDraft(status: .thisWeek, changes: changes) }
@@ -120,7 +140,7 @@ struct TaskFileStoreTests {
         #expect(document.prelude == ["intro line"])
         #expect(parent?.note == ["first line", "", "second line"] && parent?.children.map(\.name) == ["Child"])
         #expect(document.sections.first { $0.title == "My own" }?.other.contains("- [ ] not a task of ours") == true)
-        let again = TaskDocument(text: (document.tasksText(format: format) + document.doneText(format: format)), format: format)
+        let again = TaskDocument(text: (document.tasksText(format: format) + document.archiveText(in: .done, format: format)), format: format)
         #expect(again == document)
     }
 

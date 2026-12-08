@@ -213,7 +213,7 @@ extension TaskFileStore: TaskTrash, DayMirroring, ExternalLinking, TaskBackups, 
 
     func backup(_ tasks: [TaskItem], reason: String) async throws {
         try await location.withRoot { root in
-            let urls = [fileURL(root: root), doneURL(root: root)].filter(fileSystem.fileExists)
+            let urls = [fileURL(root: root), doneURL(root: root), trashURL(root: root)].filter(fileSystem.fileExists)
             guard !urls.isEmpty else { return }
             _ = try backups.backup(urls, reason: reason)
         }

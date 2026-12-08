@@ -25,7 +25,7 @@ extension TaskDocument {
             }
             return nil
         }
-        guard let entry = found(where: { kind, entry in !(kind == .done && entry.writesID) }) ?? found(where: { _, _ in true }) else { return nil }
+        guard let entry = found(where: { kind, entry in kind != .trash && !(kind == .done && entry.writesID) }) ?? found(where: { _, _ in true }) else { return nil }
         let wanted = entry.line(format: format)
         let lines = tasksText(format: format).components(separatedBy: "\n")
         return lines.firstIndex { $0.trimmingCharacters(in: .whitespaces) == wanted }.map { OpenLine(number: $0, name: entry.name) }

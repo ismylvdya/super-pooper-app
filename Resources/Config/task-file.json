@@ -1,6 +1,8 @@
 {
   "folder": "Task Manager",
-  "file": "Tasks.md",
+  "file": "delishki.md",
+  "legacyFile": "Tasks.md",
+  "trashFile": "Trash.md",
   "habitsFolder": "Habits settings",
   "habitsTrashFolder": "Trash",
   "indent": "    ",

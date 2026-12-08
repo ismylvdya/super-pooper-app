@@ -51,6 +51,8 @@ struct TaskFileFormat: Codable, Hashable, Sendable {
 
     let folder: String
     let file: String
+    let legacyFile: String
+    let trashFile: String
     let habitsFolder: String
     /// Inside `habitsFolder`: the settings of deleted habits.
     let habitsTrashFolder: String

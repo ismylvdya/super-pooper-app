@@ -1,6 +1,6 @@
 import Foundation
 
-/// The tasks' one file, as a person would keep them by hand: `Task Manager/Tasks.md` in the chosen folder, a line per task
+/// The tasks' one file, as a person would keep them by hand: `Task Manager/delishki.md` in the chosen folder, a line per task
 /// under the section of its planning level (`TaskDocument`), and a JSON file per habit (`HabitFile`), whose days are its
 /// lines in Done. Every write reads the file as it is now, changes only the item's own lines and writes it atomically, so
 /// what was edited elsewhere stays. A line says whether it is in today's pool and in which section (`TodayPool`); what a
@@ -75,6 +75,10 @@ actor TaskFileStore: TaskStore {
         fileURL(root: root).deletingLastPathComponent().appendingPathComponent(format.doneFile)
     }
 
+    func trashURL(root: URL) -> URL {
+        fileURL(root: root).deletingLastPathComponent().appendingPathComponent(format.trashFile)
+    }
+
     func fileURL(root: URL) -> URL {
         root.appendingPathComponent(format.folder, isDirectory: true).appendingPathComponent(format.file)
     }
@@ -94,6 +98,15 @@ actor TaskFileStore: TaskStore {
         // A folder chosen by mistake (or the old TaskNotes one) stays as it is: the app makes no folders of its own there.
         guard fileSystem.fileExists(url.deletingLastPathComponent()) else { throw TaskStoreError.folderMissing(format.folder) }
         try await ensureDownloaded(url)
+        if !fileSystem.fileExists(url) {
+            let legacy = url.deletingLastPathComponent().appendingPathComponent(format.legacyFile)
+            try await ensureDownloaded(legacy)
+            if !fileSystem.fileExists(url), fileSystem.fileExists(legacy) {
+                _ = try backups.backup([legacy], reason: "task-files")
+                try fileSystem.move(legacy, to: url)
+                guard fileSystem.isMoved(legacy, to: url) else { throw TaskStoreError.notConfirmed(format.file) }
+            }
+        }
         let text = fileSystem.fileExists(url) ? try fileSystem.read(url).text : nil
         // The pool's older hashtags (`#in_today_pool`…) are written as the swimmer's marks with this read's write: the file
         // as it was is kept first.
@@ -101,10 +114,19 @@ actor TaskFileStore: TaskStore {
             _ = try? backups.backup([url], reason: "poolmarks")
         }
         var document = text.map { TaskDocument(text: $0, format: format) } ?? TaskDocument(format: format)
-        // Done has a file of its own; lines an older tasks file still has there come first, and leave it with the next write.
         let done = doneURL(root: root)
-        try await ensureDownloaded(done)
-        if fileSystem.fileExists(done) { document.takeDone(of: TaskDocument(text: try fileSystem.read(done).text, format: format)) }
+        let archives: [(TaskSection, URL)] = [(.done, done), (.trash, trashURL(root: root))]
+        let hasInlineArchive = document.sections.contains {
+            ($0.kind == .done || $0.kind == .trash) && (!$0.groups.flatMap(\.entries).isEmpty || !$0.other.isEmpty)
+        }
+        for (kind, archive) in archives {
+            try await ensureDownloaded(archive)
+            if fileSystem.fileExists(archive) {
+                document.takeArchive(kind, of: TaskDocument(text: try fileSystem.read(archive).text, format: format))
+            }
+        }
+        updateVaultIndex(in: &document, root: root)
+        if hasInlineArchive { try write(document, root: root) }
         var hasLegacyQuantity = false
         document.walk { entry, section, _, _ in
             if section == .done, entry.quantity != nil, entry.quantityAmount == nil { hasLegacyQuantity = true }
@@ -196,7 +218,11 @@ actor TaskFileStore: TaskStore {
     /// Writes the file when it changed; what was written is read back before it counts.
     /// Done first: a write cut short leaves a line in both files, never in neither.
     func write(_ document: TaskDocument, root: URL) throws {
-        try write(document.doneText(format: format), to: doneURL(root: root), named: format.doneFile)
+        for (kind, url) in [(TaskSection.done, doneURL(root: root)), (.trash, trashURL(root: root))] {
+            try write(document.archiveText(in: kind, format: format), to: url, named: url.lastPathComponent)
+        }
+        var document = document
+        updateVaultIndex(in: &document, root: root)
         try write(document.tasksText(format: format), to: fileURL(root: root), named: format.file)
     }
 

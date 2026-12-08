@@ -134,21 +134,26 @@ struct TaskDocument: Equatable, Sendable {
         sections = merged
     }
 
-    /// The tasks file: all but Done, which has a file of its own.
     func tasksText(format: TaskFileFormat) -> String {
-        text(of: sections.filter { $0.kind != .done }, prelude: prelude, format: format)
+        text(of: sections.filter { $0.kind != .done && $0.kind != .trash }, prelude: prelude, format: format)
     }
 
-    /// The file of Done.
-    func doneText(format: TaskFileFormat) -> String {
-        text(of: sections.filter { $0.kind == .done }, prelude: [], format: format)
+    func archiveText(in kind: TaskSection, format: TaskFileFormat) -> String {
+        text(of: sections.filter { $0.kind == kind }, prelude: [], format: format)
     }
 
-    /// The lines of another file's Done join this document's.
-    mutating func takeDone(of other: TaskDocument) {
-        guard let done = sections.firstIndex(where: { $0.kind == .done }),
-              let theirs = other.sections.first(where: { $0.kind == .done }) else { return }
-        sections[done].groups[0].entries += theirs.groups.flatMap(\.entries)
+    /// A retry after the archive was saved can still find the migrated lines in the active file.
+    mutating func takeArchive(_ kind: TaskSection, of other: TaskDocument) {
+        guard let here = sections.firstIndex(where: { $0.kind == kind }),
+              let theirs = other.sections.first(where: { $0.kind == kind }) else { return }
+        let inline = sections[here]
+        let local = inline.groups.flatMap(\.entries)
+        let archived = theirs.groups.flatMap(\.entries)
+        sections[here] = theirs
+        if !archived.starts(with: local) {
+            sections[here].groups[0].entries.insert(contentsOf: local, at: 0)
+        }
+        sections[here].other = inline.other.filter { !theirs.other.contains($0) } + theirs.other
     }
 
     /// A file: an empty line between sections, none between tasks.

@@ -125,7 +125,7 @@ extension TaskFileStore {
                 }
                 entry.parent = parent
             }
-            snapshot.document.insert(entry, into: target)
+            snapshot.document.insert(entry, into: target, atTop: true)
             try write(snapshot.document, root: root)
             snapshot.indexNames()
             return try current(id: id, name: final, snapshot: snapshot)
