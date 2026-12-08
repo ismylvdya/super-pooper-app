@@ -3,8 +3,8 @@
 #   1. сверяет main с GitHub: локальный новее — push, GitHub новее — pull;
 #   2. если сборка ещё под iOS 18 — переход на iOS 26 (docs/IOS26-BUILD.md), коммит и push перехода;
 #   3. находит единственный сопряжённый айфон, подключённый кабелем;
-#   4. убирает старые профили подписи этого приложения (подпись — 7 дней с установки),
-#      собирает Release и ставит поверх старого (данные остаются).
+#   4. пробует обновить профили подписи, при сбое собирает с сохранёнными профилями,
+#      затем ставит Release поверх старой версии.
 # Использование: scripts/install-iphone.sh
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -96,26 +96,60 @@ IFS=$'\t' read -r DEVICE_ID DEVICE_UDID DEVICE_NAME <<<"$IPHONE"
 echo "$DEVICE_NAME (кабель)"
 
 # 4. Сборка и установка
-# Xcode reuses a cached profile while it is valid, so a reinstall keeps the old expiry. Without this app's cached
-# profiles the build fetches new ones: the signature counts its 7 days from this install.
-step "Обновляю профили подписи (7 дней с этой установки)"
+profile_backup="$(mktemp -d)"
+renewed_profiles=false
+
+restore_profiles() {
+  local profile destination
+  for profile in "$profile_backup"/*.mobileprovision; do
+    [ -f "$profile" ] || continue
+    destination="$PROFILES/${profile##*/}"
+    [ -f "$destination" ] || cp -n "$profile" "$destination" || [ -f "$destination" ] || return 1
+  done
+}
+
+cleanup_profiles() {
+  if ! "$renewed_profiles" && ! restore_profiles; then
+    echo "✖ не удалось вернуть профили. Копии сохранены в $profile_backup" >&2
+    return
+  fi
+  trash "$profile_backup" || echo "Копии профилей сохранены в $profile_backup" >&2
+}
+trap cleanup_profiles EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
+build_for_phone() {
+  xcodebuild -project SuperPooper.xcodeproj -scheme SuperPooper -configuration Release \
+    -destination "id=$DEVICE_UDID" \
+    -derivedDataPath "$DERIVED" -clonedSourcePackagesDirPath ./.build/SourcePackages \
+    build -quiet "$@"
+}
+
+step "Обновляю профили подписи"
 BUNDLE_ID="$(awk -F' *= *' '$1 == "SP_BUNDLE_ID" { print $2 }' "$XCCONFIG")"
 [ -n "$BUNDLE_ID" ] || fail "нет SP_BUNDLE_ID в $XCCONFIG"
 for profile in "$PROFILES"/*.mobileprovision; do
-  [ -e "$profile" ] || continue
+  [ -f "$profile" ] || continue
   APP_ID="$(security cms -D -i "$profile" 2>/dev/null | plutil -extract Entitlements.application-identifier raw - 2>/dev/null || true)"
   case "${APP_ID#*.}" in
-    "$BUNDLE_ID" | "$BUNDLE_ID".*) rm -f "$profile"; echo "старый профиль ${APP_ID#*.} убран" ;;
+    "$BUNDLE_ID" | "$BUNDLE_ID".*) mv "$profile" "$profile_backup/" ;;
   esac
 done
 
 step "Собираю Release для $DEVICE_NAME"
-xcodebuild -project SuperPooper.xcodeproj -scheme SuperPooper -configuration Release \
-  -destination "id=$DEVICE_UDID" -allowProvisioningUpdates \
-  -derivedDataPath "$DERIVED" -clonedSourcePackagesDirPath ./.build/SourcePackages \
-  build -quiet
+if build_for_phone -allowProvisioningUpdates; then
+  refreshed_build=true
+else
+  echo "Xcode не смог собрать с обновлением подписи. Возвращаю сохранённые профили и повторяю сборку."
+  restore_profiles || fail "не удалось вернуть профили из $profile_backup"
+  build_for_phone || fail "сборка с сохранёнными профилями не прошла"
+  refreshed_build=false
+fi
+codesign --verify --deep --strict "$APP" || fail "подпись Release-сборки не прошла проверку"
 MIN_OS=$(/usr/libexec/PlistBuddy -c "Print :MinimumOSVersion" "$APP/Info.plist")
 EXPIRES="$(security cms -D -i "$APP/embedded.mobileprovision" | plutil -extract ExpirationDate raw -)"
+renewed_profiles="$refreshed_build"
 echo "Собрано, минимальная iOS $MIN_OS, подпись до $EXPIRES"
 
 step "Ставлю на айфон"
