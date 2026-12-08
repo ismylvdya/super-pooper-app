@@ -6,6 +6,7 @@ struct GeneralSettingsScreen: View {
 
     var body: some View {
         PageScaffold(title: L10n.string("settings.general")) {
+            AppIconSettingsSection()
             DaySettingsSection()
             ListsSettingsSection()
             AccentSettingsSection()

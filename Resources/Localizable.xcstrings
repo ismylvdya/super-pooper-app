@@ -7438,6 +7438,11 @@
         }
       }
     },
+    "settings.appIcon": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "App Icon"}}}},
+    "settings.appIcon.error": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Could not change the app icon"}}}},
+    "settings.appIcon.green": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Green background"}}}},
+    "settings.appIcon.white": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "White background"}}}},
+    "settings.lightAppIcon": {"localizations": {"en": {"stringUnit": {"state": "translated", "value": "Light icon"}}}},
     "settings.general": {
       "extractionState": "manual",
       "localizations": {
