@@ -2,7 +2,7 @@ import ListEngineChumbulev
 import SwiftUI
 
 /// Subtasks: each is a task of its own that names this one as its parent; theirs stand under them. A list of the list
-/// engine, as a list of the Lists tab: a tap opens one, a long press its menu, a swipe to the right Done, to the left
+/// engine, as a list of the Lists tab: a tap opens one, a long press its menu, a swipe to the left
 /// Delete; carried, it takes another's place (the pool follows that order), over the list's right part it becomes the
 /// subtask of the one above. The settings plate below adds subtasks and controls when their steps are shown.
 struct SubtasksSection: View {

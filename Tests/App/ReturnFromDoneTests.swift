@@ -56,15 +56,14 @@ struct ReturnFromDoneTests {
         #expect(events.sent.last == .returned("Report"))
     }
 
-    /// The swipes a row offers come from actions.json through the model: Done for an open task, Return for a done one.
-    @Test func theModelOffersTheRowsSwipes() throws {
+    /// Open and done rows both offer Delete on a left swipe.
+    @Test func theModelOffersDeleteForOpenAndDoneRows() throws {
         let (model, _) = try makeModel()
         let open = try #require(model.task(named: "Позвонить в банк"))
-        #expect(model.swipeActions(.task, for: DayItem(listed: open), isToday: false).leading.map(\.id) == [.done])
+        #expect(model.leftSwipeActions(.task, for: DayItem(listed: open), isToday: false).map(\.id) == [.delete])
         var done = open
         done.status = .done
-        #expect(model.swipeActions(.task, for: DayItem(listed: done), isToday: false).leading.map(\.id) == [.returnFromDone])
-        #expect(model.swipeActions(.task, for: DayItem(listed: done), isToday: false).trailing.map(\.id) == [.delete])
+        #expect(model.leftSwipeActions(.task, for: DayItem(listed: done), isToday: false).map(\.id) == [.delete])
     }
 
 }

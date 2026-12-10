@@ -26,17 +26,9 @@ extension AppModel {
         }
     }
 
-    /// The swipe buttons a row offers now (`actions.json` → `swipes`, `ActionAvailability`): to the right, to the left.
-    func swipeActions(_ swipes: ActionSwipes, for item: DayItem?, isToday: Bool = true) -> SwipeActions {
+    /// The available left-swipe actions for this row.
+    func leftSwipeActions(_ swipes: ActionSwipes, for item: DayItem?, isToday: Bool = true) -> [ActionDefinition] {
         let availability = ActionAvailability(capabilities: parts.capabilities, isToday: isToday)
-        let definition = config.actions.swipes[swipes]
-        let actions = { (ids: [ActionID]) in availability.swipe(ids, for: item).map(self.config.actions.definition) }
-        return SwipeActions(leading: actions(definition.leading), trailing: actions(definition.trailing))
+        return availability.swipe(config.actions.swipes[swipes].trailing, for: item).map(config.actions.definition)
     }
-}
-
-/// The swipe buttons of a row, each side from the edge in (the first runs on a full swipe).
-struct SwipeActions: Equatable {
-    let leading: [ActionDefinition]
-    let trailing: [ActionDefinition]
 }

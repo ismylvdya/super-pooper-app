@@ -387,85 +387,52 @@
   },
   "swipes": {
     "task": {
-      "leading": [
-        "done",
-        "returnFromDone"
-      ],
       "trailing": [
         "delete"
       ]
     },
     "listTask": {
-      "leading": [
-        "done"
-      ],
       "trailing": [
         "delete"
       ]
     },
     "habit": {
-      "leading": [
-        "done"
-      ],
       "trailing": [
         "delete"
       ]
     },
     "review": {
-      "leading": [
-        "done",
-        "returnFromDone"
-      ],
       "trailing": [
         "notToday",
         "skipToday"
       ]
     },
     "setAside": {
-      "leading": [
-        "done"
-      ],
       "trailing": [
         "returnToToday"
       ]
     },
     "reviewTomorrow": {
-      "leading": [
-        "done",
-        "returnFromDone"
-      ],
       "trailing": [
         "notTomorrow"
       ]
     },
     "setAsideTomorrow": {
-      "leading": [
-        "done"
-      ],
       "trailing": [
         "returnTomorrow"
       ]
     },
     "archivedTask": {
-      "leading": [
-        "restoreThisWeek"
-      ],
       "trailing": [
         "delete"
       ]
     },
     "archivedHabit": {
-      "leading": [
-        "restoreHabit"
-      ],
       "trailing": [
         "delete"
       ]
     },
     "trash": {
-      "leading": [
-        "restoreFromTrash"
-      ],
       "trailing": []
     }
   },

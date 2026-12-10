@@ -2,7 +2,7 @@ import ListEngineChumbulev
 import SwiftUI
 
 /// The action registry (`actions.json`) as the list engine's menus and swipes: the same actions a row offers now
-/// (`AppModel.menuEntries`, `swipeActions`), with their titles, icons, colors and haptics, run the way the app runs
+/// (`AppModel.menuEntries`, `leftSwipeActions`), with their titles, icons, colors and haptics, run the way the app runs
 /// them (`perform`: its confirmation first, where the action asks for one).
 @MainActor
 struct EngineActions {
@@ -48,17 +48,16 @@ struct EngineActions {
         }
     }
 
-    /// A row's swipes: on each side the action a full swipe runs (the first the row offers there).
+    /// The first available action runs on a full swipe to the left.
     func swipes(_ swipes: ActionSwipes, for item: DayItem, isToday: Bool = true,
                 run: ((ActionDefinition) -> Void)? = nil) -> ListSwipes {
-        let actions = model.swipeActions(swipes, for: item, isToday: isToday)
-        let swipe = { (action: ActionDefinition) in
+        let action = model.leftSwipeActions(swipes, for: item, isToday: isToday).first
+        return ListSwipes(trailing: action.map { action in
             ListSwipe(title: L10n.string(action.title), icon: .app(action.icon), color: ThemeColor(tokens.uiColor(tint(of: action)))) {
                 Haptics.play(action.haptic)
                 if let run { run(action) } else { perform(action, item.id) }
             }
-        }
-        return ListSwipes(leading: actions.leading.first.map(swipe), trailing: actions.trailing.first.map(swipe))
+        })
     }
 
     private func tone(_ action: ActionDefinition) -> ListAction.Tone {

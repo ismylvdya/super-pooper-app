@@ -36,7 +36,7 @@ struct SwipeButtonGlyphTests {
     @Test func everySwipeActionHasASymbol() {
         for kind in ActionSwipes.allCases {
             let set = TestConfig.actions.swipes[kind]
-            for id in set.leading + set.trailing {
+            for id in set.trailing {
                 #expect(UIImage(systemName: TestConfig.actions.definition(id).icon) != nil, "\(id)")
             }
         }

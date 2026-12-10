@@ -1,9 +1,7 @@
 import ListEngineChumbulev
 import SwiftUI
 
-/// Notes the app moved to the vault's trash, in a list of the list engine: a tap shows a note's text; swiped to the
-/// right it goes back into the tasks folder; to the left it is deleted for good, after a confirmation. Nothing is
-/// carried, there is no menu.
+/// Swiping left asks to permanently delete a note. A tap opens its preview with the restore action.
 struct TrashScreen: View {
     @Environment(AppModel.self) private var model
     @Environment(\.tokens) private var tokens
@@ -19,7 +17,7 @@ struct TrashScreen: View {
         let notes = model.trashedNotes.filter { SearchMatcher.matches($0.name, searchQuery ?? "") }
         ReorderableList(sections: .constant([ListSection(id: "trash", title: "", items: notes)]), look: "lists",
                         swipes: swipes, features: [.swipes, .haptics, .scrollIndicator, .wrapTitles],
-                        onTap: { note in Task { text = TrashText(text: await model.trashedText(note)) } },
+                        onTap: { note in Task { text = TrashText(note: note, text: await model.trashedText(note)) } },
                         footer: AnyView(PlateHint(text: Text(model.trashedNotes.isEmpty ? "trash.empty" : "trash.hint"))
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(.horizontal, ListTheme.app.rows.sideInset))) { note in
@@ -51,22 +49,24 @@ struct TrashScreen: View {
                     Text(item.text).font(tokens.font(.noteEditor)).frame(maxWidth: .infinity, alignment: .leading).padding()
                         .textSelection(.enabled)
                 }
+                .toolbar {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button("trash.restore") {
+                            Haptics.play(registry.definition(.restoreFromTrash).haptic)
+                            text = nil
+                            Task { await model.restore(item.note) }
+                        }
+                    }
+                }
             }
         }
     }
 
-    /// To the right, back among the tasks; to the left, deleted for good once confirmed.
     private func swipes(_ note: TrashedNote) -> ListSwipes {
-        let restore = registry.definition(.restoreFromTrash)
-        return ListSwipes(
-            leading: ListSwipe(title: L10n.string(restore.title), icon: .app(restore.icon),
-                               color: ThemeColor(tokens.uiColor(restore.swipeTint.flatMap(ColorToken.init(rawValue:)) ?? .accent))) {
-                Haptics.play(restore.haptic)
-                Task { await model.restore(note) }
-            },
-            trailing: ListSwipe(title: L10n.string("trash.delete"), icon: .app(icons[.trash]), color: ThemeColor(tokens.uiColor(.destructive))) {
-                toDelete = note
-            })
+        ListSwipes(trailing: ListSwipe(title: L10n.string("trash.delete"), icon: .app(icons[.trash]),
+                                       color: ThemeColor(tokens.uiColor(.destructive))) {
+            toDelete = note
+        })
     }
 }
 
@@ -89,6 +89,7 @@ private struct TrashRow: View {
 }
 
 private struct TrashText: Identifiable {
+    let note: TrashedNote
     let text: String
-    var id: String { text }
+    var id: String { note.id }
 }

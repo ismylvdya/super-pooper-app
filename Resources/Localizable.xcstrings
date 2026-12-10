@@ -6433,7 +6433,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Notes deleted in the app. Tap one to read it; ↩︎ puts it back into the tasks folder."
+            "value": "Tap a note to read or restore it. Swipe left to delete it permanently."
           }
         }
       }

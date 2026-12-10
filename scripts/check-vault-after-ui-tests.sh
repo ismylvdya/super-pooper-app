@@ -32,13 +32,16 @@ check "Return in a new task's name → saved once, edits after it written" "grep
 check "new item switched to Habit, Return → a habit, not in Today" "grep -q '^status: habit' \"$TASKS/Stretch.md\" && grep -q '^recurrence: ' \"$TASKS/Stretch.md\" && grep -qF '\"show_in_today\":false' \"$TASKS/Stretch.md\""
 check "date chip → due with a time, no time zone" "grep -q '^due: [0-9-]*T[0-9:]*$' \"$TASKS/Оплатить аренду.md\" && ! grep -q 'time_zone' \"$TASKS/Оплатить аренду.md\""
 check "subtask dragged → its place in subtask_order"  "grep -qF '\"subtask_order\":' \"$TASKS/Шаг один.md\""
-check "swipe right in Habits → complete_instances"   "grep -A20 '^complete_instances:' \"$TASKS/Полить цветы 🌱.md\" | grep -q \"$TODAY\""
-check "swipe left in a list → moved to .trash"        "[ -f \"$VAULT/.trash/Ждать ответа от арендодателя.md\" ] && [ ! -f \"$TASKS/Ждать ответа от арендодателя.md\" ]"
-check "swipe right in a list → done, in Done"         "grep -q '^status: done' \"$DONE/Разобрать почту.md\" && [ ! -f \"$TASKS/Разобрать почту.md\" ]"
-check "Return (menu) from Done → this_week, no completed_date" "grep -q '^status: this_week' \"$TASKS/Старая сделанная задача.md\" && ! grep -q '^completed_date:' \"$TASKS/Старая сделанная задача.md\" && [ ! -f \"$DONE/Старая сделанная задача.md\" ]"
-check "Return (swipe) from Done → this_week, no completed_date" "grep -q '^status: this_week' \"$TASKS/Купить молоко.md\" && ! grep -q '^completed_date:' \"$TASKS/Купить молоко.md\" && [ ! -f \"$DONE/Купить молоко.md\" ]"
-check "swipe left in Archive → status: this_week"     "grep -q '^status: this_week' \"$TASKS/Архивная задача.md\""
-check "swipe left in Trash → back in the tasks"       "[ -f \"$TASKS/Связь на несуществующую.md\" ] && [ ! -f \"$VAULT/.trash/Связь на несуществующую.md\" ]"
+MANAGER="$VAULT/Task Manager"
+ACTIVE="$MANAGER/delishki.md"
+check "swipe left in a list → moved to Trash.md" \
+  "grep -qF -- 'Разобрать почту' \"$MANAGER/Trash.md\" && ! grep -qF -- 'Разобрать почту' \"$ACTIVE\""
+check "Return from Done via menu → open task" \
+  "grep -qF -- '- [ ] Купить молоко' \"$ACTIVE\" && ! grep -qF -- 'Купить молоко' \"$MANAGER/Done.md\""
+check "swipe left in Archive → moved to Trash.md" \
+  "grep -qF -- 'Архивная задача' \"$MANAGER/Trash.md\" && ! grep -qF -- 'Архивная задача' \"$ACTIVE\""
+check "Restore in Trash preview → back in active tasks" \
+  "grep -qF -- '- [ ] Связь на несуществующую' \"$ACTIVE\" && ! grep -qF -- 'Связь на несуществующую' \"$MANAGER/Trash.md\""
 check "habit block dragged to the pool and back → its note keeps its time" "grep -q '^due: .*T14:00$' \"$TASKS/Прогулка 🚶.md\" && ! grep -q 'reminder_times' \"$TASKS/Прогулка 🚶.md\" && ! grep -q \"^date_modified: $TODAY\" \"$TASKS/Прогулка 🚶.md\""
 check "Start then Not started (pool menu) → this_week again" "grep -q '^status: this_week' \"$TASKS/Найти отвёртку.md\""
 check "unknown keys and body untouched"              "grep -q '^  nested: значение' \"$TASKS/Длинная заметка с незнакомыми ключами.md\""

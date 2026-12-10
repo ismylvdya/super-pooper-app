@@ -2,8 +2,8 @@ import ListEngineChumbulev
 import SwiftUI
 
 /// One list of the Lists page, a list of the list engine: its tasks by planning level, a section each, searchable from the
-/// bar's "…" or a hold of its title (`SearchPage`). A tap opens a task; a long press its menu (the pool's); a swipe to the
-/// right is Done, to the left Delete; carried, a row moves anywhere, over the list's right part it becomes the subtask
+/// bar's "…" or a hold of its title (`SearchPage`). A tap opens a task, a long press opens its menu, and a left swipe
+/// deletes it. Carried, a row moves anywhere; over the list's right part it becomes the subtask
 /// of the row above, over its left part it leaves its family. The Next actions button (a calendar) on a task of a later level brings it there. The tab
 /// bar's "+" carried over the list opens its place there (a subtask's over the right part) and opens the new task's page
 /// for that spot. The filed tasks, newest first, stand at the end as they are. Pulled down, it syncs.
@@ -113,7 +113,6 @@ struct TaskListScreen: View {
         return engine.menu(.context(of: row.item.task), for: row.item, isToday: false)
     }
 
-    /// To the right Done, to the left Delete; a filed task to the right back to Soon.
     private func swipes(_ row: ListedRow) -> ListSwipes {
         if let filed = row.filed {
             return EngineActions(model: model, tokens: tokens, registry: registry, icons: icons) { action, _ in handler.handle(action, filed: filed) }

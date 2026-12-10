@@ -67,7 +67,7 @@ final class AppModel {
     func canDropInPool(_ name: String, slot: LocalTime?) -> Bool { parts.dayCommands.canSendToPool(name, slot: slot) }
     func refuseDrop(_ name: String, onto target: DropRefusal.Target) { parts.dayCommands.refuseDrop(name, onto: target) }
 
-    /// One tab right under the row above in `rows`, the list as shown (the swipe to the right).
+    /// Indents the task under the row above it in `rows`, the displayed list.
     func indent(_ name: String, rows: [DayItem]) async { await parts.dayCommands.indent(name, rows: rows) }
     func nest(_ name: String, under parent: String, index: Int?) async {
         await parts.dayCommands.nest(name, under: parent, index: index)

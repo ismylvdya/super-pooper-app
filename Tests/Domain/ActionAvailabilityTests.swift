@@ -77,59 +77,35 @@ struct ActionAvailabilityTests {
 
     // MARK: - Swipes (actions.json → swipes)
 
-    private func swipes(_ kind: ActionSwipes, _ item: DayItem?, isToday: Bool = true) -> (leading: [ActionID], trailing: [ActionID]) {
+    private func swipes(_ kind: ActionSwipes, _ item: DayItem?, isToday: Bool = true) -> [ActionID] {
         let availability = ActionAvailability(capabilities: full.capabilities, isToday: isToday)
-        let definition = TestConfig.actions.swipes[kind]
-        return (availability.swipe(definition.leading, for: item), availability.swipe(definition.trailing, for: item))
+        return availability.swipe(TestConfig.actions.swipes[kind].trailing, for: item)
     }
 
-    /// What was set aside at the bottom of the morning review comes back with a swipe to the left, in the grey of Not
-    /// today; to the right it has nothing (D-186).
     @Test func aSetAsideNoteComesBackWithAGreySwipeToTheLeft() {
         for (kind, action) in [(ActionSwipes.setAside, ActionID.returnToToday), (.setAsideTomorrow, .returnTomorrow)] {
-            #expect(TestConfig.actions.swipes[kind].leading == [.done])
             #expect(TestConfig.actions.swipes[kind].trailing == [action])
             #expect(TestConfig.actions.definition(action).swipeTint == TestConfig.actions.definition(.notToday).swipeTint)
         }
     }
 
-    /// In a list a swipe to the right is Done, to the left Delete; a done task offers Return instead of Done.
-    @Test func aTaskSwipesRightToDoneAndLeftToDelete() {
-        #expect(swipes(.task, item(makeTask("Report"))).leading == [.done])
-        #expect(swipes(.task, item(makeTask("Report"))).trailing == [.delete])
-        #expect(swipes(.task, item(makeTask("Report", status: .done), .marked(.done))).leading == [.returnFromDone])
+    @Test func openAndFiledTasksOfferDelete() {
+        #expect(swipes(.task, item(makeTask("Report"))) == [.delete])
+        #expect(swipes(.listTask, item(makeTask("Report"))) == [.delete])
+        #expect(swipes(.task, item(makeTask("Report", status: .done), .marked(.done))) == [.delete])
     }
 
-    /// Done as the menu has it: a habit done today has no Done to swipe, a twice-a-day one done once swipes on to Twice.
-    @Test func aHabitSwipesDoneUntilTheDayIsMarked() {
-        #expect(swipes(.habit, item(makeHabit("Walk"))).leading == [.done])
-        #expect(swipes(.habit, item(makeHabit("Walk"), .marked(.done))).leading.isEmpty)
-        #expect(swipes(.habit, item(twiceADay("Water"), .marked(.done))).leading == [.done])
-        #expect(swipes(.habit, item(makeHabit("Walk"))).trailing == [.delete])
-    }
-
-    /// Soon: a swipe to the left has exactly one button, Not today for a task and Skip today for a habit, both gray; no
-    /// Delete there.
-    @Test func soonSwipesOneGrayButtonToTheLeft() {
-        #expect(swipes(.review, item(makeTask("Report"))).trailing == [.notToday])
-        #expect(swipes(.review, item(makeHabit("Walk"))).trailing == [.skipToday])
-        #expect(swipes(.review, item(makeHabit("Bins") { $0.habit.repeatable = true })).trailing == [.skipToday])
+    @Test func reviewSwipesPreserveTaskAndHabitActions() {
+        #expect(swipes(.review, item(makeTask("Report"))) == [.notToday])
+        #expect(swipes(.review, item(makeHabit("Walk"))) == [.skipToday])
+        #expect(swipes(.review, item(makeHabit("Bins") { $0.habit.repeatable = true })) == [.skipToday])
         #expect(TestConfig.actions.definition(.notToday).swipeTint == ColorToken.swipeNeutral.rawValue)
         #expect(TestConfig.actions.definition(.skipToday).swipeTint == ColorToken.swipeNeutral.rawValue)
-        // To the right Done, blue, in the review and in the Lists tab's lists (subtasks are made by carrying a row
-        // over the list's right part now, not by a swipe).
-        #expect(swipes(.review, item(makeTask("Report"))).leading == [.done])
-        #expect(swipes(.listTask, item(makeTask("Report"))) == ([.done], [.delete]))
-        #expect(TestConfig.actions.definition(.done).swipeTint == ColorToken.accent.rawValue)
-        #expect(TestConfig.actions.definition(.indent).swipeTint == ColorToken.swipeNeutral.rawValue)
     }
 
-    /// The archive and the trash put a note back with a swipe to the right; to the left the archive's go to the trash
-    /// (the trash's own, deleted for good, is the trash page's).
-    @Test func theArchiveAndTheTrashRestoreToTheRight() {
-        #expect(swipes(.archivedTask, item(makeTask("Old", status: .archived))) == ([.restoreThisWeek], [.delete]))
-        #expect(swipes(.archivedHabit, item(makeHabit("Old"))) == ([.restoreHabit], [.delete]))
-        #expect(swipes(.trash, nil) == ([.restoreFromTrash], []))
+    @Test func archiveOffersDelete() {
+        #expect(swipes(.archivedTask, item(makeTask("Old", status: .archived))) == [.delete])
+        #expect(swipes(.archivedHabit, item(makeHabit("Old"))) == [.delete])
     }
 
     /// Unworm only for a member of the shown day's worm.

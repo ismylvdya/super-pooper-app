@@ -1,9 +1,8 @@
 import ListEngineChumbulev
 import SwiftUI
 
-/// Archived tasks and habits in one list of the list engine, a section each. Swiped to the right, a task goes back to
-/// Soon / Half year, a habit back to the Habits list; to the left, either goes to the trash. A tap opens it. Nothing
-/// is carried, there is no menu. When the list empties, the page closes.
+/// Archived tasks and habits, in separate sections. A tap opens the item and a left swipe sends it to the trash.
+/// When the list empties, the page closes.
 struct ArchiveScreen: View {
     @Environment(AppModel.self) private var model
     @Environment(Router.self) private var router

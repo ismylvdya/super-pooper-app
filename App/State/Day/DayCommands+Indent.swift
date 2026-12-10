@@ -1,6 +1,6 @@
 import Foundation
 
-/// The swipe to the right in a list: one tab right or left (`SubtaskIndent`, D-182).
+/// Changes a task’s nesting by one level (`SubtaskIndent`).
 extension DayCommands {
     /// One tab right, under the row above it in `rows` (the list as shown).
     func indent(_ name: String, rows: [DayItem]) async {

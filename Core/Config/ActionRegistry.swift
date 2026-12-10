@@ -69,9 +69,9 @@ enum ActionMenu: String, Codable, CaseIterable, Sendable {
 enum ActionSwipes: String, Codable, CaseIterable, Sendable {
     /// A task in a list (the Done list, the search).
     case task
-    /// A task in a list of the Lists tab: to the right one tab, not Done (D-182).
+    /// An open task in the Lists tab or a subtask list.
     case listTask
-    /// A habit or a repeatable task in a list (Habits, Routines, the search).
+    /// A habit row.
     case habit
     /// A task or a habit in Soon.
     case review
@@ -85,28 +85,17 @@ enum ActionSwipes: String, Codable, CaseIterable, Sendable {
     case archivedHabit
     /// A note in the trash.
     case trash
-
-    /// The row of a task or a habit in a list.
-    static func row(of task: TaskItem) -> ActionSwipes { task.isHabit ? .habit : .task }
 }
 
-/// The swipe buttons of a row: `leading` show on a swipe to the right, `trailing` on a swipe to the left, each from the
-/// edge in; the first one the row offers runs on a full swipe.
+/// Left-swipe actions, in order of preference.
 struct SwipeDefinition: Decodable, Hashable, Sendable {
-    let leading: [ActionID]
     let trailing: [ActionID]
 
-    private enum CodingKeys: String, CodingKey { case leading, trailing }
-
-    init(leading: [ActionID], trailing: [ActionID]) {
-        self.leading = leading
-        self.trailing = trailing
-    }
+    private enum CodingKeys: String, CodingKey { case trailing }
 
     init(from decoder: Decoder) throws {
         try decoder.rejectUnknownKeys(CodingKeys.self)
         let container = try decoder.container(keyedBy: CodingKeys.self)
-        leading = try container.decode([ActionID].self, forKey: .leading)
         trailing = try container.decode([ActionID].self, forKey: .trailing)
     }
 }

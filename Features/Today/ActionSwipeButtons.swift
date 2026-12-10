@@ -2,7 +2,7 @@ import SwiftUI
 
 extension View {
     /// The row's swipe buttons from the action registry (`actions.json` → `swipes`): only the actions the item offers
-    /// now (`AppModel.swipeActions`); the first one of a side runs on a full swipe. `perform` runs the chosen action the
+    /// now (`AppModel.leftSwipeActions`); the first available action runs on a full swipe. `perform` runs the chosen action the
     /// way the row's menu does (a confirmation first, where the action asks for one).
     func actionSwipes(_ swipes: ActionSwipes, item: DayItem?, isToday: Bool = true,
                       perform: @escaping (ActionDefinition) -> Void) -> some View {
@@ -22,13 +22,12 @@ private struct ActionSwipeButtons: ViewModifier {
     @State private var rowHeight: CGFloat?
 
     func body(content: Content) -> some View {
-        let actions = model.swipeActions(swipes, for: item, isToday: isToday)
+        let actions = model.leftSwipeActions(swipes, for: item, isToday: isToday)
         content
             // Measured from behind: this modifier put on the row itself takes away what the list reads from it (its insets,
             // background and separator).
             .background { Color.clear.onGeometryChange(for: CGFloat.self) { $0.size.height } action: { rowHeight = $0 } }
-            .swipeActions(edge: .leading, allowsFullSwipe: true) { buttons(actions.leading) }
-            .swipeActions(edge: .trailing, allowsFullSwipe: true) { buttons(actions.trailing) }
+            .swipeActions(edge: .trailing, allowsFullSwipe: true) { buttons(actions) }
     }
 
     /// No destructive role: the list would take the row away at once, before the confirmation is answered. The symbol and

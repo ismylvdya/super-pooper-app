@@ -5,9 +5,7 @@ import SwiftUI
 /// Morning, Day and Evening groups; rows reorder by dragging, also into another group (which sets their part of the day).
 /// Tapping a row outside its chips opens the task page.
 /// A long press opens the same menu as the row in the pool (and moving the finger then drags the row).
-/// Swiping a row right moves it a tab right or left; swiping it left has one button: a task's Not today, a habit's Skip
-/// today. What was taken out of today waits in the Not today group at the bottom (`SetAsideToday`); swiped there to the
-/// left it comes back. It lives on Tasks only, as a page under Lists, and opens there by itself on the first launch of the
+/// A left swipe sets a task or habit aside or returns it from Not today. It lives on Tasks only, as a page under Lists, and opens there by itself on the first launch of the
 /// day (`Router.showSpreader`): Back leads to Lists and the pool.
 struct MorningReviewPage: View {
     @Environment(Router.self) private var router
