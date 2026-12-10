@@ -46,26 +46,58 @@ struct NotificationSchedulerTests {
         #expect(center.pending.isEmpty)
     }
 
-    @Test func aDeliveredRepeatStaysThroughSyncUntilTheNextDeliveryOrCompletion() async throws {
-        func refresh(_ task: TaskItem, at time: String) async {
-            let context = TestCalendar.context(TestCalendar.wednesday, time)
-            let valid = planner.stillValidToday(tasks: [task], reminders: [], skipped: [], context: context)
-            let upcoming = OverdueRepeats.notifications(valid, minutes: 10, count: 3, context: context)
-            let elapsed = OverdueRepeats.notifications(valid, minutes: 10, count: 3, context: context, elapsed: true)
-            await scheduler.sync(planned: upcoming, stillValid: valid + upcoming + elapsed, now: [])
-        }
+    private func refreshRepeats(_ task: TaskItem, at time: String, minutes: Int = 10, enabled: Bool = true) async {
+        let context = TestCalendar.context(TestCalendar.wednesday, time)
+        let valid = planner.stillValidToday(tasks: [task], reminders: [], skipped: [], context: context)
+        let upcoming = planner.plan(tasks: [task], reminders: [], skipped: [], context: context)
+        await scheduler.sync(planned: upcoming, stillValid: valid, now: [],
+                             overdue: enabled ? OverdueRepeats.plan(valid, minutes: minutes, context: context) : [])
+    }
+
+    @Test func eachDeliveryReplacesTheCardWithoutAnAppSync() async throws {
         await todayRang()
-        await refresh(water, at: "09:31")
-        let first = try #require(center.pending.first { NotificationIdentifier.round($0.identifier) == 4 }?.identifier)
-        let next = try #require(center.pending.first { NotificationIdentifier.round($0.identifier) == 5 }?.identifier)
-        center.deliver(first)
-        await refresh(water, at: "09:41")
-        #expect(center.delivered.map(\.identifier) == [first])
-        center.deliver(next)
-        await refresh(water, at: "09:51")
-        #expect(center.delivered.map(\.identifier) == [next])
-        await refresh(water.applying([.mark(.done, on: LocalDate(TestCalendar.wednesday))]), at: "09:52")
+        await refreshRepeats(water, at: "09:31")
+        let trigger = try #require(center.pending(slot)?.trigger as? UNTimeIntervalNotificationTrigger)
+        #expect(trigger.repeats && trigger.timeInterval == 600)
+        #expect(center.delivered.map(\.identifier) == [slot])
+        let tomorrow = NotificationIdentifier.deferred(slot, day: LocalDate("2026-10-22"))
+        #expect(fireDate(tomorrow) == TestCalendar.date("2026-10-22", "09:00"))
+        center.deliver(slot)
+        center.deliver(slot)
+        #expect(center.delivered.map(\.identifier) == [slot])
+        #expect(center.pending(slot)?.trigger?.repeats == true)
+        await refreshRepeats(water.applying([.mark(.done, on: LocalDate(TestCalendar.wednesday))]), at: "09:52")
         #expect(center.delivered.isEmpty)
+        #expect(center.pending(slot)?.trigger?.repeats == false)
+        #expect(center.pending(tomorrow) == nil)
+    }
+
+    @Test func changingTheIntervalRetimesTheSameRequestAndDisablingRestoresTheNormalPlan() async {
+        await todayRang()
+        await refreshRepeats(water, at: "09:31")
+        await refreshRepeats(water, at: "09:34", minutes: 5)
+        #expect((center.pending(slot)?.trigger as? UNTimeIntervalNotificationTrigger)?.timeInterval == 300)
+        #expect(center.delivered.map(\.identifier) == [slot])
+        await refreshRepeats(water, at: "09:35", enabled: false)
+        #expect(fireDate(slot) == TestCalendar.date("2026-10-22", "09:00"))
+        #expect(center.delivered.map(\.identifier) == [slot])
+    }
+
+    @Test func migratingLegacyRepeatsAndRestoringKeepOneIdentifier() async throws {
+        await todayRang()
+        let original = try #require(center.dismiss(slot))
+        let prefix = NotificationPayload.prefix + "again|habit|Вода|2026-10-21|"
+        for id in ["1@100", "2@200"] {
+            try await center.add(UNNotificationRequest(identifier: prefix + id, content: original.content, trigger: nil))
+        }
+        await refreshRepeats(water, at: "09:31")
+        #expect(center.delivered.map(\.identifier) == [slot])
+        await scheduler.restore(try #require(center.dismiss(slot)))
+        #expect(center.delivered.map(\.identifier) == [slot])
+        #expect(center.delivered.first?.content.sound == nil)
+        #expect(center.pending(slot)?.trigger?.repeats == true)
+        center.deliver(slot)
+        #expect(center.delivered.map(\.identifier) == [slot])
     }
 
     @Test func aShownNotificationStaysWhileItsDayIsOpen() async {

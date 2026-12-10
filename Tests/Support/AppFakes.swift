@@ -20,7 +20,8 @@ actor RecordingNotifications: NotificationScheduling {
     nonisolated func requestAccess() async -> Bool { true }
     nonisolated func registerCategories(_ registry: ActionRegistry, habitActionsEnabled: Bool) {}
 
-    func sync(planned: [PlannedNotification], stillValid: [PlannedNotification], now immediate: [PlannedNotification]) async {
+    func sync(planned: [PlannedNotification], stillValid: [PlannedNotification], now immediate: [PlannedNotification],
+              overdue: [OverdueRepeat]) async {
         calls += 1
         // The real center does not stop when the task is cancelled: the gate ignores cancellation too.
         if calls == 1, let firstSync { await firstSync.pass() }

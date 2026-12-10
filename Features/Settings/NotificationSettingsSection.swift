@@ -8,6 +8,16 @@ struct NotificationSettingsSection: View {
         Array(Set(model.config.rules.notifications.snoozeChoices + [model.settings.notifications.snoozeMinutes])).sorted()
     }
 
+    private var repeatChoices: [Int] {
+        let choices = model.config.rules.notifications.overdueRepeatChoices
+        return Array(Set(choices + [repeatMinutes])).sorted()
+    }
+
+    private var repeatMinutes: Int {
+        let minutes = model.settings.notifications.overdueRepeatMinutes
+        return minutes > 0 ? minutes : model.config.defaultSettings.values.notifications.overdueRepeatMinutes
+    }
+
     var body: some View {
         PlateSection(header: "settings.notifications", hint: "settings.notifications.hint") {
             PlateRow(icon: .notifications, title: "settings.notifications.enabled", info: "info.settings.notifications") {
@@ -34,6 +44,17 @@ struct NotificationSettingsSection: View {
                     set: { value in model.updateSettings { $0.notifications.repeatsOverdue = value } }))
                     .labelsHidden()
                     .accessibilityIdentifier("settings.notifications.repeatsOverdue")
+            }
+            PlateRow(icon: nil, title: "settings.notifications.overdueRepeatMinutes") {
+                Picker("settings.notifications.overdueRepeatMinutes", selection: Binding(
+                    get: { repeatMinutes },
+                    set: { value in model.updateSettings { $0.notifications.overdueRepeatMinutes = value } }
+                )) {
+                    ForEach(repeatChoices, id: \.self) { Text(L10n.format("common.minutes", $0)).tag($0) }
+                }
+                .labelsHidden()
+                .disabled(!model.settings.notifications.repeatsOverdue)
+                .accessibilityIdentifier("settings.notifications.overdueRepeatMinutes")
             }
             PlateRow(icon: .alarm, title: "settings.notifications.alarmSound", info: "info.alarm") {
                 AlarmSoundMenu(selected: model.settings.notifications.alarmSound, defaultChoice: model.config.defaultSettings.values.notifications.alarmSound,

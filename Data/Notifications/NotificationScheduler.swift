@@ -8,7 +8,8 @@ protocol NotificationScheduling: Sendable {
     /// Makes the pending set equal to `planned`; delivered notifications whose source is gone,
     /// done or moved (not in `stillValid`, i.e. today's plan including past times) are removed.
     /// `immediate`: alerts whose time already passed without a notification (moved into the past), sent now.
-    func sync(planned: [PlannedNotification], stillValid: [PlannedNotification], now immediate: [PlannedNotification]) async
+    func sync(planned: [PlannedNotification], stillValid: [PlannedNotification], now immediate: [PlannedNotification],
+              overdue: [OverdueRepeat]) async
     func removeAll() async
     /// Puts a notification the user swiped away or tapped back into Notification Center (silently), under an
     /// identifier of its own: it never takes the place of the pending request of the same slot (tomorrow's).
@@ -74,60 +75,117 @@ struct UserNotificationScheduler: NotificationScheduling {
     /// Pending requests are compared by identifier and fire time: a habit's slot identifier stays the
     /// same from day to day, and a moved item must be rescheduled even when its identifier did not change. Notifications
     /// put back after a swipe (pending for a moment, then shown) are kept like shown ones: while their item is still open.
-    func sync(planned: [PlannedNotification], stillValid: [PlannedNotification], now immediate: [PlannedNotification]) async {
+    func sync(planned: [PlannedNotification], stillValid: [PlannedNotification], now immediate: [PlannedNotification],
+              overdue: [OverdueRepeat] = []) async {
+        let repeats = Dictionary(overdue.map { (identifier(for: $0.original), $0) }, uniquingKeysWith: { first, _ in first })
+        let regular = Dictionary(planned.map { note -> (String, PlannedNotification) in
+            let id = identifier(for: note)
+            return (repeats[id] == nil ? id : NotificationIdentifier.deferred(id, day: note.day), note)
+        }, uniquingKeysWith: { first, _ in first })
         let ours = await center.pendingRequests().filter { $0.identifier.hasPrefix(NotificationPayload.prefix) }
         let restoring = ours.filter { NotificationIdentifier.isRestored($0.identifier) }
-        let pending = ours.filter { !NotificationIdentifier.isRestored($0.identifier) }
-        let wanted = Dictionary(planned.map { (identifier(for: $0), $0) }, uniquingKeysWith: { first, _ in first })
-        let current = Dictionary(pending.map { ($0.identifier, $0) }, uniquingKeysWith: { first, _ in first })
-        let outdated = current.filter { id, request in
-            guard let want = wanted[id] else { return true }
-            if request.content.categoryIdentifier != categoryIdentifier(for: want) { return true }
+        let pending = Dictionary(ours.filter { !NotificationIdentifier.isRestored($0.identifier) }.map { ($0.identifier, $0) },
+                                 uniquingKeysWith: { first, _ in first })
+        let outdated = pending.filter { id, request in
+            if let repeatPlan = repeats[id] {
+                return !matches(request, repeatPlan)
+            }
+            guard let want = regular[id], !(request.trigger?.repeats ?? false),
+                  request.content.categoryIdentifier == categoryIdentifier(for: want) else { return true }
             return fireDate(of: request).map { abs($0.timeIntervalSince(want.fireDate)) > rules.fireTimeToleranceSeconds } ?? true
         }
         center.removePendingRequests(withIdentifiers: Array(outdated.keys))
-        // What comes right away first: a newer plan does not bring it again.
+
+        let repeatSources = Dictionary(repeats.map { id, plan in (slot(of: plan.original), id) }, uniquingKeysWith: { first, _ in first })
+        var rearm = Set<String>()
         for notification in immediate {
-            let content = self.content(for: notification)
-            try? await center.add(UNNotificationRequest(identifier: NotificationIdentifier.late(identifier(for: notification)),
-                                                        content: content, trigger: nil))
-        }
-        for notification in planned {
-            // A newer plan is waiting: it will add what is still missing.
-            if Task.isCancelled { return }
-            let id = identifier(for: notification)
-            guard current[id] == nil || outdated[id] != nil else { continue }
-            try? await center.add(request(for: notification))
+            let repeatingID = repeatSources[slot(of: notification)]
+            let id = repeatingID ?? NotificationIdentifier.late(identifier(for: notification))
+            let request = UNNotificationRequest(identifier: id, content: content(for: notification), trigger: nil)
+            if (try? await center.add(request)) != nil, let repeatingID { rearm.insert(repeatingID) }
         }
 
-        // Shown ones stay only while their item is still open for their day (identifier + day); one put back gives way to
-        // a newer notification of its slot, as a shown one is replaced by it.
         let valid = Set(stillValid.flatMap { notification in
             let id = identifier(for: notification)
-            return [id, NotificationIdentifier.late(id)].map { $0 + "#" + notification.day.isoString }
+            return [id, NotificationIdentifier.late(id), NotificationIdentifier.deferred(id, day: notification.day)]
+                .map { ShownRequest(identifier: $0, day: notification.day.isoString) }
         })
         let delivered = await center.deliveredRequests().filter { $0.identifier.hasPrefix(NotificationPayload.prefix) }
         let isValid = { (request: UNNotificationRequest) -> Bool in
-            let day = request.content.userInfo[NotificationPayload.dayKey] as? String ?? ""
-            return valid.contains(NotificationIdentifier.shown(request.identifier) + "#" + day)
+            valid.contains(ShownRequest(identifier: NotificationIdentifier.shown(request.identifier), day: self.day(of: request)))
         }
-        let validDelivered = delivered.filter(isValid)
-        let shownAgain = Set(validDelivered.map(\.identifier).filter { !NotificationIdentifier.isRestored($0) })
-        // A newer delivered repeat takes the place of earlier ones for the same item and day.
-        let latest = Dictionary(validDelivered.map { (key(of: $0), NotificationIdentifier.round($0.identifier)) }, uniquingKeysWith: max)
+
+        // Keep the most recent old card visible across the upgrade, including any silent restored copy.
+        let activeSlots = Dictionary(grouping: delivered.filter { isValid($0) || NotificationIdentifier.isLegacyRepeat($0.identifier) },
+                                     by: slot(of:))
+        var retained = Set<String>()
+        var superseded = Set<String>()
+        for (id, repeatPlan) in repeats {
+            let versions = activeSlots[slot(of: repeatPlan.original)] ?? []
+            if versions.contains(where: { $0.identifier == id }) {
+                superseded.formUnion(versions.map(\.identifier).filter { $0 != id })
+                continue
+            }
+            guard let preceding = versions.max(by: { NotificationIdentifier.round($0.identifier) < NotificationIdentifier.round($1.identifier) }) else { continue }
+            do {
+                try await center.add(UNNotificationRequest(identifier: id, content: silentCopy(of: preceding), trigger: nil))
+                rearm.insert(id)
+                superseded.formUnion(versions.map(\.identifier))
+            } catch {
+                retained.insert(preceding.identifier)
+                superseded.formUnion(versions.map(\.identifier).filter { $0 != preceding.identifier })
+            }
+        }
+        let shown = Set(delivered.filter { isValid($0) && !superseded.contains($0.identifier) }.map(\.identifier))
         let isStale = { (request: UNNotificationRequest) -> Bool in
-            let shown = NotificationIdentifier.shown(request.identifier)
-            return !isValid(request) || (shown != request.identifier && shownAgain.contains(shown))
-                || NotificationIdentifier.round(request.identifier) < (latest[key(of: request)] ?? 0)
+            superseded.contains(request.identifier) || (!retained.contains(request.identifier) &&
+                (!isValid(request) || (NotificationIdentifier.isRestored(request.identifier) &&
+                                       shown.contains(NotificationIdentifier.shown(request.identifier)))))
         }
         center.removeDeliveredNotifications(withIdentifiers: delivered.filter(isStale).map(\.identifier))
-        center.removePendingRequests(withIdentifiers: restoring.filter(isStale).map(\.identifier))
+        center.removePendingRequests(withIdentifiers: restoring.filter {
+            isStale($0) || repeatSources[slot(of: $0)] != nil
+        }.map(\.identifier))
+
+        for (id, plan) in repeats {
+            if Task.isCancelled { return }
+            guard pending[id] == nil || outdated[id] != nil || rearm.contains(id) else { continue }
+            let trigger = UNTimeIntervalNotificationTrigger(timeInterval: plan.interval, repeats: true)
+            try? await center.add(UNNotificationRequest(identifier: id, content: content(for: plan.original), trigger: trigger))
+        }
+        for (id, notification) in regular.sorted(by: { $0.value.fireDate < $1.value.fireDate }) {
+            if Task.isCancelled { return }
+            guard pending[id] == nil || outdated[id] != nil else { continue }
+            try? await center.add(request(for: notification, id: id))
+        }
     }
 
-    /// What a request is about, with its day: the notifications of one item on one day.
-    private func key(of request: UNNotificationRequest) -> String {
-        let info = request.content.userInfo
-        return "\(info[NotificationPayload.keyKey] as? String ?? "")#\(info[NotificationPayload.dayKey] as? String ?? "")"
+    private struct Slot: Hashable {
+        let key: String
+        let day: String
+    }
+
+    private struct ShownRequest: Hashable {
+        let identifier: String
+        let day: String
+    }
+
+    private func day(of request: UNNotificationRequest) -> String {
+        request.content.userInfo[NotificationPayload.dayKey] as? String ?? ""
+    }
+
+    private func slot(of request: UNNotificationRequest) -> Slot {
+        Slot(key: request.content.userInfo[NotificationPayload.keyKey] as? String ?? "", day: day(of: request))
+    }
+
+    private func slot(of notification: PlannedNotification) -> Slot {
+        Slot(key: notification.key, day: notification.day.isoString)
+    }
+
+    private func matches(_ request: UNNotificationRequest, _ plan: OverdueRepeat) -> Bool {
+        guard let trigger = request.trigger as? UNTimeIntervalNotificationTrigger, trigger.repeats else { return false }
+        return trigger.timeInterval == plan.interval && slot(of: request) == slot(of: plan.original)
+            && request.content.categoryIdentifier == categoryIdentifier(for: plan.original)
     }
 
     /// The moment a pending request was asked for, worked out from its trigger (not from the wall clock).
@@ -142,11 +200,21 @@ struct UserNotificationScheduler: NotificationScheduling {
 
     func restore(_ original: UNNotificationRequest) async {
         guard original.identifier.hasPrefix(NotificationPayload.prefix) else { return }
-        let content = (original.content.mutableCopy() as? UNMutableNotificationContent) ?? UNMutableNotificationContent()
-        content.sound = nil
+        if let repeating = await center.pendingRequests().first(where: { $0.trigger?.repeats == true && slot(of: $0) == slot(of: original) }) {
+            // Keep the same delivered identifier while putting the silent card back, then re-arm its pending request.
+            let silent = UNNotificationRequest(identifier: repeating.identifier, content: silentCopy(of: original), trigger: nil)
+            if (try? await center.add(silent)) != nil { try? await center.add(repeating) }
+            return
+        }
         let trigger = UNTimeIntervalNotificationTrigger(timeInterval: rules.restoreDelaySeconds, repeats: false)
         try? await center.add(UNNotificationRequest(identifier: NotificationIdentifier.restored(original.identifier),
-                                                    content: content, trigger: trigger))
+                                                    content: silentCopy(of: original), trigger: trigger))
+    }
+
+    private func silentCopy(of request: UNNotificationRequest) -> UNMutableNotificationContent {
+        let content = (request.content.mutableCopy() as? UNMutableNotificationContent) ?? UNMutableNotificationContent()
+        content.sound = nil
+        return content
     }
 
     func remove(shown identifier: String) async {
@@ -161,11 +229,11 @@ struct UserNotificationScheduler: NotificationScheduling {
         return "\(NotificationPayload.prefix)\(notification.id)@\(Int(notification.fireDate.timeIntervalSince1970))"
     }
 
-    private func request(for notification: PlannedNotification) -> UNNotificationRequest {
+    private func request(for notification: PlannedNotification, id: String) -> UNNotificationRequest {
         let content = content(for: notification)
         let trigger = UNCalendarNotificationTrigger(dateMatching: NotificationTrigger.components(for: notification, calendar: calendar.current),
                                                     repeats: false)
-        return UNNotificationRequest(identifier: identifier(for: notification), content: content, trigger: trigger)
+        return UNNotificationRequest(identifier: id, content: content, trigger: trigger)
     }
 
     /// A phone plays the default sound; the simulator, where the app is tested all day, stays quiet.

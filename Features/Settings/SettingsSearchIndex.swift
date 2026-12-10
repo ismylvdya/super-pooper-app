@@ -39,7 +39,7 @@ enum SettingsSearchIndex {
                 rows: ["settings.accent.tabBar", "settings.accent.color"]),
         Section(title: "settings.widgets", route: .widgetSettings, rows: ["settings.widget"]),
         Section(title: "settings.widgetColors", route: .widgetSettings, rows: []),
-        Section(title: "settings.notifications", route: .notificationSettings, rows: ["settings.notifications.enabled", "settings.notifications.snooze", "settings.notifications.repeatsOverdue", "settings.notifications.alarmSound", "settings.alarm.snoozeIcon", "settings.notifications.signing"]),
+        Section(title: "settings.notifications", route: .notificationSettings, rows: ["settings.notifications.enabled", "settings.notifications.snooze", "settings.notifications.repeatsOverdue", "settings.notifications.overdueRepeatMinutes", "settings.notifications.alarmSound", "settings.alarm.snoozeIcon", "settings.notifications.signing"]),
         Section(title: "routines.title", route: .routines, rows: []),
         Section(title: "settings.tasks", route: .plainTaskSettings, rows: ["color.task"]),
         Section(title: "settings.habits.new", route: .habitSettings, rows: ["habitPage.showInToday", "habitPage.color"]),

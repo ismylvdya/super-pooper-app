@@ -89,7 +89,8 @@ struct SilentNotifications: NotificationScheduling {
     func access() async -> SourceAccess { .granted }
     func requestAccess() async -> Bool { true }
     func registerCategories(_ registry: ActionRegistry, habitActionsEnabled: Bool) {}
-    func sync(planned: [PlannedNotification], stillValid: [PlannedNotification], now immediate: [PlannedNotification]) async {}
+    func sync(planned: [PlannedNotification], stillValid: [PlannedNotification], now immediate: [PlannedNotification],
+              overdue: [OverdueRepeat]) async {}
     func removeAll() async {}
     func restore(_ request: UNNotificationRequest) async {}
     func remove(shown identifier: String) async {}

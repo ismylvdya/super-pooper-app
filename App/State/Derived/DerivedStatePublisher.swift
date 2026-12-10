@@ -212,20 +212,16 @@ final class DerivedStatePublisher {
             known: Array(Set(all.map(\.key)))))
         // A snooze may be an alarm's own, stopped with its slider: its item has no notification of its own otherwise.
         let snoozed = NotificationSnoozing.notifications(currentSnoozes(today: context.today), valid: stillValid, context: context)
-        // What stays overdue comes again, each time in place of the one before (the setting on).
+        let interval = settings.notifications.overdueRepeatMinutes
         let again = settings.notifications.repeatsOverdue
-            ? OverdueRepeats.notifications(valid, minutes: config.rules.notifications.overdueRepeatMinutes,
-                                           count: config.rules.notifications.overdueRepeatCount, context: context)
-            : []
-        let elapsedRepeats = settings.notifications.repeatsOverdue
-            ? OverdueRepeats.notifications(valid, minutes: config.rules.notifications.overdueRepeatMinutes,
-                                           count: config.rules.notifications.overdueRepeatCount, context: context, elapsed: true)
+            ? OverdueRepeats.plan(valid, minutes: interval > 0 ? interval : config.defaultSettings.values.notifications.overdueRepeatMinutes,
+                                  context: context)
             : []
         // A stopped alarm's notification is shown now, once; the snooze keeps it in Notification Center after that.
         let stopped = snoozed.filter { notification in stoppedAlarms.contains { $0.key == notification.key && $0.day == notification.day } }
         stoppedAlarms = []
-        await notifications.sync(planned: planned + snoozed.filter { $0.fireDate > context.now } + again,
-                                 stillValid: valid + late + snoozed + again + elapsedRepeats, now: late + stopped)
+        await notifications.sync(planned: planned + snoozed.filter { $0.fireDate > context.now },
+                                 stillValid: valid + late + snoozed, now: late + stopped, overdue: again)
     }
 
     /// What the notifications are planned from now.

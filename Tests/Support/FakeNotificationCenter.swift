@@ -18,7 +18,8 @@ final class FakeNotificationCenter: NotificationCenterClient, @unchecked Sendabl
     func deliver(_ identifier: String) {
         lock.withLock {
             guard let index = pendingStore.firstIndex(where: { $0.identifier == identifier }) else { return }
-            let request = pendingStore.remove(at: index)
+            let request = pendingStore[index]
+            if request.trigger?.repeats != true { pendingStore.remove(at: index) }
             deliveredStore.removeAll { $0.identifier == identifier }
             deliveredStore.append(request)
         }
@@ -40,11 +41,11 @@ final class FakeNotificationCenter: NotificationCenterClient, @unchecked Sendabl
 
     func add(_ request: UNNotificationRequest) async throws {
         lock.withLock {
+            pendingStore.removeAll { $0.identifier == request.identifier }
             if request.trigger == nil {
                 deliveredStore.removeAll { $0.identifier == request.identifier }
                 deliveredStore.append(request)
             } else {
-                pendingStore.removeAll { $0.identifier == request.identifier }
                 pendingStore.append(request)
             }
         }

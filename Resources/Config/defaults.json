@@ -64,7 +64,8 @@
     "alarmSound": "system",
     "alarmSnoozeText": "",
     "alarmSnoozeIcon": "",
-    "repeatsOverdue": false
+    "repeatsOverdue": false,
+    "overdueRepeatMinutes": 10
   },
   "onboarding": {
     "completed": false

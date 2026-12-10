@@ -5,6 +5,17 @@ import Testing
 /// Colors older versions let the user pick (the accent, Twice, missed days) are dropped as the settings are read, from
 /// this device's file and from the vault's settings, so the tokens apply every override they get.
 struct SettingsMigrationTests {
+    @Test func oldVaultSettingsKeepTheDefaultRepeatInterval() {
+        let old = Data(#"{"notifications":{"repeatsOverdue":true}}"#.utf8)
+        let settings = SyncedSettings.merged(note: old, over: TestConfig.defaults)
+        #expect(settings.notifications.repeatsOverdue)
+        #expect(settings.notifications.overdueRepeatMinutes == 10)
+
+        let changed = Data(#"{"notifications":{"overdueRepeatMinutes":15}}"#.utf8)
+        let updated = SyncedSettings.merged(note: changed, over: settings)
+        #expect(updated.notifications.overdueRepeatMinutes == 15)
+    }
+
     @Test func retiredColorsLeaveTheSettingsFile() throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
