@@ -217,11 +217,15 @@ final class DerivedStatePublisher {
             ? OverdueRepeats.notifications(valid, minutes: config.rules.notifications.overdueRepeatMinutes,
                                            count: config.rules.notifications.overdueRepeatCount, context: context)
             : []
+        let elapsedRepeats = settings.notifications.repeatsOverdue
+            ? OverdueRepeats.notifications(valid, minutes: config.rules.notifications.overdueRepeatMinutes,
+                                           count: config.rules.notifications.overdueRepeatCount, context: context, elapsed: true)
+            : []
         // A stopped alarm's notification is shown now, once; the snooze keeps it in Notification Center after that.
         let stopped = snoozed.filter { notification in stoppedAlarms.contains { $0.key == notification.key && $0.day == notification.day } }
         stoppedAlarms = []
         await notifications.sync(planned: planned + snoozed.filter { $0.fireDate > context.now } + again,
-                                 stillValid: valid + late + snoozed + again, now: late + stopped)
+                                 stillValid: valid + late + snoozed + again + elapsedRepeats, now: late + stopped)
     }
 
     /// What the notifications are planned from now.

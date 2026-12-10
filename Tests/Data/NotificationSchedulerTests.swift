@@ -46,6 +46,28 @@ struct NotificationSchedulerTests {
         #expect(center.pending.isEmpty)
     }
 
+    @Test func aDeliveredRepeatStaysThroughSyncUntilTheNextDeliveryOrCompletion() async throws {
+        func refresh(_ task: TaskItem, at time: String) async {
+            let context = TestCalendar.context(TestCalendar.wednesday, time)
+            let valid = planner.stillValidToday(tasks: [task], reminders: [], skipped: [], context: context)
+            let upcoming = OverdueRepeats.notifications(valid, minutes: 10, count: 3, context: context)
+            let elapsed = OverdueRepeats.notifications(valid, minutes: 10, count: 3, context: context, elapsed: true)
+            await scheduler.sync(planned: upcoming, stillValid: valid + upcoming + elapsed, now: [])
+        }
+        await todayRang()
+        await refresh(water, at: "09:31")
+        let first = try #require(center.pending.first { NotificationIdentifier.round($0.identifier) == 4 }?.identifier)
+        let next = try #require(center.pending.first { NotificationIdentifier.round($0.identifier) == 5 }?.identifier)
+        center.deliver(first)
+        await refresh(water, at: "09:41")
+        #expect(center.delivered.map(\.identifier) == [first])
+        center.deliver(next)
+        await refresh(water, at: "09:51")
+        #expect(center.delivered.map(\.identifier) == [next])
+        await refresh(water.applying([.mark(.done, on: LocalDate(TestCalendar.wednesday))]), at: "09:52")
+        #expect(center.delivered.isEmpty)
+    }
+
     @Test func aShownNotificationStaysWhileItsDayIsOpen() async {
         await todayRang()
         #expect(center.delivered.map(\.identifier) == [slot])
