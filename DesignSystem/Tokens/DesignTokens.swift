@@ -113,7 +113,9 @@ struct DesignTokens: Decodable, Sendable {
             let own = valid[token.rawValue]
             let dark = valid[Self.darkColorKey(token)]
             guard own != nil || dark != nil else { continue }
-            overrides[token] = ColorSpec(light: own ?? color[token].light, dark: dark ?? own ?? color[token].dark)
+            let base = color[token]
+            let light = base.light ?? base.system?.uiColor.resolvedColor(with: UITraitCollection(userInterfaceStyle: .light)).hexString
+            overrides[token] = ColorSpec(light: own ?? light, dark: dark ?? own ?? base.dark)
         }
         var tokens = self
         tokens.color = color.replacing(overrides)

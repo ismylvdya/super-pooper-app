@@ -23,7 +23,7 @@
       "title": "action.setAmount",
       "icon": "checkmark.circle.fill",
       "destructive": false,
-      "color": "accent",
+      "color": "systemBlue",
       "haptic": "light"
     },
     {

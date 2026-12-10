@@ -10,6 +10,7 @@ struct SubtasksSection: View {
     @Environment(Router.self) private var router
     @Environment(\.tokens) private var tokens
     @Environment(\.icons) private var icons
+    @Environment(\.displayScale) private var scale
     @Environment(\.actions) private var registry
     @Environment(\.openURL) private var openURL
     let editor: TaskEditor
@@ -50,8 +51,12 @@ struct SubtasksSection: View {
     }
 
     @ViewBuilder private var addSubtaskRow: some View {
+        let iconWidth = IconGlyph.size(of: .add, font: tokens.uiFont(.rowTitle), tokens: tokens, icons: icons, scale: scale).width
         HStack(spacing: tokens.space(.iconTextGap)) {
-            IconGlyph(.add, font: .rowTitle)
+            Image(systemName: icons[.addSubtask])
+                .resizable()
+                .scaledToFit()
+                .frame(width: iconWidth)
                 .foregroundStyle(tokens.color(.systemBlue))
                 .frame(width: tokens.size(.iconColumn))
                 .accessibilityHidden(true)
@@ -159,10 +164,12 @@ private struct SubtaskField: View {
     let onSubmit: () -> Void
 
     var body: some View {
-        TextField(text: $text, prompt: Text("taskPage.subtask.placeholder").foregroundStyle(tokens.color(.secondaryText))) {
+        let blue = tokens.color(.systemBlue)
+        TextField(text: $text, prompt: Text("taskPage.subtask.placeholder").foregroundStyle(blue)) {
             Text("taskPage.subtask.placeholder")
         }
-        .foregroundStyle(tokens.color(.primaryText))
+        .foregroundStyle(blue)
+        .tint(blue)
         .submitLabel(.done)
         .onSubmit(onSubmit)
         .accessibilityIdentifier("taskPage.subtask")

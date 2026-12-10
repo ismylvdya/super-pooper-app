@@ -27,6 +27,25 @@ struct AccentSettingsTests {
         #expect(tokens(tabBar: true).uiColor(.switchOn).cgColor == UIColor.systemGreen.cgColor)
     }
 
+    @Test func theDefaultTaskTintUsesSystemBlueInBothAppearances() {
+        let palette = TestConfig.tokens
+        for style in [UIUserInterfaceStyle.light, .dark] {
+            let traits = UITraitCollection(userInterfaceStyle: style)
+            #expect(palette.uiColor(.task).resolvedColor(with: traits).hexString ==
+                    palette.uiColor(.systemBlue).resolvedColor(with: traits).hexString)
+        }
+    }
+
+    @Test func aDarkTaskTintKeepsTheSystemDefaultInLightMode() {
+        let palette = TestConfig.tokens
+        let customized = palette.overridingColors(["task.dark": "#FF0000"])
+        let light = UITraitCollection(userInterfaceStyle: .light)
+        let dark = UITraitCollection(userInterfaceStyle: .dark)
+        #expect(customized.uiColor(.task).resolvedColor(with: light).hexString ==
+                palette.uiColor(.systemBlue).resolvedColor(with: light).hexString)
+        #expect(customized.uiColor(.task).resolvedColor(with: dark).hexString == "#FF0000")
+    }
+
     @Test func byDefaultTheSwitchIsOff() {
         #expect(!TestConfig.defaults.accent.tabBar)
     }
