@@ -44,7 +44,7 @@ struct SubtasksSection: View {
                     addSubtaskRow
                     oneAtATime.disabled(rows.isEmpty)
                 }
-                .padding(.top, rows.isEmpty ? 0 : tokens.space(.headerToPlate))
+                .padding(.top, rows.isEmpty ? 0 : tokens.space(.subtaskGroupGap))
             }
             .actionConfirmation($pendingAction) { handler.run($0) }
         }
