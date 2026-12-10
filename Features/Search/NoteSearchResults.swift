@@ -4,9 +4,7 @@ import SwiftUI
 /// What a search of notes found (`SearchSections`) and, from Today, the calendar events the app has loaded, as a list of
 /// the list engine: the same rows under their groups' titles wherever notes are searched. Before a name its mark: a
 /// task's (the tasks' emoji), a habit's (the habit symbol in its color), an event's (its calendar's dot). A note opens its
-/// page; its menu is the pool's; a task swipes left to Delete. An event opens Calendar on its day; its menu
-/// and a swipe to the left delete it, once confirmed. Habit rows are opened or held.
-/// Nothing is carried.
+/// page and a regular task swipes left to Delete. An event opens Calendar on its day and has Delete in its menu.
 struct NoteSearchResults: View {
     @Environment(AppModel.self) private var model
     @Environment(Router.self) private var router
@@ -87,17 +85,9 @@ struct NoteSearchResults: View {
         }
     }
 
-    /// Only tasks and events have a Delete swipe in search results.
     private func swipes(_ row: SearchRow) -> ListSwipes {
-        switch row {
-        case .note(let task, _):
-            guard !task.isHabit else { return ListSwipes() }
-            return engine.swipes(.task, for: item(task), isToday: false)
-        case .event(let event):
-            let delete = registry.definition(.deleteEvent)
-            return ListSwipes(trailing: ListSwipe(title: L10n.string(delete.title), icon: .app(delete.icon),
-                                                  color: ThemeColor(tokens.uiColor(.destructive))) { eventToDelete = event })
-        }
+        guard case .note(let task, _) = row, task.kind == .task else { return ListSwipes() }
+        return engine.swipes(.task, for: item(task), isToday: false)
     }
 
     private var empty: some View {

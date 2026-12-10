@@ -6389,7 +6389,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delete for good"
+            "value": "Permanently delete"
           }
         }
       }
@@ -6433,7 +6433,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tap a note to read or restore it. Swipe left to delete it permanently."
+            "value": "Tap a note to read it. Swipe right to restore it or left to delete it permanently."
           }
         }
       }

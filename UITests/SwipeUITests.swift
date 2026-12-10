@@ -102,7 +102,7 @@ final class SwipeUITests: XCTestCase {
         XCTAssertTrue(task.waitForNonExistence(timeout: 10))
     }
 
-    func testTrashRestoresFromPreviewAndAsksBeforeDeleting() {
+    func testTrashRestoresWithRightSwipeAndAsksBeforeDeleting() {
         launch("superpooper://lists/thisWeek")
         let task = find("Связь на несуществующую")
         swipe(task)
@@ -111,16 +111,12 @@ final class SwipeUITests: XCTestCase {
 
         launch("superpooper://trash")
         let trashed = find("Связь на несуществующую")
-        swipe(trashed, right: true)
-        XCTAssertTrue(trashed.isHittable)
         swipe(trashed)
         let alert = app.alerts.firstMatch
         XCTAssertTrue(alert.waitForExistence(timeout: 5))
+        XCTAssertTrue(alert.buttons["Permanently delete"].exists)
         alert.buttons["Cancel"].tap()
-        trashed.tap()
-        let restore = app.buttons["Restore"]
-        XCTAssertTrue(restore.waitForExistence(timeout: 5))
-        restore.tap()
+        swipe(trashed, right: true)
         expectBanner("Restored")
         XCTAssertTrue(trashed.waitForNonExistence(timeout: 10))
     }

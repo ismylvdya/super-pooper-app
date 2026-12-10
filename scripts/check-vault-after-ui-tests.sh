@@ -40,7 +40,7 @@ check "Return from Done via menu → open task" \
   "grep -qF -- '- [ ] Купить молоко' \"$ACTIVE\" && ! grep -qF -- 'Купить молоко' \"$MANAGER/Done.md\""
 check "swipe left in Archive → moved to Trash.md" \
   "grep -qF -- 'Архивная задача' \"$MANAGER/Trash.md\" && ! grep -qF -- 'Архивная задача' \"$ACTIVE\""
-check "Restore in Trash preview → back in active tasks" \
+check "swipe right in Trash → back in active tasks" \
   "grep -qF -- '- [ ] Связь на несуществующую' \"$ACTIVE\" && ! grep -qF -- 'Связь на несуществующую' \"$MANAGER/Trash.md\""
 check "habit block dragged to the pool and back → its note keeps its time" "grep -q '^due: .*T14:00$' \"$TASKS/Прогулка 🚶.md\" && ! grep -q 'reminder_times' \"$TASKS/Прогулка 🚶.md\" && ! grep -q \"^date_modified: $TODAY\" \"$TASKS/Прогулка 🚶.md\""
 check "Start then Not started (pool menu) → this_week again" "grep -q '^status: this_week' \"$TASKS/Найти отвёртку.md\""
