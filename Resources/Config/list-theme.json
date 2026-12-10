@@ -7,7 +7,7 @@
     "seamOverlap": 1,
     "chips": {
       "order": [],
-      "spacing": 6,
+      "spacing": 12,
       "gapToTitle": 10,
       "icon": {
         "style": "caption",
