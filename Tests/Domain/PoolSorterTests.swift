@@ -9,12 +9,11 @@ struct PoolLineOrderTests {
             $0.isHighPriority = true
             $0.feel = .needEnergy
             $0.due = TaskDue(TestCalendar.wednesday)
-            $0.timeEstimate = 15
         }
-        let longer = makeTask("Longer") { $0.timeEstimate = 240 }
-        let scenario = DayScenario(tasks: [urgent, longer], manualOrder: [longer.name, urgent.name])
+        let next = makeTask("Next")
+        let scenario = DayScenario(tasks: [urgent, next], manualOrder: [next.name, urgent.name])
         for time in ["10:00", "18:00"] {
-            #expect(scenario.build(at: TestCalendar.context(TestCalendar.wednesday, time)).poolNames == [longer.name, urgent.name])
+            #expect(scenario.build(at: TestCalendar.context(TestCalendar.wednesday, time)).poolNames == [next.name, urgent.name])
         }
     }
 

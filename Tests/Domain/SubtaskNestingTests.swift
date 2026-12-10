@@ -4,10 +4,10 @@ import Testing
 
 /// Subtasks stay under their parent in the pool, indented, whichever order the other tasks get.
 struct SubtaskNestingTests {
-    private let parent = makeTask("Move flat") { $0.timeEstimate = 240 }
-    private let boxes = makeTask("Buy boxes") { $0.projects = ["Move flat"]; $0.timeEstimate = 2 }
+    private let parent = makeTask("Move flat")
+    private let boxes = makeTask("Buy boxes") { $0.projects = ["Move flat"] }
     private let van = makeTask("Book a van") { $0.projects = ["move flat"]; $0.isHighPriority = true }
-    private let other = makeTask("Pay rent") { $0.timeEstimate = 15 }
+    private let other = makeTask("Pay rent")
 
     @Test func subtasksFollowTheirParentIndented() {
         let plan = DayScenario(tasks: [boxes, other, van, parent]).build()
@@ -64,7 +64,7 @@ struct SubtaskOrderTests {
     }
 
     @Test func thePoolFollowsTheOrderSetOnThePage() {
-        let parent = makeTask("Move flat") { $0.timeEstimate = 240 }
+        let parent = makeTask("Move flat")
         let van = makeTask("Book a van") { $0.projects = ["Move flat"]; $0.isHighPriority = true; $0.subtaskOrder = 1 }
         let boxes = makeTask("Buy boxes") { $0.projects = ["Move flat"]; $0.subtaskOrder = 0 }
         #expect(DayScenario(tasks: [van, boxes, parent]).build().poolNames == ["Move flat", "Buy boxes", "Book a van"])

@@ -10,6 +10,7 @@ struct TaskRowView: View {
     @Environment(\.titleReserve) private var reserve
     @Environment(\.plateTrailingInset) private var plateInset
     @Environment(\.chipOrder) private var chipOrder
+    @Environment(\.taskRowIndicators) private var indicators
     let item: DayItem
     var titleFont: Font?
     /// Chips; widgets hide them to stay compact.
@@ -26,13 +27,11 @@ struct TaskRowView: View {
 
     var body: some View {
         // The title fades out `fadeGap` before the chips, the corner marks or the plate's edge (`TitleFade`).
-        HStack(alignment: .top, spacing: tokens.space(.fadeGap)) {
+        HStack(spacing: tokens.space(.fadeGap)) {
             title.frame(maxWidth: .infinity, alignment: .leading)
             .padding(.trailing, hasTrailing ? 0 : TitleFade.trailing(corner: reserve, plateInset: plateInset, gap: tokens.space(.fadeGap)))
             if showsDetails, !chips.isEmpty {
-                // Bare icons, level with the title's first line.
-                RowChipIcons(chips: chips, onFill: item.task.isHighPriority)
-                    .frame(height: titleLineHeight ?? tokens.uiFont(.taskTitle).lineHeight)
+                indicators(chips, item.task.isHighPriority, icons, tokens)
             }
             if isDone { MarkGlyph(state: item.state, color: tokens.color(.past), size: tokens.size(.doneMark)) }
         }
@@ -80,7 +79,7 @@ struct TaskRowView: View {
                     .resizable()
                     .scaledToFit()
                     .frame(width: size, height: size)
-                    .foregroundStyle(tokens.color(.started))
+                    .foregroundStyle(tokens.color(.systemBlue))
                     .accessibilityHidden(true)
                 titleText
             }

@@ -135,7 +135,7 @@ struct TaskListScreen: View {
             let started = task.isStarted
             HStack(spacing: tokens.space(.iconTextGap)) {
                 ListRowContent(title: task.name, chips: chips(row.item),
-                               icon: started ? .app(icons[.started]) : nil, iconColor: started ? ThemeColor(tokens.uiColor(.started)) : nil, iconGap: ListTheme.taskIconGap(started: started),
+                               icon: started ? .app(icons[.started]) : nil, iconColor: started ? ThemeColor(tokens.uiColor(.systemBlue)) : nil, iconGap: ListTheme.taskIconGap(started: started),
                                overline: row.item.project)
                 if task.canPromote {
                     Button {
@@ -167,7 +167,7 @@ struct TaskListScreen: View {
             order.insert(TaskDragState.newItemGap, at: min(drop.row, order.count))
             placement = .list(level: TaskStatus.open.contains(level) ? level : .thisWeek, order: order)
         }
-        router.openNewItem(NewItemSeed(kind: .task, placement: placement, estimate: nil))
+        router.openNewItem(NewItemSeed(kind: .task, placement: placement))
     }
 
     private var engine: EngineActions {

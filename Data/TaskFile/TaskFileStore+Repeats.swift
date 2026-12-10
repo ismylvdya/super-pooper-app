@@ -41,7 +41,6 @@ extension TaskFileStore {
         entry.date = date
         entry.time = time
         entry.zone = time == nil ? nil : file.timeZone
-        entry.estimate = file.timeEstimate
         entry.isHigh = file.isHighPriority
         entry.feel = file.feel
         entry.routine = file.options.timeOfDay?.rawValue

@@ -20,8 +20,6 @@ struct TaskListsConfig: Codable, Hashable, Sendable {
         /// the list is split by level.
         var statuses: [TaskStatus.Name]?
         var feel: TaskFeel?
-        /// Only tasks estimated at most this many minutes (the default estimate counts).
-        var maxEstimate: Int?
     }
 
     /// A glyph the Lists icon can be (Settings → Lists): the icon wherever the button to the lists stands.
@@ -61,7 +59,6 @@ struct TaskListsConfig: Codable, Hashable, Sendable {
 
 extension TaskListsConfig.List {
     var filter: TaskListFilter {
-        TaskListFilter(statuses: statuses?.map(\.status) ?? TaskStatus.open, feel: feel,
-                       maxEstimate: maxEstimate)
+        TaskListFilter(statuses: statuses?.map(\.status) ?? TaskStatus.open, feel: feel)
     }
 }

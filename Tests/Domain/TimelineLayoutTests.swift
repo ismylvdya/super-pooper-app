@@ -57,14 +57,6 @@ struct TimelineLayoutTests {
 
     // MARK: - Helpers
 
-    private func open(_ name: String, _ minutes: Int?) -> DayItem {
-        DayItem(task: makeTask(name) { $0.timeEstimate = minutes }, state: .open, problems: [])
-    }
-
-    private func done(_ name: String, _ minutes: Int?) -> DayItem {
-        DayItem(task: makeTask(name) { $0.timeEstimate = minutes }, state: .marked(.done), problems: [])
-    }
-
     /// Blocks with a title room of 10 points: [indent, column, column count] each.
     private func cascade(_ blocks: [(Double, Double)]) -> [[Int]] {
         CascadeAssigner.assign(blocks.map { CascadeAssigner.Block(top: $0.0, bottom: $0.1, titleRoom: 10) })

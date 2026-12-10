@@ -38,7 +38,7 @@ struct OverdueBlocks: Sendable {
         var starts: [Key: Date] = [:]
         for (item, block, _) in overdue {
             starts[Key(item, block)] = cursor
-            cursor = cursor.addingTimeInterval(rules.duration(of: item.task))
+            cursor = cursor.addingTimeInterval(rules.timelineEntrySpan)
         }
         return starts
     }

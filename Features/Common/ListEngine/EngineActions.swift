@@ -39,6 +39,7 @@ struct EngineActions {
                 child = nil
             }
             return ListAction(title: L10n.string(action.title), icon: icon, tone: tone(action),
+                              color: action.color == ColorToken.systemBlue.rawValue ? ThemeColor(tokens.uiColor(.systemBlue)) : nil,
                               dividerBefore: entry.isMore && index == frequent.count && !frequent.isEmpty, isEnabled: !entry.isCurrent,
                               iconOpacity: opacity, child: child) {
                 Haptics.play(action.haptic)
@@ -74,5 +75,9 @@ extension View {
     /// The engine's theme for every list under this view.
     func appListTheme() -> some View {
         listTheme(.app)
+            .environment(\.taskRowIndicators, { chips, onFill, icons, tokens in
+                AnyView(ListIndicatorRow(chips: RowChip.listChips(chips, onFill: onFill, icons: icons, tokens: tokens),
+                                         look: ListTheme.app.rows.chips))
+            })
     }
 }

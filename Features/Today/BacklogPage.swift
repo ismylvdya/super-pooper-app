@@ -14,7 +14,6 @@ struct BacklogPage: View {
     @Environment(\.actions) private var registry
     @Environment(\.chipOrder) private var chipOrder
     @Environment(TasksCarry.self) private var carry: TasksCarry?
-    @Environment(TaskDragState.self) private var drag: TaskDragState?
     let list: BacklogList
     let plan: DayPlan
     let handler: TaskActionHandler
@@ -81,7 +80,7 @@ struct BacklogPage: View {
 
     private func row(_ item: DayItem) -> ListRowContent {
         let started = item.task.isStarted
-        return ListRowContent(title: item.task.name, chips: RowChip.listChips(for: item, order: chipOrder, icons: icons, tokens: tokens), icon: started ? .app(icons[.started]) : nil, iconColor: started ? ThemeColor(tokens.uiColor(.started)) : nil, iconGap: ListTheme.taskIconGap(started: started), overline: item.project)
+        return ListRowContent(title: item.task.name, chips: RowChip.listChips(for: item, order: chipOrder, icons: icons, tokens: tokens), icon: started ? .app(icons[.started]) : nil, iconColor: started ? ThemeColor(tokens.uiColor(.systemBlue)) : nil, iconGap: ListTheme.taskIconGap(started: started), overline: item.project)
     }
 
     /// The "+" let go: under the row above (the right part), or at its spot of the list.
@@ -95,7 +94,7 @@ struct BacklogPage: View {
             order.insert(TaskDragState.newItemGap, at: min(drop.row, order.count))
             placement = .list(level: list.status, order: order)
         }
-        router.openNewItem(NewItemSeed(kind: .task, placement: placement, estimate: drag?.releasedEstimate))
+        router.openNewItem(NewItemSeed(kind: .task, placement: placement))
     }
 
     private var engine: EngineActions {

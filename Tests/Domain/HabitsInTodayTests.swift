@@ -123,12 +123,6 @@ struct RoutineOrderTests {
         #expect(scenario.build().poolNames == ["C coffee", "A stretch", "B shower"])
     }
 
-    @Test func extraLinesGrowWithTheEstimate() {
-        let pool = TestConfig.rules.pool
-        #expect(pool.extraLines(forEstimate: 15) == 0)
-        #expect(pool.extraLines(forEstimate: 60) == 1)
-        #expect(pool.extraLines(forEstimate: 240) == 2)
-    }
 }
 
 @Suite("Routine plates")

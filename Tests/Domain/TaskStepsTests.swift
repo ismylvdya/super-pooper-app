@@ -18,6 +18,16 @@ struct TaskStepsTests {
          step("Go", of: "Trip", order: 1)]
     }
 
+    @Test func aHabitKeepsItsOwnRowAndOnlyShowsItsFirstStep() {
+        let habit = makeHabit("Practice") { $0.stepsOneByOne = true }
+        let first = makeTask("Open book") { $0.projects = [habit.name]; $0.subtaskOrder = 0 }
+        let later = makeTask("Write notes") { $0.projects = [habit.name]; $0.subtaskOrder = 1 }
+        let result = TaskSteps.plan(in: [habit, first, later])
+        #expect(result.projects.isEmpty)
+        #expect(result.projectOf.isEmpty)
+        #expect(result.waiting == [later.name])
+    }
+
     @Test func theNextActionIsTheFirstOpenOneAllTheWayDown() {
         let plan = TaskSteps.plan(in: tasks)
         #expect(plan.projectOf == ["Socks": "Trip"])

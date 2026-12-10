@@ -61,6 +61,7 @@ private struct TabSymbolRow: View {
         if takesFile {
             Button("settings.tabBar.svg") { isPicking = true }
                 .buttonStyle(.borderless)
+                .tint(tokens.color(.systemBlue))
                 .accessibilityIdentifier("settings.tabBar.\(key).svg")
         }
     }

@@ -5,22 +5,20 @@ import Foundation
 struct TaskListFilter: Hashable, Sendable {
     var statuses: [TaskStatus] = TaskStatus.open
     var feel: TaskFeel?
-    var maxEstimate: Int?
 
-    func matches(_ task: TaskItem, rules: DayRules) -> Bool {
+    func matches(_ task: TaskItem) -> Bool {
         guard !task.isHabit, statuses.contains(task.status) else { return false }
         if let feel, task.feel != feel { return false }
-        if let maxEstimate, rules.estimate(of: task) > maxEstimate { return false }
         return true
     }
 
     /// The matching tasks whose names contain `query`, in the store's order, grouped by planning level in `statuses` order.
     /// A later step of a project done step by step waits on its parent's page instead (`TaskSteps`).
-    func groups(of tasks: [TaskItem], query: String, rules: DayRules) -> [(status: TaskStatus, tasks: [TaskItem])] {
+    func groups(of tasks: [TaskItem], query: String) -> [(status: TaskStatus, tasks: [TaskItem])] {
         let waiting = TaskSteps.waiting(in: tasks)
         let families = TaskFamilies(tasks)
         let found = NameOrder.sorted(tasks.filter {
-            matches($0, rules: rules) && SearchMatcher.matches($0.name, query) && !waiting.contains($0.name)
+            matches($0) && SearchMatcher.matches($0.name, query) && !waiting.contains($0.name)
                 && (!TaskStatus.open.contains($0.status) || !families.isBlocked($0))
         }).inStoreOrder
         return statuses.compactMap { status in
@@ -34,9 +32,9 @@ struct TaskListFilter: Hashable, Sendable {
 
     /// What the list holds: the matching tasks and, for a list of done ones, the filed tasks whose names contain
     /// `query`, newest first.
-    func contents(of tasks: [TaskItem], filed: [TaskItem], query: String, rules: DayRules) -> TaskListContents {
+    func contents(of tasks: [TaskItem], filed: [TaskItem], query: String) -> TaskListContents {
         let filed = showsFiled ? filed.filter { SearchMatcher.matches($0.name, query) } : []
-        return TaskListContents(groups: groups(of: tasks, query: query, rules: rules),
+        return TaskListContents(groups: groups(of: tasks, query: query),
                                 filed: filed.sorted { ($0.completedDate?.isoString ?? "") > ($1.completedDate?.isoString ?? "") },
                                 namesLevels: statuses.count > 1)
     }

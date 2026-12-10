@@ -57,22 +57,8 @@ struct RowChip: Identifiable {
     }
 }
 
-/// Row chips as bare icons in a row, each in its look's color (on a high-priority fill: the colors for it).
-struct RowChipIcons: View {
-    @Environment(\.tokens) private var tokens
-    let chips: [RowChip]
-    let onFill: Bool
-
-    var body: some View {
-        HStack(spacing: tokens.space(.chipGap)) {
-            ForEach(chips) { chip in
-                IconGlyph(chip.look.icon, font: .chip)
-                    .font(tokens.font(.chip))
-                    .foregroundStyle(tokens.color(of: chip.look, onFill: onFill))
-            }
-        }
-        .fixedSize()
-    }
+extension EnvironmentValues {
+    @Entry var taskRowIndicators: ([RowChip], Bool, IconSet, DesignTokens) -> AnyView = { _, _, _, _ in AnyView(EmptyView()) }
 }
 
 private struct ChipOrderKey: EnvironmentKey {

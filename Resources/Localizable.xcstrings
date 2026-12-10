@@ -1548,51 +1548,7 @@
         }
       }
     },
-    "estimate.15min": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "15 min"
-          }
-        }
-      }
-    },
-    "estimate.1h": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "1 h"
-          }
-        }
-      }
-    },
-    "estimate.2min": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "2 min"
-          }
-        }
-      }
-    },
-    "estimate.dohuya": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "dohuya"
-          }
-        }
-      }
-    },
-    "estimate.minutes": {
+    "common.minutes": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -1863,17 +1819,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Place among subtasks"
-          }
-        }
-      }
-    },
-    "field.timeEstimate": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Estimate"
           }
         }
       }
@@ -3011,17 +2956,6 @@
         }
       }
     },
-    "info.taskPage.estimate": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "How long the task roughly takes. Sets the block height on the timeline; shorter tasks go first when everything else is equal."
-          }
-        }
-      }
-    },
     "info.taskPage.high": {
       "extractionState": "manual",
       "localizations": {
@@ -3227,17 +3161,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Pleasant"
-          }
-        }
-      }
-    },
-    "lists.quick": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Quick (15 min or less)"
           }
         }
       }
@@ -6028,6 +5951,7 @@
         }
       }
     },
+    "taskPage.due.clear": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Clear date" } } } },
     "taskPage.due.date": {
       "extractionState": "manual",
       "localizations": {
@@ -6057,17 +5981,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "At"
-          }
-        }
-      }
-    },
-    "taskPage.estimate": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Time estimate"
           }
         }
       }

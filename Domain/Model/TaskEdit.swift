@@ -15,7 +15,6 @@ enum TaskEdit: Hashable, Sendable {
     case stepsOneByOne(Bool)
     case showsAsProject(Bool)
     case due(TaskDue?)
-    case timeEstimate(Int?)
     /// Makes the item a subtask of another one.
     case addProject(String)
     /// Makes the item a subtask of `name` alone, or of none (nil): it leaves the parent it had.

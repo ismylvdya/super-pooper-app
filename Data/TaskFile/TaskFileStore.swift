@@ -119,12 +119,16 @@ actor TaskFileStore: TaskStore {
         let hasInlineArchive = document.sections.contains {
             ($0.kind == .done || $0.kind == .trash) && (!$0.groups.flatMap(\.entries).isEmpty || !$0.other.isEmpty)
         }
+        var legacyEstimateFiles = text?.contains(format.legacyEstimateMarker) == true ? [url] : []
         for (kind, archive) in archives {
             try await ensureDownloaded(archive)
             if fileSystem.fileExists(archive) {
-                document.takeArchive(kind, of: TaskDocument(text: try fileSystem.read(archive).text, format: format))
+                let archived = try fileSystem.read(archive).text
+                if archived.contains(format.legacyEstimateMarker) { legacyEstimateFiles.append(archive) }
+                document.takeArchive(kind, of: TaskDocument(text: archived, format: format))
             }
         }
+        if !legacyEstimateFiles.isEmpty { _ = try backups.backup(legacyEstimateFiles, reason: "remove-estimates") }
         if hasInlineArchive { try write(document, root: root) }
         var hasLegacyQuantity = false
         document.walk { entry, section, _, _ in
@@ -139,9 +143,6 @@ actor TaskFileStore: TaskStore {
             document.hadTodaySection = false
         }
         let habits = try await readHabits(root: root)
-        if normalizeEstimates(in: &document, habits: habits) {
-            _ = try? backups.backup([url, done].filter(fileSystem.fileExists), reason: "estimates")
-        }
         var snapshot = Snapshot(document: document, habits: habits)
         let deleted = (try? fileSystem.contents(of: habitsTrash(root: root))) ?? []
         let deletedIDs = deleted.compactMap { url -> String? in
@@ -165,46 +166,20 @@ actor TaskFileStore: TaskStore {
             let real = name.hasPrefix(".") ? folder.appendingPathComponent(String(name.dropFirst()).replacingOccurrences(of: ".icloud", with: "")) : url
             try await ensureDownloaded(real)
             guard let data = try fileSystem.read(real).text.data(using: .utf8),
-                  var habit = try? JSONDecoder().decode(HabitFile.self, from: data) else { continue }
-            let minutes = rules.estimateMinutes(habit.timeEstimate)
-            if minutes != habit.timeEstimate {
-                habit.timeEstimate = minutes
+                  let habit = try? JSONDecoder().decode(HabitFile.self, from: data) else { continue }
+            if data.range(of: Data("\"timeEstimate\"".utf8)) != nil,
+               let fields = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any], fields["timeEstimate"] != nil {
                 migrated.append((real, habit))
             }
             habits[habit.id] = habit
         }
         if !migrated.isEmpty {
-            _ = try? backups.backup(migrated.map(\.0), reason: "habit-estimates")
+            _ = try backups.backup(migrated.map(\.0), reason: "remove-estimates")
             for (url, habit) in migrated {
                 try write(try habit.text(), to: url, named: url.lastPathComponent)
             }
         }
         return habits
-    }
-
-    /// Habit history records carry marks rather than estimates. Open habit lines mirror their JSON settings.
-    @discardableResult
-    private func normalizeEstimates(in document: inout TaskDocument, habits: [String: HabitFile]) -> Bool {
-        var replacedExplicitValue = false
-        func normalize(_ entries: inout [TaskEntry], in section: TaskSection) {
-            for index in entries.indices {
-                let habit = entries[index].id.flatMap { habits[$0] }
-                if section != .done || habit == nil {
-                    let previous = entries[index].estimate
-                    let minutes = rules.estimateMinutes(habit?.timeEstimate ?? previous)
-                    if let previous, previous != minutes { replacedExplicitValue = true }
-                    entries[index].estimate = minutes
-                }
-                normalize(&entries[index].children, in: section)
-            }
-        }
-        for section in document.sections.indices {
-            guard let kind = document.sections[section].kind else { continue }
-            for group in document.sections[section].groups.indices {
-                normalize(&document.sections[section].groups[group].entries, in: kind)
-            }
-        }
-        return replacedExplicitValue
     }
 
     /// iCloud may keep a file not brought down as a placeholder beside it (`.name.icloud`) or as a file without its data.
@@ -273,7 +248,6 @@ actor TaskFileStore: TaskStore {
         let before = snapshot
         var document = snapshot.document
         guard document.makeHeadingsProjects(isTaken: { before.isTaken($0) }) else { return }
-        normalizeEstimates(in: &document, habits: snapshot.habits)
         let files = [fileURL(root: root), doneURL(root: root)].filter(fileSystem.fileExists)
         _ = try? backups.backup(files, reason: "projects")
         snapshot.document = document
@@ -407,7 +381,7 @@ actor TaskFileStore: TaskStore {
     nonisolated func nameProblem(in name: String) -> NoteNameProblem? {
         if name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return .empty }
         if name != name.trimmingCharacters(in: .whitespacesAndNewlines) { return .spacesAround }
-        if let marker = (format.markers.all + [format.pool.marker]).first(where: name.contains), let symbol = marker.first { return .forbidden(symbol) }
+        if let marker = (format.markers.all + [format.pool.marker, format.legacyEstimateMarker]).first(where: name.contains), let symbol = marker.first { return .forbidden(symbol) }
         return name.first(where: \.isNewline).map(NoteNameProblem.forbidden)
     }
 }

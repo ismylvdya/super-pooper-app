@@ -4,9 +4,7 @@ import SwiftUI
 /// Subtasks: each is a task of its own that names this one as its parent; theirs stand under them. A list of the list
 /// engine, as a list of the Lists tab: a tap opens one, a long press its menu, a swipe to the right Done, to the left
 /// Delete; carried, it takes another's place (the pool follows that order), over the list's right part it becomes the
-/// subtask of the one above. Under the list, apart from it, one grey field to add the next. Show one at a time
-/// (`TaskSteps`), under the subtasks once there is one: the pool shows only the next action, under this task's name; the
-/// other subtasks are marked Later here.
+/// subtask of the one above. The settings plate below adds subtasks and controls when their steps are shown.
 struct SubtasksSection: View {
     @Environment(AppModel.self) private var model
     @Environment(Router.self) private var router
@@ -17,6 +15,7 @@ struct SubtasksSection: View {
     let editor: TaskEditor
     var header: LocalizedStringKey = "taskPage.subtasks"
     @State private var newName = ""
+    @FocusState private var addsSubtask: Bool
     @State private var height: CGFloat = 0
     @State private var pendingAction: PendingAction?
 
@@ -40,19 +39,34 @@ struct SubtasksSection: View {
                         .frame(height: height)
                         .padding(.horizontal, -ListTheme.app.rows.sideInset)
                 }
-                SubtaskField(text: $newName) {
-                    let name = newName.trimmingCharacters(in: .whitespacesAndNewlines)
-                    newName = ""
-                    guard !name.isEmpty else { return }
-                    Task { await model.addSubtask(name, to: editor.task.name) }
+                Plate {
+                    addSubtaskRow
+                    oneAtATime.disabled(rows.isEmpty)
                 }
-                .padding(tokens.space(.plateInner))
-                if !editor.task.isHabit, editor.hasSubtasks(in: model) {
-                    Plate { oneAtATime }
-                }
+                .padding(.top, rows.isEmpty ? 0 : tokens.space(.groupGap))
             }
             .actionConfirmation($pendingAction) { handler.run($0) }
         }
+    }
+
+    @ViewBuilder private var addSubtaskRow: some View {
+        HStack(spacing: tokens.space(.iconTextGap)) {
+            IconGlyph(.add, font: .rowTitle)
+                .foregroundStyle(tokens.color(.systemBlue))
+                .frame(width: tokens.size(.iconColumn))
+                .accessibilityHidden(true)
+            SubtaskField(text: $newName, onSubmit: addSubtask)
+                .focused($addsSubtask)
+        }
+        .contentShape(Rectangle())
+        .onTapGesture { addsSubtask = true }
+    }
+
+    private func addSubtask() {
+        let name = newName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty else { return }
+        newName = ""
+        Task { await model.addSubtask(name, to: editor.task.name) }
     }
 
     /// The subtasks and theirs, each under its parent, one level deeper.
@@ -82,7 +96,7 @@ struct SubtasksSection: View {
         }
         return ListRowContent(title: item.task.name, chips: chips,
                               icon: started ? .app(icons[.started]) : nil,
-                              iconColor: ThemeColor(tokens.uiColor(.started)), iconGap: ListTheme.taskIconGap(started: started),
+                              iconColor: ThemeColor(tokens.uiColor(.systemBlue)), iconGap: ListTheme.taskIconGap(started: started),
                               titleColor: isDone || isLater ? ThemeColor(tokens.uiColor(.secondaryText)) : nil)
     }
 

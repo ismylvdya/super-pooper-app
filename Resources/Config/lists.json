@@ -16,12 +16,6 @@
           "title": "lists.energy",
           "icon": "energy",
           "feel": "needEnergy"
-        },
-        {
-          "id": "quick",
-          "title": "lists.quick",
-          "icon": "listQuick",
-          "maxEstimate": 15
         }
       ]
     },

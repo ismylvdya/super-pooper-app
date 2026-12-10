@@ -13,6 +13,7 @@ struct SourcesSettingsSection: View {
             PlateRow(icon: .vault, title: "settings.vault", info: "info.settings.vault") {
                 Button(model.vaultName ?? L10n.string("settings.vault.choose")) { isPicking = true }
                     .lineLimit(1)
+                    .tint(tokens.color(.systemBlue))
             }
             if model.chosenFolder.isWholeVault {
                 Label("settings.vault.wholeVault", systemImage: icons[.problem])
@@ -45,10 +46,12 @@ struct SourcesSettingsSection: View {
                 Image(systemName: icons[.permissionGranted]).foregroundStyle(tokens.color(.pleasant))
             case .notDetermined:
                 Button("settings.access.allow") { Task { await request() } }
+                    .tint(tokens.color(.systemBlue))
             case .denied:
                 Button("settings.access.openSettings") {
                     if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
                 }
+                .tint(tokens.color(.systemBlue))
             }
         }
     }

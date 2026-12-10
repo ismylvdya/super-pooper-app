@@ -3,13 +3,12 @@ import SwiftUI
 
 /// One row of the review, as the list engine draws it: the name (grey once done), the chips that only show something
 /// (a habit, overdue, a problem) right of it, the parent's name over it, the started icon before it, and under it the
-/// chips that change the task: High, the due date, the estimate, energy, pleasant, the status (`ListActionChip`).
+/// chips that change the task: High, the due date, energy, pleasant, the status (`ListActionChip`).
 @MainActor
 struct ReviewRow {
     let model: AppModel
     let tokens: DesignTokens
     let icons: IconSet
-    let rules: RulesConfig
     let chipOrder: [RowChipKind]
     /// Opens the exact date and time picker for the task of that name.
     let pickDue: (String) -> Void
@@ -18,7 +17,7 @@ struct ReviewRow {
         let task = item.task
         let started = task.isStarted && !item.isDone
         return ListRowContent(title: task.name, chips: indicators(item),
-                              icon: started ? .app(icons[.started]) : nil, iconColor: started ? ThemeColor(tokens.uiColor(.started)) : nil, iconGap: ListTheme.taskIconGap(started: started),
+                              icon: started ? .app(icons[.started]) : nil, iconColor: started ? ThemeColor(tokens.uiColor(.systemBlue)) : nil, iconGap: ListTheme.taskIconGap(started: started),
                               titleColor: item.isDone ? ThemeColor(tokens.uiColor(.secondaryText)) : nil,
                               actionChips: chips(item), overline: item.project)
     }
@@ -33,7 +32,6 @@ struct ReviewRow {
         var chips = [
             toggle(.high, isOn: task.isHighPriority, task: task) { [.highPriority(!$0.isHighPriority)] },
             due(task),
-            estimate(task),
             // One feel: turning one on turns the other off.
             toggle(.needEnergy, isOn: task.feel == .needEnergy, task: task) { [.feel($0.feel == .needEnergy ? .neutral : .needEnergy)] },
             toggle(.pleasant, isOn: task.feel == .pleasant, task: task) { [.feel($0.feel == .pleasant ? .neutral : .pleasant)] },
@@ -58,33 +56,32 @@ struct ReviewRow {
         let selected = QuickDue.selection(of: task.ownDue, context: context)
         var choices = QuickDue.allCases.map { chip in
             ListChoice(id: "\(chip)", title: chip.title(in: context), isOn: selected == chip) {
-                Task { await model.setLocalDue(QuickDue.toggling(chip, due: task.ownDue, context: context), of: task.name) }
+                Task {
+                    if selected == chip {
+                        await model.edit(task.name) { $0.clearingOwnDue() }
+                    } else {
+                        await model.setLocalDue(QuickDue.toggling(chip, due: task.ownDue, context: context), of: task.name)
+                    }
+                }
             }
         }
         choices.append(ListChoice(id: "exact", title: L10n.string("review.due.exact"), isOn: task.ownDue != nil && selected == nil) {
             pickDue(task.name)
         })
-        return planningChip("due", icon: .due, label: "taskPage.due.date",
-                            value: task.ownDue.map { DueText.format($0, context: context) }, isOn: task.ownDue != nil, choices: choices)
+        let blue = tokens.uiColor(.systemBlue)
+        return ListActionChip(id: "due", icon: .app(icons[.due]), color: ThemeColor(blue),
+                              activeFill: ThemeColor(blue.withAlphaComponent(tokens.opacity(.toggleChipFill))),
+                              isOn: task.ownDue != nil, accessibilityLabel: L10n.string("taskPage.due.date"),
+                              accessibilityValue: task.ownDue.map { DueText.format($0, context: context) },
+                              onHold: { clearDate(of: task.name) },
+                              holdLabel: task.ownDue == nil ? nil : L10n.string("taskPage.due.clear"),
+                              action: .menu(choices))
     }
 
-    private func estimate(_ task: TaskItem) -> ListActionChip {
-        let minutes = rules.estimateMinutes(task.timeEstimate)
-        let choices = rules.timeEstimates.map { option in
-            ListChoice(id: "\(option.minutes)", title: L10n.string(option.label), isOn: option.minutes == minutes) {
-                Task { await model.update(task.name, [.timeEstimate(option.minutes)]) }
-            }
-        }
-        return planningChip("estimate", icon: .estimate, label: "taskPage.estimate",
-                            value: EstimateText.label(minutes, rules: rules),
-                            isOn: minutes != rules.day.defaultEstimateMinutes, choices: choices)
-    }
-
-    private func planningChip(_ id: String, icon: Icon, label: String, value: String?, isOn: Bool, choices: [ListChoice]) -> ListActionChip {
-        let blue = tokens.uiColor(.task)
-        return ListActionChip(id: id, icon: .app(icons[icon]), color: ThemeColor(blue),
-                              activeFill: ThemeColor(blue.withAlphaComponent(tokens.opacity(.toggleChipFill))), isOn: isOn,
-                              accessibilityLabel: L10n.string(label), accessibilityValue: value, action: .menu(choices))
+    private func clearDate(of name: String) {
+        guard model.task(named: name)?.ownDue != nil else { return }
+        Haptics.play(.alarmSet)
+        Task { await model.edit(name) { $0.clearingOwnDue() } }
     }
 
     private func status(_ task: TaskItem) -> ListActionChip {

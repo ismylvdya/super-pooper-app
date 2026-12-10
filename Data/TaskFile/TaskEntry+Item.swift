@@ -11,7 +11,6 @@ extension TaskEntry {
         item.showsAsProject = showsAsProject
         item.due = date.map { TaskDue(day: $0, time: time) } ?? follows.map { TaskDue(day: $0) }
         item.inheritsDueDate = date == nil && follows != nil ? true : nil
-        item.timeEstimate = estimate
         item.alarms = alarm.map { [TimeAlarm(sound: $0 == format.alarmDefaultSound ? nil : $0)] } ?? []
         item.projects = parentName.map { [$0] } ?? []
         item.subtaskOrder = order
@@ -55,7 +54,6 @@ extension TaskEntry {
         showsAsProject = item.showsAsProject
         date = item.due?.day
         time = item.due?.time
-        estimate = item.timeEstimate
         alarm = item.alarms.first.map { $0.sound ?? format.alarmDefaultSound }
         feel = item.feel
         zone = item.timeZone

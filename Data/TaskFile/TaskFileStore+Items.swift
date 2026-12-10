@@ -7,12 +7,7 @@ extension TaskFileStore {
             var snapshot = try await read(root: root)
             let id = task.id.value
             if var file = snapshot.habits[id] {
-                var updated = habit(of: file, snapshot: snapshot).applying(changes)
-                updated.timeEstimate = rules.estimateMinutes(updated.timeEstimate)
-                file.update(from: updated)
-                snapshot.document.forEachOpenLine { entry, _ in
-                    if entry.id == id { entry.estimate = file.timeEstimate }
-                }
+                file.update(from: habit(of: file, snapshot: snapshot).applying(changes))
                 for case .addProject(let name) in changes { file.parent = snapshot.id(ofName: name) }
                 for case .mark(let mark, let day) in changes { snapshot.document.setMark(mark, on: day, habit: id, name: file.name) }
                 for case .habitQuantity(let amount, let day) in changes {
@@ -37,7 +32,6 @@ extension TaskFileStore {
     private func update(id: String, name: String, changes: [TaskEdit], in snapshot: inout Snapshot) throws {
         let was = try current(id: id, name: name, snapshot: snapshot)
         var updated = TodayPool.settled(was.applying(changes), was: was, changes: changes, today: today(), boundary: boundary())
-        updated.timeEstimate = rules.estimateMinutes(updated.timeEstimate)
         guard let place = place(of: id, in: snapshot.document) else { throw TaskStoreError.fileMissing(name) }
         let target = TaskSection.of(updated, current: place.section)
         let parent = updated.projects.first.flatMap(snapshot.id(ofName:))
@@ -90,7 +84,6 @@ extension TaskFileStore {
             var note = TodayPool.settled(draft.note, was: nil, changes: [], today: today(), boundary: boundary())
             note.name = final
             note.id = TaskID(id)
-            note.timeEstimate = rules.estimateMinutes(note.timeEstimate)
             let parent = note.projects.first.flatMap(snapshot.id(ofName:))
             if note.isHabit {
                 // A repeat with no day of its own starts from today: its first day is the nearest one that fits.

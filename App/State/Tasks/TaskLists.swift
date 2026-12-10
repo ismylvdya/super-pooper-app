@@ -27,7 +27,7 @@ final class TaskLists {
     }
 
     func contents(_ filter: TaskListFilter, query: String) -> TaskListContents {
-        filter.contents(of: tasks.tasks, filed: tasks.filedTasks, query: query, rules: config.rules.day)
+        filter.contents(of: tasks.tasks, filed: tasks.filedTasks, query: query)
     }
 
     func contents(of listID: String, query: String) -> TaskListContents {

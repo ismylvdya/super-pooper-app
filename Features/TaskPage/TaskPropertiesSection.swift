@@ -1,10 +1,8 @@
 import SwiftUI
 
-/// What the chips and the date sheet do not set: a task's status, how it feels, its estimate and, last, Show as project. A habit's stand in
-/// `HabitDaySection`.
+/// What the chips and the date sheet do not set: a task's status, how it feels, and Show as project.
 struct TaskPropertiesSection: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.rules) private var rules
     let editor: TaskEditor
 
     private var task: TaskItem { editor.task }
@@ -13,12 +11,6 @@ struct TaskPropertiesSection: View {
         PlateSection(header: "taskPage.properties", info: "info.taskPage.properties") {
             statusRow
             FeelPicker(editor: editor)
-            PlateRow(icon: .estimate, title: "taskPage.estimate", info: "info.taskPage.estimate") {
-                Picker("taskPage.estimate", selection: estimateBinding) {
-                    ForEach(rules.timeEstimates, id: \.minutes) { Text(LocalizedStringKey($0.label)).tag($0.minutes) }
-                }
-                .labelsHidden()
-            }
             ShowAsProjectRow(editor: editor)
         }
     }
@@ -37,10 +29,6 @@ struct TaskPropertiesSection: View {
         }
     }
 
-    private var estimateBinding: Binding<Int> {
-        Binding(get: { rules.estimateMinutes(task.timeEstimate) },
-                set: { minutes in editor.apply([.timeEstimate(minutes)]) })
-    }
 }
 
 /// A list in the picker, with its icon (`TaskListIcons`).

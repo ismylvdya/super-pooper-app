@@ -5,7 +5,7 @@ import Foundation
 enum Icon: String, CaseIterable, Codable, Sendable {
     case menuChevrons, feelNeutral, close
     case settings, more, undo, redo, info, problem, sync
-    case tabBarSettings, plainTaskSettings, general, widgets, overdue, energy, pleasant, feel, chipOrder, timeZone, high, due, datePick, time, estimate
+    case tabBarSettings, plainTaskSettings, general, widgets, overdue, energy, pleasant, feel, chipOrder, timeZone, high, due, datePick, time
     case previousTasks, nextTasks, previousEvent, nextEvent, event, reminder, habit
     /// A started task, before its name (an SVG of the app's, in the started color).
     case started
@@ -17,7 +17,7 @@ enum Icon: String, CaseIterable, Codable, Sendable {
     case tabToday, tabHabits, tabSettings
     /// The hand-drawn glyphs the Lists icon is picked from (Settings → Lists, `lists.json` → `icons`).
     case listsGun, listsGunFill, listsDoubleGuns, listsDoubleGunsFillForward, listsDoubleGunsFillBack
-    case listQuick, listInbox, listThisWeek, listHalfYear, listSomeday, listDone, listArchived
+    case listInbox, listThisWeek, listHalfYear, listSomeday, listDone, listArchived
     case bell, olderWeeks
     /// Asset catalog template images (not SF Symbols): the habit marks, shared by menus and notifications.
     case habitMarkOpen, habitMarkDone, habitMarkTwice

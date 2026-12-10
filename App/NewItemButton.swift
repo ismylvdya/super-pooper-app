@@ -8,7 +8,6 @@ import SwiftUI
 struct NewItemButton: View {
     @Environment(Router.self) private var router
     @Environment(TaskDragState.self) private var drag: TaskDragState?
-    @Environment(\.rules) private var rules
     /// False over the system's own bubble.
     var drawsBubble = true
 
@@ -34,7 +33,6 @@ struct NewItemButton: View {
                 NewItemTouchArea(canDrag: target != nil) {
                     TabBarItem.selection(.newItem, router: router)
                 } onMove: { target?.moveNewItem(to: $0) } onEnd: { target?.releaseNewItem() } onCancel: { target?.cancelNewItem() }
-                onSecondFinger: { rise in pickEstimate(rise, on: target) }
             }
             .accessibilityElement(children: .ignore)
             .accessibilityAddTraits(.isButton)
@@ -43,31 +41,6 @@ struct NewItemButton: View {
             .accessibilityIdentifier("tabBar.newItem")
     }
 
-    /// A second finger down or up picks the new task's estimate (`gestures.estimateLongerDown`), a step to feel at each one;
-    /// lifted, the pick stays.
-    private func pickEstimate(_ rise: CGFloat?, on drag: TaskDragState?) {
-        guard let drag, let rise else { return }
-        let picked = NewItemEstimate.minutes(options: rules.timeEstimates.map(\.minutes), default: rules.day.defaultEstimateMinutes,
-                                             rise: Double(rise), step: rules.gestures.estimateStepShare,
-                                             longerDown: rules.gestures.estimateLongerDown)
-        guard picked != drag.newItemEstimate else { return }
-        drag.newItemEstimate = picked
-        Haptics.play(.dragStep)
-    }
-}
-
-extension NewItemDragOverlay {
-    @ViewBuilder fileprivate var estimate: some View {
-        if let minutes = drag.newItemEstimate {
-            let label = rules.timeEstimates.first { $0.minutes == minutes }?.label
-            Text(verbatim: label.map(L10n.string) ?? L10n.format("estimate.minutes", minutes))
-                .font(tokens.font(.chip))
-                .foregroundStyle(tokens.color(.primaryText))
-                .chipInsets()
-                .systemLook(.floatingCapsule)
-                .fixedSize()
-        }
-    }
 }
 
 /// The "+" in its round glass.
@@ -86,12 +59,9 @@ private struct NewItemBubble: View {
     }
 }
 
-/// The "+" under the finger, over everything on the screen, while it is dragged; left of it the estimate a second
-/// finger picked.
+/// The "+" under the finger while it is dragged.
 struct NewItemDragOverlay: View {
     @Environment(TaskDragState.self) private var drag
-    @Environment(\.rules) private var rules
-    @Environment(\.tokens) private var tokens
 
     var body: some View {
         if let point = drag.newItemPoint {
@@ -99,10 +69,6 @@ struct NewItemDragOverlay: View {
                 let origin = geometry.frame(in: .global).origin
                 NewItemBubble()
                     .frame(width: drag.newItemSize.width, height: drag.newItemSize.height)
-                    // Left of the "+", where the hand dragging it does not cover it.
-                    .overlay(alignment: .leading) {
-                        estimate.alignmentGuide(.leading) { $0[.trailing] + tokens.space(.chipGap) }
-                    }
                     .position(x: point.x - origin.x, y: point.y - origin.y)
             }
             .ignoresSafeArea()

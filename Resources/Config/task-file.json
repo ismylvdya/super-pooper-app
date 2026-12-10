@@ -54,7 +54,6 @@
     "alarm": "⏰",
     "ringtone": "🎵",
     "zone": "🌐",
-    "estimate": "⏳",
     "high": "⚠️",
     "pleasant": "❤️",
     "energy": "🐸",
@@ -68,6 +67,7 @@
     "quantity": "🔢",
     "deleted": "🗑️"
   },
+  "legacyEstimateMarker": "⏳",
   "legacyMarkers": ["➕"],
   "legacyHighMarkers": ["🔥", "⚠"]
 }

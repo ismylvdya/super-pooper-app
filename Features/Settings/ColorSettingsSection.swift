@@ -65,7 +65,7 @@ struct ThemeColorField: View {
                         settings.colors[DesignTokens.darkColorKey(token)] = nil
                     }
                 } label: {
-                    Image(systemName: icons[.resetOrder]).foregroundStyle(tokens.color(.secondaryText))
+                    Image(systemName: icons[.resetOrder]).foregroundStyle(tokens.color(.systemBlue))
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(Text("settings.colors.reset"))

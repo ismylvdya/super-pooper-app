@@ -19,13 +19,13 @@ struct FixedSlots: Sendable {
             for block in times.openTimes(of: item) {
                 let late = overdue[OverdueBlocks.Key(item, block)]
                 let start = late ?? times.moment(of: block)
-                slots.append(TimelineSlot(content: .task(item), start: start, end: start.addingTimeInterval(rules.duration(of: item.task)),
+                slots.append(TimelineSlot(content: .task(item), start: start, end: start.addingTimeInterval(rules.timelineEntrySpan),
                                           isPast: false, time: block.written, hasAlarm: item.task.alarm(at: block.written) != nil))
             }
         }
         for reminder in reminders where context.contains(reminder.due) && !reminder.isCompleted {
             slots.append(TimelineSlot(content: .reminder(reminder), start: reminder.due,
-                                      end: reminder.due.addingTimeInterval(rules.reminderDuration), isPast: false))
+                                      end: reminder.due.addingTimeInterval(rules.timelineEntrySpan), isPast: false))
         }
         return slots
     }

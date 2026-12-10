@@ -4,7 +4,7 @@ import Foundation
 /// next action is up — its first open subtask, or that one's first open subtask, all the way down. The pool shows that
 /// one alone, with the name of the task on top over it (`projectOf`); the task itself and its other subtasks stay out
 /// of the pool, and those other subtasks out of the lists too, until the steps before them are done. A task inside
-/// another shown one at a time follows the one on top.
+/// another shown one at a time follows the one on top. A habit stays visible and keeps its own reminders.
 enum TaskSteps {
     struct Plan: Equatable, Sendable {
         /// The subtasks waiting for an earlier step.
@@ -18,10 +18,10 @@ enum TaskSteps {
     static func plan(in tasks: [TaskItem]) -> Plan {
         let index = Index(tasks)
         var plan = Plan()
-        for project in tasks where isProject(project) && !index.ancestors(of: project).contains(where: isProject) {
-            plan.projects.insert(project.name)
+        for project in tasks where showsSteps(project) && !index.ancestors(of: project).contains(where: showsSteps) {
+            if !project.isHabit { plan.projects.insert(project.name) }
             let next = nextStep(of: project, index: index)
-            if let next { plan.projectOf[next.name] = project.name }
+            if let next, !project.isHabit { plan.projectOf[next.name] = project.name }
             plan.waiting.formUnion(index.descendants(of: project).subtracting(next.map { [$0.name] } ?? []))
         }
         return plan
@@ -35,8 +35,8 @@ enum TaskSteps {
         nextStep(of: project, index: Index(tasks))
     }
 
-    private static func isProject(_ task: TaskItem) -> Bool {
-        task.stepsOneByOne && !task.isHabit && !task.status.isCompleted
+    private static func showsSteps(_ task: TaskItem) -> Bool {
+        task.stepsOneByOne && !task.status.isCompleted
     }
 
     private static func nextStep(of task: TaskItem, index: Index) -> TaskItem? {

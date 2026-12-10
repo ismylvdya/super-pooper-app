@@ -54,7 +54,7 @@ struct TaskDragStateTests {
 
     /// The faint copy on the timeline stands where the task would land, as long as its block would be (.3).
     @Test func theLandingCopyStandsAtTheSpotForTheTasksEstimate() {
-        let task = DayItem(listed: makeTask("Pay the internet") { $0.timeEstimate = 45 })
+        let task = DayItem(listed: makeTask("Pay the internet"))
         let ten = TestCalendar.date(TestCalendar.wednesday, "10:00")
         let landing = TimelineSlot.landing(task, at: ten, rules: TestConfig.rules.day)
         #expect(landing.start == ten)

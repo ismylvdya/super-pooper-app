@@ -18,6 +18,5 @@
   "recurrence" : "DTSTART:{{compact:-28}};FREQ=WEEKLY;BYDAY=SA",
   "reminderTimes" : [
 
-  ],
-  "timeEstimate" : 60
+  ]
 }

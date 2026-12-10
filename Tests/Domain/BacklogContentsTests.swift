@@ -5,8 +5,6 @@ import Testing
 /// The pages left of the pool: Soon holds this week's tasks the shown day does not show, Half year and Someday their
 /// own level; never habits, in name order.
 struct BacklogContentsTests {
-    private let rules = TestConfig.rules.day
-
     /// Next actions holds this week's tasks the day does not show: one taken out of today (Not today), one dated Friday (a
     /// deadline); not what is in the pool, nor a timed one on the timeline.
     @Test func soonHoldsThisWeeksTasksTheDayDoesNotShow() {
@@ -19,7 +17,7 @@ struct BacklogContentsTests {
             makeHabit("Water", status: .thisWeek),
         ]
         let plan = DayScenario(tasks: tasks).build()
-        let soon = BacklogContents.tasks(at: .thisWeek, in: tasks, plan: plan, rules: rules)
+        let soon = BacklogContents.tasks(at: .thisWeek, in: tasks, plan: plan)
         #expect(soon.map(\.name) == ["Fix the shelf", "Wash the car"])
     }
 
@@ -32,7 +30,7 @@ struct BacklogContentsTests {
             makeHabit("Stretch", status: .someday),
         ]
         let plan = DayScenario(tasks: tasks).build()
-        #expect(BacklogContents.tasks(at: .halfYear, in: tasks, plan: plan, rules: rules).map(\.name) == ["Build a shed", "Paint the door"])
-        #expect(BacklogContents.tasks(at: .someday, in: tasks, plan: plan, rules: rules).map(\.name) == ["Read a novel"])
+        #expect(BacklogContents.tasks(at: .halfYear, in: tasks, plan: plan).map(\.name) == ["Build a shed", "Paint the door"])
+        #expect(BacklogContents.tasks(at: .someday, in: tasks, plan: plan).map(\.name) == ["Read a novel"])
     }
 }

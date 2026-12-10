@@ -9,7 +9,6 @@ struct ConfigTests {
         #expect(config.todayStacked.blocks.map(\.block) == [.pool, .timeline])
         #expect(config.todayStacked.axis == .vertical)
         #expect(config.todaySideBySide.axis == .horizontal)
-        #expect(config.rules.timeEstimates.map(\.minutes) == [2, 15, 60, 240])
     }
 
     /// Partially and Twice are picked on the Habits page and in the history only; Today and the notifications offer
@@ -83,7 +82,7 @@ struct ConfigTests {
         #expect(config.lists.backlogLists.map(\.status) == [.thisWeek, .halfYear, .someday])
         #expect(config.lists.backlogLists.map(\.title) == ["status.thisWeek", "status.halfYear", "status.someday"])
         let lists = try String(contentsOf: TestPaths.configFolder.appendingPathComponent("lists.json"), encoding: .utf8)
-        let broken = Data(try lists.replacingOnce("\"backlog\": [\"thisWeek\"", with: "\"backlog\": [\"quick\"").utf8)
+        let broken = Data(try lists.replacingOnce("\"backlog\": [\"thisWeek\"", with: "\"backlog\": [\"pleasant\"").utf8)
         let decoded = try ConfigLoader.decode(TaskListsConfig.self, from: broken, file: "lists.json")
         #expect(throws: ConfigError.self) { try decoded.validate(defaultIcon: TestConfig.defaults.lists.icon, file: "lists.json") }
     }
@@ -130,7 +129,6 @@ struct ConfigTests {
         let config = try AppConfig.load(bundle: bundle)
         var keys = config.actions.actions.flatMap { [$0.title, $0.confirmMessage, $0.confirmSubtasks].compactMap { $0 } }
         keys += config.actions.actions.flatMap { action in NoteKind.allCases.compactMap { action.confirmTitle(for: $0) } }
-        keys += config.rules.timeEstimates.map(\.label)
         keys += config.rules.pool.defaultSections.map(\.title)
         for key in keys {
             #expect(bundle.localizedString(forKey: key, value: "∅", table: nil) != "∅", "missing text for \(key)")

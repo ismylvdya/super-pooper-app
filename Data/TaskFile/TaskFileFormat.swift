@@ -43,10 +43,10 @@ struct TaskFileFormat: Codable, Hashable, Sendable {
     }
 
     struct Markers: Codable, Hashable, Sendable {
-        let id, date, time, alarm, ringtone, zone, estimate, high, pleasant, energy, routine, parent, steps, project, repeats, overdue, completed, deleted, quantity: String
+        let id, date, time, alarm, ringtone, zone, high, pleasant, energy, routine, parent, steps, project, repeats, overdue, completed, deleted, quantity: String
 
         /// Every marker: a task's name cannot hold one.
-        var all: [String] { [id, date, time, alarm, ringtone, zone, estimate, high, pleasant, energy, routine, parent, steps, project, repeats, overdue, completed, deleted, quantity] }
+        var all: [String] { [id, date, time, alarm, ringtone, zone, high, pleasant, energy, routine, parent, steps, project, repeats, overdue, completed, deleted, quantity] }
     }
 
     let folder: String
@@ -72,6 +72,7 @@ struct TaskFileFormat: Codable, Hashable, Sendable {
     let markers: Markers
     /// Fields older lines have and the app no longer keeps: read so they are no part of the name, and gone with the next write.
     let legacyMarkers: [String]
+    let legacyEstimateMarker: String
     /// What older lines (and a warning sign typed without its emoji form) say High priority with; written as `markers.high` next.
     let legacyHighMarkers: [String]
     /// After the alarm's marker: the sound is the one set in the settings.

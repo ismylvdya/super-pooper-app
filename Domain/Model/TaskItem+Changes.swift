@@ -1,6 +1,16 @@
 import Foundation
 
 extension TaskItem {
+    /// An inherited deadline belongs to the parent. A habit's old date can also carry its reminder or rule start.
+    func clearingOwnDue() -> [TaskEdit] {
+        guard let date = ownDue else { return [] }
+        guard isHabit else { return [.due(nil)] }
+        var changes: [TaskEdit] = [.due(nil)]
+        if reminderTimes.isEmpty, let time = date.time { changes.append(.reminderTimes([time])) }
+        if let rule = recurrence, rule.startDate == nil { changes.append(.recurrence(rule.starting(date.day))) }
+        return changes
+    }
+
     /// The in-memory result of applying changes (the file is the source of truth; this mirrors it).
     func applying(_ changes: [TaskEdit]) -> TaskItem {
         var task = self
@@ -28,7 +38,6 @@ extension TaskItem {
                 task.isOverdue = false
                 // A task's alarm is of its time: with the time it goes.
                 if value?.time == nil, !task.isHabit { task.alarms = [] }
-            case .timeEstimate(let value): task.timeEstimate = value
             case .addProject(let name):
                 if !task.projects.contains(where: { $0.isSameNoteName(as: name) }) { task.projects.append(name) }
             case .parent(let name): task.projects = name.map { [$0] } ?? []

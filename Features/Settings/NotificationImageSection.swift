@@ -40,6 +40,7 @@ struct NotificationImageSection: View {
             HStack(spacing: tokens.space(.iconTextGap)) {
                 preview
                 PhotosPicker(selection: $picked, matching: .images) { Text("settings.notificationImage.choose") }
+                    .tint(tokens.color(.systemBlue))
             }
         }
         PlateRow(icon: nil, title: "settings.notificationImage.habitColor", info: "info.settings.notificationImage.habitColor") {
@@ -57,6 +58,7 @@ struct NotificationImageSection: View {
                 image = nil
                 Task { await model.setNotificationImage(nil) }
             }
+            .tint(tokens.color(.systemBlue))
         }
     }
 

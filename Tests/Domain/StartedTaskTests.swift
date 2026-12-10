@@ -16,9 +16,9 @@ struct StartedTaskTests {
         let started = makeTask("Report") { $0.isStarted = true }
         #expect(started.status.isThisWeek)
         #expect(!started.canPromote)
-        #expect(TaskListFilter(statuses: [.thisWeek]).matches(started, rules: TestConfig.rules.day))
-        #expect(!TaskListFilter(statuses: [.halfYear]).matches(started, rules: TestConfig.rules.day))
-        let groups = TaskListFilter(statuses: TaskStatus.open).groups(of: [started, makeTask("Plan")], query: "", rules: TestConfig.rules.day)
+        #expect(TaskListFilter(statuses: [.thisWeek]).matches(started))
+        #expect(!TaskListFilter(statuses: [.halfYear]).matches(started))
+        let groups = TaskListFilter(statuses: TaskStatus.open).groups(of: [started, makeTask("Plan")], query: "")
         #expect(groups.map(\.status) == [.thisWeek] && groups.first?.tasks.count == 2, "in This week, with the others")
     }
 

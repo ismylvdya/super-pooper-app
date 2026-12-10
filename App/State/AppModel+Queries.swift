@@ -50,7 +50,7 @@ extension AppModel {
 
     /// What a backlog page holds for the day `plan` shows (`BacklogContents`).
     func backlogTasks(_ list: BacklogList, plan: DayPlan) -> [TaskItem] {
-        BacklogContents.tasks(at: list.status, in: tasks, plan: plan, rules: config.rules.day)
+        BacklogContents.tasks(at: list.status, in: tasks, plan: plan)
     }
 
     /// The Lists tab shows: the filed tasks are read for the counts of the lists of done tasks.

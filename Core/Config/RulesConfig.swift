@@ -2,12 +2,6 @@ import Foundation
 
 /// Developer-tunable rules (`rules.json`), separate from the UI and from user settings.
 struct RulesConfig: Codable, Hashable, Sendable {
-    struct EstimateOption: Codable, Hashable, Sendable {
-        let minutes: Int
-        /// String Catalog key of the label.
-        let label: String
-    }
-
     struct Notifications: Codable, Hashable, Sendable {
         /// iOS keeps at most 64 pending local notifications; the signature's hourly ones need their room.
         let limit: Int
@@ -140,14 +134,7 @@ struct RulesConfig: Codable, Hashable, Sendable {
         let stats: HabitStatsRules
     }
 
-    /// Pool rows of long tasks are taller: extra title lines from this estimate on.
     struct Pool: Codable, Hashable, Sendable {
-        struct ExtraLines: Codable, Hashable, Sendable {
-            let minutes: Int
-            let lines: Int
-        }
-
-        let extraLines: [ExtraLines]
         /// A row counts as shown (for the rows left to scroll to) when this share of it is on screen.
         let rowVisibleShare: Double
         /// The sections every day's pool starts with, in their order.
@@ -165,9 +152,6 @@ struct RulesConfig: Codable, Hashable, Sendable {
             if Set(routines).count != routines.count { throw ConfigError(file: file, path: path, message: "a routine has two sections") }
         }
 
-        func extraLines(forEstimate minutes: Int) -> Int {
-            extraLines.filter { minutes >= $0.minutes }.map(\.lines).max() ?? 0
-        }
     }
 
     /// When a finger's movement counts as a tap, a swipe or a pull (points, or a share of the width where named so).
@@ -183,13 +167,8 @@ struct RulesConfig: Codable, Hashable, Sendable {
         /// The right part of the pool, as a share of its width, where a dragged "+" makes a subtask of the row above it.
         let subtaskShare: Double
         /// A list scrolls by itself at this speed while the dragged "+" stays at its top or bottom edge, in a band as tall
-        /// as a one-line row (`layoutEstimates.poolRowHeight`).
+        /// as a one-line row.
         let edgeScrollPointsPerSecond: Double
-        /// While the "+" is dragged, a second finger moved this share of the screen's height up or down picks the next
-        /// longer or shorter estimate.
-        let estimateStepShare: Double
-        /// The second finger moved down picks a longer estimate (up, a shorter one); false the other way round.
-        let estimateLongerDown: Bool
         /// How long Tasks waits between page turns while a task is dragged at an edge.
         let pageEdgeCooldownSeconds: Double
         /// A drag is sideways when it moves this many times more across than up or down.
@@ -226,13 +205,7 @@ struct RulesConfig: Codable, Hashable, Sendable {
         let colorHabitRows: Int
     }
 
-    /// Heights assumed until the real ones are measured.
-    struct LayoutEstimates: Codable, Hashable, Sendable {
-        let poolRowHeight: Double
-    }
-
     let day: DayRules
-    let timeEstimates: [EstimateOption]
     let notifications: Notifications
     let alarms: Alarms
     /// The plate at the top of Settings that counts down to the end of the app's signature.
@@ -272,5 +245,4 @@ struct RulesConfig: Codable, Hashable, Sendable {
     let gestures: Gestures
     let banners: Banners
     let settingsPreview: SettingsPreview
-    let layoutEstimates: LayoutEstimates
 }

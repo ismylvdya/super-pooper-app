@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Everything about one note, editable. A task shows its status, date, estimate, links and text;
+/// Everything about one note, editable. A task shows its status, date, links and text;
 /// a habit shows its history, statistics, options, repeat rule and reminders.
 /// The page keeps the current name itself, so renaming works wherever it was opened
 /// (main stack, the Habits tab or the morning review sheet); after a delete it closes itself.

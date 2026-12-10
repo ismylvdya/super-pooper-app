@@ -6,7 +6,7 @@ extension MorningReviewList {
     func newItemDropped(_ drop: ListDrop, pool: DayPoolRows, day: LocalDate) {
         let placement: NewItemPlacement
         if drop.sectionID == Self.setAsideSection {
-            openNewItem(NewItemSeed(kind: .task, placement: .list(level: .thisWeek, order: []), estimate: nil))
+            openNewItem(NewItemSeed(kind: .task, placement: .list(level: .thisWeek, order: [])))
             return
         }
         if let parent = pool.parent(at: drop) {
@@ -14,6 +14,6 @@ extension MorningReviewList {
         } else {
             placement = .pool(order: pool.order(inserting: [TaskDragState.newItemGap], at: drop), section: drop.sectionID, day: day)
         }
-        openNewItem(NewItemSeed(kind: .task, placement: placement, estimate: nil))
+        openNewItem(NewItemSeed(kind: .task, placement: placement))
     }
 }

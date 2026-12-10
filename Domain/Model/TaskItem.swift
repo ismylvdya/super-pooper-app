@@ -17,7 +17,6 @@ struct TaskItem: Identifiable, Hashable, Codable, Sendable {
     var due: TaskDue?
     var inheritsDueDate: Bool?
     var ownDue: TaskDue? { inheritsDueDate == true ? nil : due }
-    var timeEstimate: Int?
     /// Names of the items this one is a subtask of.
     var projects: [String] = []
     /// Its place among the parent's subtasks, once they were put in order; nil = after those, by name.

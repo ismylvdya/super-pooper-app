@@ -46,7 +46,7 @@ struct MorningReviewList: View {
         let pool = DayPoolRows(plan: plan, daySections: model.sections(on: plan.today),
                                definitions: rules.pool.defaultSections, includesEmpty: true)
         let setAside = setAsideItems(today: plan.today)
-        let row = ReviewRow(model: model, tokens: tokens, icons: icons, rules: rules, chipOrder: chipOrder) { pickingDue = $0 }
+        let row = ReviewRow(model: model, tokens: tokens, icons: icons, chipOrder: chipOrder) { pickingDue = $0 }
         ReorderableList(sections: Binding(get: { sections(pool, setAside: setAside) },
                                           set: { moved($0, pool: pool, setAside: setAside, day: plan.today) }), look: "lists",
                         actions: { engine.menu(.context(of: $0.task), for: $0, isToday: true) },

@@ -6,13 +6,7 @@
     "horizontal": 16,
     "seamOverlap": 1,
     "chips": {
-      "order": [
-        "problem",
-        "repeat",
-        "priority",
-        "estimate",
-        "mood"
-      ],
+      "order": [],
       "spacing": 6,
       "gapToTitle": 10,
       "icon": {

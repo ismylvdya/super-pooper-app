@@ -5,9 +5,9 @@
       "title": "action.done",
       "icon": "checkmark.circle.fill",
       "destructive": false,
-      "color": "accent",
+      "color": "systemBlue",
       "haptic": "light",
-      "swipeTint": "accent",
+      "swipeTint": "systemBlue",
       "undo": "edits"
     },
     {

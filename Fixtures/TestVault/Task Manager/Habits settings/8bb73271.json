@@ -19,6 +19,5 @@
   "recurrence" : "DTSTART:{{compact:-30}}T140000Z;FREQ=DAILY",
   "reminderTimes" : [
 
-  ],
-  "timeEstimate" : 15
+  ]
 }

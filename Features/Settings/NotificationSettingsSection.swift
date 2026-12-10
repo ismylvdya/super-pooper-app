@@ -23,7 +23,7 @@ struct NotificationSettingsSection: View {
                     get: { model.settings.notifications.snoozeMinutes },
                     set: { value in model.updateSettings { $0.notifications.snoozeMinutes = value } }
                 )) {
-                    ForEach(snoozeChoices, id: \.self) { Text(L10n.format("estimate.minutes", $0)).tag($0) }
+                    ForEach(snoozeChoices, id: \.self) { Text(L10n.format("common.minutes", $0)).tag($0) }
                 }
                 .labelsHidden()
                 .accessibilityIdentifier("settings.notifications.snooze")

@@ -1,9 +1,7 @@
 import SwiftUI
 
-/// How a habit stands in the pool: whether it is there at all and, if it is, its priority, routine, feel and how long it
-/// takes (they sort it and show as its icons).
+/// How a habit stands in the pool: whether it is there at all and, if it is, its priority, routine and feel.
 struct HabitDaySection: View {
-    @Environment(\.rules) private var rules
     let editor: TaskEditor
 
     private var task: TaskItem { editor.task }
@@ -30,12 +28,6 @@ struct HabitDaySection: View {
                 FeelPicker(editor: editor)
             }
             .disabled(!task.habit.showInToday)
-            PlateRow(icon: .estimate, title: "taskPage.estimate", info: "info.taskPage.estimate") {
-                Picker("taskPage.estimate", selection: Binding(get: { rules.estimateMinutes(task.timeEstimate) }, set: { editor.apply([.timeEstimate($0)]) })) {
-                    ForEach(rules.timeEstimates, id: \.minutes) { Text(LocalizedStringKey($0.label)).tag($0.minutes) }
-                }
-                .labelsHidden()
-            }
         }
     }
 }

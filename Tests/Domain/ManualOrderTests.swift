@@ -7,8 +7,8 @@ import Testing
 struct ManualOrderTests {
     private let context = TestCalendar.context(TestCalendar.wednesday, "10:00")
     private let a = makeTask("A") { $0.isHighPriority = true }
-    private let b = makeTask("B") { $0.timeEstimate = 2 }
-    private let c = makeTask("C") { $0.timeEstimate = 60 }
+    private let b = makeTask("B")
+    private let c = makeTask("C")
 
     @Test func tasksWithoutALineKeepTheirInputOrder() {
         #expect(DayScenario(tasks: [c, b, a]).build(at: context).poolNames == ["C", "B", "A"])
@@ -20,8 +20,8 @@ struct ManualOrderTests {
 
     @Test func propertyEditsDoNotBreakTheManualOrder() {
         let urgentB = b.applying([.highPriority(true), .due(TaskDue("2026-10-21")), .feel(.needEnergy)])
-        let slowA = a.applying([.highPriority(false), .timeEstimate(240)])
-        #expect(ordered(["C", "A", "B"], [slowA, urgentB, c]) == ["C", "A", "B"])
+        let ordinaryA = a.applying([.highPriority(false)])
+        #expect(ordered(["C", "A", "B"], [ordinaryA, urgentB, c]) == ["C", "A", "B"])
     }
 
     @Test func anUnplacedTaskFollowsTheStoredLines() {
@@ -32,8 +32,8 @@ struct ManualOrderTests {
 
     @Test func unplacedTasksKeepTheirRelativeOrder() {
         let energy = makeTask("N energy") { $0.feel = .needEnergy }
-        let halfHour = makeTask("N half hour") { $0.timeEstimate = 30 }
-        #expect(ordered(["C", "B", "A"], [a, b, c, energy, halfHour]) == ["C", "B", "A", "N energy", "N half hour"])
+        let second = makeTask("N second")
+        #expect(ordered(["C", "B", "A"], [a, b, c, energy, second]) == ["C", "B", "A", "N energy", "N second"])
     }
 
     @Test func aNewTaskWithTheFirstLineGoesToTheTop() {

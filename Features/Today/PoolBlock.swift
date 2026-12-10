@@ -82,11 +82,6 @@ struct PoolBlock: View {
         traits.fill = { [tokens] in tokens.plateTint(for: $0.task).map(ThemeColor.init) }
         // The habits of a routine (wormed) share one plate.
         traits.joined = { $0.isHabit && $0.task.habit.timeOfDay != nil }
-        // A long task's plate is taller by its estimate; a parent's is not: its subtasks hold the time.
-        traits.height = { [rules, tokens] item in
-            let lines = item.hasSubtasks ? 0 : rules.pool.extraLines(forEstimate: rules.day.estimate(of: item.task))
-            return lines == 0 ? nil : ListTheme.app.rows.minHeight + CGFloat(lines) * tokens.uiFont(.taskTitle).lineHeight
-        }
         traits.canNest = { [model] child, parent in model.canNest(child.id, order: [parent.id, child.id]) }
         return traits
     }
@@ -95,7 +90,7 @@ struct PoolBlock: View {
     private func row(_ item: DayItem) -> ListRowContent {
         let started = item.task.isStarted && !item.isDone
         return ListRowContent(title: item.task.name, chips: chips(item),
-                              icon: started ? .app(icons[.started]) : nil, iconColor: started ? ThemeColor(tokens.uiColor(.started)) : nil, iconGap: ListTheme.taskIconGap(started: started),
+                              icon: started ? .app(icons[.started]) : nil, iconColor: started ? ThemeColor(tokens.uiColor(.systemBlue)) : nil, iconGap: ListTheme.taskIconGap(started: started),
                               overline: item.project)
     }
 
@@ -112,7 +107,7 @@ struct PoolBlock: View {
             placement = .pool(order: pool.order(inserting: [TaskDragState.newItemGap], at: drop),
                               section: drop.sectionID, day: plan.today)
         }
-        router.openNewItem(NewItemSeed(kind: .task, placement: placement, estimate: drag?.releasedEstimate))
+        router.openNewItem(NewItemSeed(kind: .task, placement: placement))
     }
 
     private func hint(_ key: LocalizedStringKey) -> some View {

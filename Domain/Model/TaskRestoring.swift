@@ -14,7 +14,6 @@ enum TaskRestoring {
         let fields: [(Bool, TaskEdit)] = [
             (before.isHighPriority != now.isHighPriority, .highPriority(before.isHighPriority)),
             (before.due != now.due, .due(before.due)),
-            (before.timeEstimate != now.timeEstimate, .timeEstimate(before.timeEstimate)),
             (before.subtaskOrder != now.subtaskOrder, .subtaskOrder(before.subtaskOrder)),
             (before.feel != now.feel, .feel(before.feel)),
             (before.recurrence != now.recurrence, .recurrence(before.recurrence)),

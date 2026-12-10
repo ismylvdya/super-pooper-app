@@ -7,8 +7,8 @@ import Testing
 @Suite("Overdue blocks on the timeline")
 @MainActor
 struct OverdueBlocksTests {
-    private func timed(_ name: String, at time: String, minutes: Int? = nil) -> TaskItem {
-        makeTask(name) { $0.due = TaskDue("2026-10-21T\(time)"); $0.timeEstimate = minutes }
+    private func timed(_ name: String, at time: String) -> TaskItem {
+        makeTask(name) { $0.due = TaskDue("2026-10-21T\(time)") }
     }
 
     private func span(_ plan: DayPlan, _ name: String) throws -> String {
@@ -31,19 +31,19 @@ struct OverdueBlocksTests {
 
     /// Several overdue tasks stack from now in the order of their own times.
     @Test func overdueTasksStackInTheOrderOfTheirTimes() throws {
-        let plan = DayScenario(tasks: [timed("At noon", at: "12:00", minutes: 15), timed("At eleven", at: "11:00", minutes: 60)]).build()
-        #expect(try span(plan, "At eleven") == "13:25–14:25")
-        #expect(try span(plan, "At noon") == "14:25–14:40")
+        let plan = DayScenario(tasks: [timed("At noon", at: "12:00"), timed("At eleven", at: "11:00")]).build()
+        #expect(try span(plan, "At eleven") == "13:25–13:40")
+        #expect(try span(plan, "At noon") == "13:40–13:55")
     }
 
     /// A task still ahead and an event stay where they are; a done task leaves as before.
     @Test func onlyOpenBlocksWhoseTimeHasComeMove() throws {
-        let later = timed("Later", at: "16:00", minutes: 60)
+        let later = timed("Later", at: "16:00")
         let done = makeTask("Done at noon", status: .done) { $0.due = TaskDue("2026-10-21T12:00"); $0.completedDate = LocalDate("2026-10-21") }
         let standup = makeEvent("Standup", from: "10:00", to: "10:15")
         let evening = makeHabit("Evening walk", time: "18:00")
         let plan = DayScenario(tasks: [later, done, evening], events: [standup]).build()
-        #expect(try span(plan, "Later") == "16:00–17:00")
+        #expect(try span(plan, "Later") == "16:00–16:15")
         #expect(try span(plan, "Evening walk") == "18:00–18:15")
         #expect(plan.slot("Done at noon") == nil)
         #expect(plan.eventSlot("Standup").map { clockTime($0.start) } == "10:00")
@@ -71,12 +71,12 @@ struct OverdueBlocksTests {
     /// the next one moves up to now.
     @Test func severalMissedBlocksStackInTheOrderOfTheirTimes() throws {
         let water = makeHabit("Water", status: .habit) { $0.reminderTimes = [LocalTime("09:00"), LocalTime("12:00"), LocalTime("18:00")] }
-        let call = timed("Call", at: "11:00", minutes: 30)
+        let call = timed("Call", at: "11:00")
         let plan = DayScenario(tasks: [water, call]).build()
-        #expect(plan.timeline.map { "\(clockTime($0.start)) \($0.time?.description ?? "")" } == ["13:25 09:00", "13:40 11:00", "14:10 12:00", "18:00 18:00"])
+        #expect(plan.timeline.map { "\(clockTime($0.start)) \($0.time?.description ?? "")" } == ["13:25 09:00", "13:40 11:00", "13:55 12:00", "18:00 18:00"])
 
         let done = DayScenario(tasks: [water.applying([.mark(.done, on: LocalDate(TestCalendar.wednesday))]), call]).build()
-        #expect(done.timeline.map { "\(clockTime($0.start)) \($0.time?.description ?? "")" } == ["13:25 11:00", "13:55 12:00", "18:00 18:00"])
+        #expect(done.timeline.map { "\(clockTime($0.start)) \($0.time?.description ?? "")" } == ["13:25 11:00", "13:40 12:00", "18:00 18:00"])
     }
 
     /// Today's drags of a habit block come first: a block dragged later is not overdue though its note's time has passed,

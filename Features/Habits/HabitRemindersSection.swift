@@ -4,6 +4,7 @@ import SwiftUI
 struct HabitRemindersSection: View {
     @Environment(AppModel.self) private var model
     @Environment(\.icons) private var icons
+    @Environment(\.tokens) private var tokens
     @Environment(\.rules) private var rules
     let editor: TaskEditor
 
@@ -25,6 +26,7 @@ struct HabitRemindersSection: View {
                 Label("taskPage.reminders.add", systemImage: icons[.add])
             }
             .buttonStyle(.borderless)
+            .tint(tokens.color(.systemBlue))
             .accessibilityIdentifier("taskPage.reminders.add")
             TimeZoneRow(editor: editor)
         }

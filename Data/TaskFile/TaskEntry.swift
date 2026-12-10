@@ -1,6 +1,6 @@
 import Foundation
 
-/// One line of the tasks file: `- [ ] Name 📅 2026-11-04 ⏰ 14:00 ⏳ 60 ⚠️ 🆔 a1b2c3`, the lines indented under it that are
+/// One line of the tasks file: `- [ ] Name 📅 2026-11-04 ⏰ 14:00 ⚠️ 🆔 a1b2c3`, the lines indented under it that are
 /// not checkboxes (its text), and the checkboxes indented under it (its subtasks).
 struct TaskEntry: Equatable, Sendable {
     enum Box: Equatable, Sendable { case open, started, done }
@@ -11,7 +11,6 @@ struct TaskEntry: Equatable, Sendable {
     var date: LocalDate?
     var time: LocalTime?
     var zone: String?
-    var estimate: Int?
     /// Rings as an alarm: the sound's id, or the format's word for the settings' sound.
     var alarm: String?
     var isHigh = false
@@ -119,9 +118,8 @@ extension TaskEntry {
             if alarmClockRings, alarm == nil { alarm = format.alarmDefaultSound }
         case markers.ringtone, format.legacyAlarmMarker: alarm = value
         case markers.zone: zone = value
-        case markers.estimate:
-            guard let minutes = Int(value) else { return false }
-            estimate = minutes
+        case format.legacyEstimateMarker:
+            return Int(value) != nil
         case markers.quantity:
             guard let entry = HabitQuantityEntry(field: value) else { return false }
             quantity = entry
@@ -153,7 +151,6 @@ extension TaskEntry {
         // A time that rings says so in its own marker; a sound of its own stands apart, as a rare thing.
         add(alarm == nil ? markers.time : markers.alarm, time?.string)
         add(markers.zone, zone)
-        add(markers.estimate, estimate.map(String.init))
         if time != nil, alarm != format.alarmDefaultSound { add(markers.ringtone, alarm) }
         if isHigh { parts.append(markers.high) }
         switch feel {

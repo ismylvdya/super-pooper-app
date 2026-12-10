@@ -108,7 +108,6 @@ extension TaskFileStore {
             var entry = TaskEntry(name: file.name)
             entry.id = TaskLineIDs.open(file.name)
             entry.writesID = false
-            entry.estimate = file.timeEstimate
             entry.isHigh = file.isHighPriority
             entry.feel = file.feel
             entry.note = Self.lines(of: file.note)

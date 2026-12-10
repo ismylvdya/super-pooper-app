@@ -7,6 +7,7 @@ struct CustomAlarmSoundRows: View {
     @Environment(AppModel.self) private var model
     @Environment(\.rules) private var rules
     @Environment(\.icons) private var icons
+    @Environment(\.tokens) private var tokens
     @State private var isPicking = false
     @State private var sounds: [RulesConfig.Alarms.Sound] = []
     @State private var failed = false
@@ -24,6 +25,7 @@ struct CustomAlarmSoundRows: View {
             Label("alarm.custom.add", systemImage: icons[.add])
         }
         .buttonStyle(.borderless)
+        .tint(tokens.color(.systemBlue))
         .accessibilityIdentifier("settings.notifications.addSound")
         .onAppear(perform: reload)
         .fileImporter(isPresented: $isPicking, allowedContentTypes: [UTType(filenameExtension: "m4r") ?? .audio, .audio]) { result in

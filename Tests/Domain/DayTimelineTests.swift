@@ -26,11 +26,11 @@ struct DayTimelineTests {
 
 
     @Test func aTaskDueTodayWithTimeIsOnTheTimelineAtItsTime() throws {
-        let parcel = makeTask("Pick up parcel") { $0.due = TaskDue("2026-10-21T16:00"); $0.timeEstimate = 60 }
+        let parcel = makeTask("Pick up parcel") { $0.due = TaskDue("2026-10-21T16:00") }
         let plan = DayScenario(tasks: [parcel]).build()
         let slot = try #require(plan.slot("Pick up parcel"))
         #expect(plan.poolNames.isEmpty)
-        #expect((clockTime(slot.start), clockTime(slot.end)) == ("16:00", "17:00"))
+        #expect((clockTime(slot.start), clockTime(slot.end)) == ("16:00", "16:15"))
         #expect(!slot.isPast)
     }
 
@@ -77,17 +77,17 @@ struct DayTimelineTests {
     }
 
     @Test func aTimedHabitIsOnTheTimelineEveryDayItOccurs() throws {
-        let vitamins = makeHabit("Vitamins", time: "09:00") { $0.timeEstimate = 2 }
+        let vitamins = makeHabit("Vitamins", time: "09:00")
         let plan = DayScenario(tasks: [vitamins]).build(at: TestCalendar.context(TestCalendar.wednesday, "08:00"))
         let slot = try #require(plan.slot("Vitamins"))
-        #expect((clockTime(slot.start), clockTime(slot.end)) == ("09:00", "09:02"))
+        #expect((clockTime(slot.start), clockTime(slot.end)) == ("09:00", "09:15"))
         #expect(plan.poolNames.isEmpty)
     }
 
-    @Test func anEmptyEstimateGivesTheDefaultBlockLength() throws {
-        let task = makeTask("No estimate") { $0.due = TaskDue("2026-10-21T11:00") }
-        let slot = try #require(DayScenario(tasks: [task]).build().slot("No estimate"))
-        #expect(slot.end.timeIntervalSince(slot.start) == Double(TestConfig.rules.day.defaultEstimateMinutes) * 60)
+    @Test func aTaskUsesTheSharedTimelineSpan() throws {
+        let task = makeTask("Timed note") { $0.due = TaskDue("2026-10-21T11:00") }
+        let slot = try #require(DayScenario(tasks: [task]).build().slot("Timed note"))
+        #expect(slot.end.timeIntervalSince(slot.start) == TestConfig.rules.day.timelineEntrySpan)
     }
 
 

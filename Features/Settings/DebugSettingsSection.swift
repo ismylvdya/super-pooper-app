@@ -4,6 +4,7 @@ import SwiftUI
 /// DEBUG only: creates demo calendar events and reminders in the simulator.
 struct DebugSettingsSection: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.tokens) private var tokens
 
     var body: some View {
         PlateSection(header: "settings.debug", hint: "settings.debug.hint") {
@@ -19,7 +20,7 @@ struct DebugSettingsSection: View {
                     await model.sync()
                 }
             } label: {
-                PlateRow(icon: .debugSeed, title: "settings.debug.seed")
+                PlateRow(icon: .debugSeed, title: "settings.debug.seed", tint: tokens.color(.systemBlue))
             }
             .buttonStyle(.plain)
             NavigationLink(value: Route.debugNotifications) {
