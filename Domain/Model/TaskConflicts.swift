@@ -1,7 +1,7 @@
 import Foundation
 
-/// Which fields an edit writes that were also changed elsewhere since the app read the item (the edit wins, the user
-/// is told). List edits are deltas and merge by themselves; only single-value fields can clash.
+/// Finds fields edited both in the app and elsewhere since the app read the item.
+/// List edits are deltas and merge by themselves.
 enum TaskConflicts {
     static func fields(_ edits: [TaskEdit], seen: TaskItem, latest: TaskItem) -> [TaskField] {
         var result: [TaskField] = []

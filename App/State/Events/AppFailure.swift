@@ -11,6 +11,9 @@ enum AppFailure: Equatable, Sendable {
     case noteMissing(String)
     /// The change was written, but what was read back does not show it.
     case writeNotConfirmed(String)
+    case concurrentEdit(String)
+    case versionConflict(String)
+    case invalidResolution(String)
     case eventNotFound
     case reminderNotFound
     /// Any other error, by its domain and code: a system error's own text would be in the phone's language.
@@ -24,7 +27,10 @@ enum AppFailure: Equatable, Sendable {
         case TaskStoreError.nameTaken(let name): self = .nameTaken(name)
         case TaskStoreError.invalidName(let name): self = .invalidName(name)
         case TaskStoreError.fileMissing(let name): self = .noteMissing(name)
-        case TaskStoreError.notConfirmed(let name): self = .writeNotConfirmed(name)
+        case TaskStoreError.notConfirmed(let name), NoteWriteError.notConfirmed(let name): self = .writeNotConfirmed(name)
+        case TaskStoreError.concurrentEdit(let name): self = .concurrentEdit(name)
+        case TaskStoreError.versionConflict(let file): self = .versionConflict(file)
+        case TaskStoreError.invalidResolution(let file): self = .invalidResolution(file)
         case TaskStoreError.notDownloaded(let file): self = .vaultFile(.notDownloaded(file: file))
         case TaskStoreError.folderMissing(let folder): self = .vaultFile(.tasksFolderMissing(folder))
         case CalendarEditError.eventNotFound: self = .eventNotFound

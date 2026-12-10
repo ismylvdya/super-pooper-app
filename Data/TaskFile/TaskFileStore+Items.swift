@@ -7,24 +7,34 @@ extension TaskFileStore {
             var snapshot = try await read(root: root)
             let id = task.id.value
             if var file = snapshot.habits[id] {
-                file.update(from: habit(of: file, snapshot: snapshot).applying(changes))
+                let latest = habit(of: file, snapshot: snapshot)
+                try ensureCompatible(changes, seen: task, latest: latest)
+                file.update(from: latest.applying(changes))
                 for case .addProject(let name) in changes { file.parent = snapshot.id(ofName: name) }
                 for case .mark(let mark, let day) in changes { snapshot.document.setMark(mark, on: day, habit: id, name: file.name) }
                 for case .habitQuantity(let amount, let day) in changes {
                     snapshot.document.setQuantity(amount, on: day, habit: id, name: file.name)
                 }
-                try write(file, root: root)
-                try write(snapshot.document, root: root)
+                try await write(snapshot.document, basedOn: snapshot, root: root, habit: file)
                 snapshot.habits[id] = file
                 var written = habit(of: file, snapshot: snapshot)
                 written.storeOrder = storeOrder(of: id, in: snapshot)
                 return TaskWriteResult(task: written, hadConflict: false)
             }
+            try ensureCompatible(changes, seen: task, latest: current(id: id, name: task.name, snapshot: snapshot))
             try update(id: id, name: task.name, changes: changes, in: &snapshot)
-            try write(snapshot.document, root: root)
+            try await write(snapshot.document, basedOn: snapshot, root: root)
             snapshot.indexNames()
             return TaskWriteResult(task: try current(id: id, name: task.name, snapshot: snapshot), hadConflict: false,
                                    subtasks: subtasks(under: id, snapshot: snapshot))
+        }
+    }
+
+    private func ensureCompatible(_ changes: [TaskEdit], seen: TaskItem, latest: TaskItem) throws {
+        let overlapping = TaskConflicts.fields(changes, seen: seen, latest: latest)
+        let proposed = latest.applying(changes)
+        if overlapping.contains(where: { latest.value(of: $0) != proposed.value(of: $0) }) {
+            throw TaskStoreError.concurrentEdit(seen.name)
         }
     }
 
@@ -89,7 +99,7 @@ extension TaskFileStore {
                 // A repeat with no day of its own starts from today: its first day is the nearest one that fits.
                 note.recurrence = note.recurrence.map { $0.startDate == nil ? $0.starting(today()) : $0 }
                 let file = HabitFile(id: id, item: note, parent: nil, note: draft.body)
-                try write(file, root: root)
+                try await write(file, basedOn: snapshot, root: root)
                 snapshot.habits[id] = file
                 snapshot.indexNames()
                 return habit(of: file, snapshot: snapshot)
@@ -104,14 +114,14 @@ extension TaskFileStore {
             if let parent {
                 if place(of: parent, in: snapshot.document)?.section == target,
                    snapshot.document.insert(entry, under: parent, at: note.subtaskOrder) {
-                    try write(snapshot.document, root: root)
+                    try await write(snapshot.document, basedOn: snapshot, root: root)
                     snapshot.indexNames()
                     return try current(id: id, name: final, snapshot: snapshot)
                 }
                 entry.parent = parent
             }
             snapshot.document.insert(entry, into: target, atTop: true)
-            try write(snapshot.document, root: root)
+            try await write(snapshot.document, basedOn: snapshot, root: root)
             snapshot.indexNames()
             return try current(id: id, name: final, snapshot: snapshot)
         }
@@ -137,12 +147,11 @@ extension TaskFileStore {
             }
             if var file = snapshot.habits[id] {
                 file.name = newName
-                try write(file, root: root)
                 snapshot.habits[id] = file
             } else if place(of: id, in: snapshot.document) == nil {
                 throw TaskStoreError.fileMissing(task.name)
             }
-            try write(snapshot.document, root: root)
+            try await write(snapshot.document, basedOn: snapshot, root: root, habit: snapshot.habits[id])
             var result = task
             result.name = newName
             if snapshot.habits[id] == nil { result.id = TaskID(TaskLineIDs.open(newName)) }
@@ -159,18 +168,31 @@ extension TaskFileStore {
         }
     }
 
-    func setText(_ text: String, of task: TaskItem) async throws -> TaskWriteResult {
+    func setText(_ text: String, of task: TaskItem, basedOn original: String?) async throws -> TaskWriteResult {
         try await location.withRoot { root in
             var snapshot = try await read(root: root)
             let id = task.id.value
-            if var file = snapshot.habits[id] {
-                file.note = text
-                try write(file, root: root)
-                return TaskWriteResult(task: task, hadConflict: false)
+            let entry = snapshot.document.entry(id: id)
+            guard let latest = snapshot.habits[id]?.note ?? entry?.note.joined(separator: "\n") else {
+                throw TaskStoreError.fileMissing(task.name)
             }
-            guard snapshot.document.update(id: id, { $0.note = Self.lines(of: text) }) else { throw TaskStoreError.fileMissing(task.name) }
-            try write(snapshot.document, root: root)
-            return TaskWriteResult(task: task, hadConflict: false)
+            let merged: String
+            if let original {
+                guard let combined = MarkdownMerge.combine(base: original, latest, text) else {
+                    throw TaskStoreError.concurrentEdit(task.name)
+                }
+                merged = combined
+            } else {
+                merged = text
+            }
+            if var file = snapshot.habits[id] {
+                file.note = merged
+                try await write(file, basedOn: snapshot, root: root)
+            } else {
+                snapshot.document.update(id: id) { $0.note = Self.lines(of: merged) }
+                try await write(snapshot.document, basedOn: snapshot, root: root)
+            }
+            return TaskWriteResult(task: task, hadConflict: original.map { $0 != latest } ?? false, savedText: merged)
         }
     }
 
@@ -190,7 +212,7 @@ extension TaskFileStore {
             taken.completed = taken.completed ?? today()
             taken.isOverdue = false
             snapshot.document.insert(taken, into: .done, atTop: true)
-            try write(snapshot.document, root: root)
+            try await write(snapshot.document, basedOn: snapshot, root: root)
             var filed = task
             filed.status = .done
             filed.completedDate = taken.completed
@@ -224,7 +246,7 @@ extension TaskFileStore {
             taken.completed = nil
             taken.id = TaskLineIDs.open(taken.name)
             snapshot.document.insert(taken, into: .soon)
-            try write(snapshot.document, root: root, activeFirst: true)
+            try await write(snapshot.document, basedOn: snapshot, root: root, activeFirst: true)
             snapshot.indexNames()
             return try current(id: TaskLineIDs.open(taken.name), name: taken.name, snapshot: snapshot)
         }

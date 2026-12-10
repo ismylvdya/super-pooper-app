@@ -139,11 +139,21 @@ struct TaskDocument: Equatable, Sendable {
 
     func tasksText(format: TaskFileFormat) -> String {
         let body = text(of: sections.filter { $0.kind != .done && $0.kind != .trash }, prelude: prelude, format: format)
+        return body + "\n" + Self.index(format: format) + "\n"
+    }
+
+    static func hasCurrentIndex(_ text: String, format: TaskFileFormat) -> Bool {
+        let lines = text.components(separatedBy: "\n")
+        return text.hasSuffix(index(format: format) + "\n")
+            && lines.filter { $0 == indexStart || $0 == manualIndexStart }.count == 1
+            && lines.contains(format.formatMarker)
+    }
+
+    private static func index(format: TaskFileFormat) -> String {
         let links = [format.doneFile, format.trashFile].map { file in
             "## [[\((file as NSString).deletingPathExtension)]]  "
         }
-        let index = [Self.indexStart] + links + [Self.indexEnd]
-        return body + "\n" + index.joined(separator: "\n") + "\n"
+        return ([indexStart] + links + [indexEnd]).joined(separator: "\n")
     }
 
     private static func withoutIndex(_ lines: [String]) -> [String] {

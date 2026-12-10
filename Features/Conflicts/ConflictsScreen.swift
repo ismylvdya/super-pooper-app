@@ -1,7 +1,6 @@
 import SwiftUI
 
-/// Notes that iCloud has in more than one version. The app never picks one by itself: each note
-/// opens a page where the user compares the versions and keeps one.
+/// Markdown and habit settings files with unresolved iCloud versions.
 struct ConflictsScreen: View {
     @Environment(AppModel.self) private var model
     @Environment(\.tokens) private var tokens
@@ -24,38 +23,61 @@ struct ConflictsScreen: View {
     }
 }
 
-/// The versions of one note side by side (stacked): where and when each was saved, its full text, and
-/// "Keep this version". The others are dropped after a backup.
+/// Review the saved versions and choose one or edit a merged copy.
 struct ConflictVersionsScreen: View {
     @Environment(AppModel.self) private var model
     @Environment(Router.self) private var router
     @Environment(\.tokens) private var tokens
     let noteName: String
     @State private var versions: [NoteVersion] = []
-    @State private var toKeep: NoteVersion?
+    @State private var resolution: String?
+    @State private var draft = ""
+    @State private var isEditing = false
+    @State private var isSaving = false
 
     var body: some View {
         PageScaffold(title: noteName) {
+            if isEditing {
+                PlateSection(header: Text("conflicts.merge"), hint: Text("conflicts.merge.hint")) {
+                    TextEditor(text: $draft)
+                        .font(tokens.font(.noteEditor))
+                        .frame(minHeight: 200)
+                    Button("conflicts.merge.save") { resolution = draft }
+                        .buttonStyle(.borderedProminent)
+                }
+            }
             ForEach(versions) { version in
                 PlateSection(header: Text(verbatim: title(version)), hint: Text(verbatim: detail(version))) {
                     Text(version.text)
                         .font(tokens.font(.noteEditor))
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .textSelection(.enabled)
-                    Button("conflicts.keep") { toKeep = version }
+                    Button("conflicts.keep") { resolution = version.text }
                         .buttonStyle(.borderedProminent)
                         .frame(maxWidth: .infinity)
                         .accessibilityIdentifier("conflict.keep.\(version.id)")
+                    Button("conflicts.merge.start") {
+                        draft = version.text
+                        isEditing = true
+                    }
+                    .disabled(isEditing)
                 }
             }
         }
+        .disabled(isSaving)
         .task(id: noteName) { versions = await model.versions(of: noteName) }
-        .alert("conflicts.keep.title", isPresented: Binding(presenting: $toKeep),
-               presenting: toKeep) { version in
-            Button("conflicts.keep") {
+        .alert("conflicts.keep.title", isPresented: Binding(presenting: $resolution),
+               presenting: resolution) { text in
+            Button("conflicts.save") {
+                let reviewed = versions
+                isSaving = true
                 Task {
-                    await model.keep(version, of: noteName)
-                    router.popToRoot()
+                    if await model.resolveConflict(text, of: noteName, basedOn: reviewed) {
+                        router.popToRoot()
+                    } else {
+                        versions = await model.versions(of: noteName)
+                    }
+                    isSaving = false
                 }
             }
             Button("common.cancel", role: .cancel) {}

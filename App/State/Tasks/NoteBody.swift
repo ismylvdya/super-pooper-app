@@ -33,8 +33,9 @@ struct NoteBody: Equatable {
         return true
     }
 
-    mutating func markSaved(_ text: String) {
+    mutating func markSaved(_ text: String, replacing submitted: String? = nil) {
         guard state == .editing else { return }
+        if self.text == submitted { self.text = text }
         saved = text
     }
 }

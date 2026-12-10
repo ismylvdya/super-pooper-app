@@ -11,6 +11,9 @@ actor TaskFileStore: TaskStore {
         var document: TaskDocument
         var habits: [String: HabitFile]
         var names: [String: String] = [:]
+        let source: [URL: String]
+        var original: TaskDocument
+        let requiresMigration: Bool
 
         /// Ids to names of what is open, for the links between items. What lies in Done or the trash is only a line: its
         /// name is free for a new task.
@@ -102,48 +105,60 @@ actor TaskFileStore: TaskStore {
             let legacy = url.deletingLastPathComponent().appendingPathComponent(format.legacyFile)
             try await ensureDownloaded(legacy)
             if !fileSystem.fileExists(url), fileSystem.fileExists(legacy) {
+                if ubiquity.hasConflicts(legacy) {
+                    throw TaskStoreError.versionConflict(legacy.lastPathComponent)
+                }
+                guard ubiquity.isCurrent(legacy) else { throw TaskStoreError.notDownloaded(legacy.lastPathComponent) }
                 _ = try backups.backup([legacy], reason: "task-files")
                 try fileSystem.move(legacy, to: url)
                 guard fileSystem.isMoved(legacy, to: url) else { throw TaskStoreError.notConfirmed(format.file) }
             }
         }
-        let text = fileSystem.fileExists(url) ? try fileSystem.read(url).text : nil
-        // The pool's older hashtags (`#in_today_pool`…) are written as the swimmer's marks with this read's write: the file
-        // as it was is kept first.
-        if let text, format.hasLegacyPoolMarks(text) {
-            _ = try? backups.backup([url], reason: "poolmarks")
-        }
+        let text = try existingText(at: url)
+        var source: [URL: String] = [:]
+        source[url] = text
         var document = text.map { TaskDocument(text: $0, format: format) } ?? TaskDocument(format: format)
         let done = doneURL(root: root)
         let archives: [(TaskSection, URL)] = [(.done, done), (.trash, trashURL(root: root))]
         let hasInlineArchive = document.sections.contains {
             ($0.kind == .done || $0.kind == .trash) && (!$0.groups.flatMap(\.entries).isEmpty || !$0.other.isEmpty)
         }
-        var legacyEstimateFiles = text?.contains(format.legacyEstimateMarker) == true ? [url] : []
         for (kind, archive) in archives {
             try await ensureDownloaded(archive)
-            if fileSystem.fileExists(archive) {
-                let archived = try fileSystem.read(archive).text
-                if archived.contains(format.legacyEstimateMarker) { legacyEstimateFiles.append(archive) }
+            if let archived = try existingText(at: archive) {
+                source[archive] = archived
                 document.takeArchive(kind, of: TaskDocument(text: archived, format: format))
             }
         }
-        if !legacyEstimateFiles.isEmpty { _ = try backups.backup(legacyEstimateFiles, reason: "remove-estimates") }
-        if hasInlineArchive { try write(document, root: root) }
+        var requiresMigration = hasInlineArchive || document.hadTodaySection
+        if document.hadTodaySection {
+            _ = try? backups.backup([url, done].filter(fileSystem.fileExists), reason: "format3")
+            document.hadTodaySection = false
+        }
+        let legacyPoolFiles = source.filter { format.hasLegacyPoolMarks($0.value) }.keys
+        if !legacyPoolFiles.isEmpty {
+            _ = try? backups.backup(Array(legacyPoolFiles), reason: "poolmarks")
+            requiresMigration = true
+        }
+        let estimates = source.filter { $0.value.contains(format.legacyEstimateMarker) }.keys
+        if !estimates.isEmpty {
+            _ = try backups.backup(Array(estimates), reason: "remove-estimates")
+            requiresMigration = true
+        }
         var hasLegacyQuantity = false
         document.walk { entry, section, _, _ in
             if section == .done, entry.quantity != nil, entry.quantityAmount == nil { hasLegacyQuantity = true }
         }
         if hasLegacyQuantity {
             _ = try? backups.backup([url, done].filter(fileSystem.fileExists), reason: "quantity-checkboxes")
+            requiresMigration = true
         }
-        // An older file's Today joins Next actions once, with a backup of the file as it was (`takeTodaySections`).
-        if document.hadTodaySection {
-            _ = try? backups.backup([url, done].filter(fileSystem.fileExists), reason: "format3")
-            document.hadTodaySection = false
-        }
+
         let habits = try await readHabits(root: root)
-        var snapshot = Snapshot(document: document, habits: habits)
+        source.merge(habits.source) { _, newer in newer }
+        requiresMigration = requiresMigration || text.map { !TaskDocument.hasCurrentIndex($0, format: format) } == true
+        var snapshot = Snapshot(document: document, habits: habits.files, source: source, original: document,
+                                requiresMigration: requiresMigration)
         let deleted = (try? fileSystem.contents(of: habitsTrash(root: root))) ?? []
         let deletedIDs = deleted.compactMap { url -> String? in
             let name = ICloudPlaceholder.realName(of: url.lastPathComponent) ?? url.lastPathComponent
@@ -151,35 +166,30 @@ actor TaskFileStore: TaskStore {
             return (name as NSString).deletingPathExtension
         }
         TaskLineIDs.assign(to: &snapshot.document, habits: Set(snapshot.habits.keys).union(deletedIDs))
+        snapshot.original = snapshot.document
         snapshot.indexNames()
         return snapshot
     }
 
-    private func readHabits(root: URL) async throws -> [String: HabitFile] {
+    private func existingText(at url: URL) throws -> String? {
+        fileSystem.fileExists(url) ? try fileSystem.read(url).text : nil
+    }
+
+    private func readHabits(root: URL) async throws -> (files: [String: HabitFile], source: [URL: String]) {
         let folder = habitsFolder(root: root)
-        guard fileSystem.fileExists(folder) else { return [:] }
+        guard fileSystem.fileExists(folder) else { return ([:], [:]) }
         var habits: [String: HabitFile] = [:]
-        var migrated: [(URL, HabitFile)] = []
+        var source: [URL: String] = [:]
         for url in try fileSystem.contents(of: folder) where url.lastPathComponent.contains(".json") {
             let name = url.lastPathComponent
-            // iCloud keeps a file not brought down yet as `.name.json.icloud`.
-            let real = name.hasPrefix(".") ? folder.appendingPathComponent(String(name.dropFirst()).replacingOccurrences(of: ".icloud", with: "")) : url
+            let real = ICloudPlaceholder.realName(of: name).map { folder.appendingPathComponent($0) } ?? url
             try await ensureDownloaded(real)
-            guard let data = try fileSystem.read(real).text.data(using: .utf8),
-                  let habit = try? JSONDecoder().decode(HabitFile.self, from: data) else { continue }
-            if data.range(of: Data("\"timeEstimate\"".utf8)) != nil,
-               let fields = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any], fields["timeEstimate"] != nil {
-                migrated.append((real, habit))
-            }
+            let text = try fileSystem.read(real).text
+            source[real] = text
+            guard let habit = try? JSONDecoder().decode(HabitFile.self, from: Data(text.utf8)) else { continue }
             habits[habit.id] = habit
         }
-        if !migrated.isEmpty {
-            _ = try backups.backup(migrated.map(\.0), reason: "remove-estimates")
-            for (url, habit) in migrated {
-                try write(try habit.text(), to: url, named: url.lastPathComponent)
-            }
-        }
-        return habits
+        return (habits, source)
     }
 
     /// iCloud may keep a file not brought down as a placeholder beside it (`.name.icloud`) or as a file without its data.
@@ -195,32 +205,6 @@ actor TaskFileStore: TaskStore {
         }
     }
 
-    /// Writes the file when it changed; what was written is read back before it counts.
-    /// Done first: a write cut short leaves a line in both files, never in neither.
-    func write(_ document: TaskDocument, root: URL, activeFirst: Bool = false) throws {
-        let active = (fileURL(root: root), document.tasksText(format: format))
-        let archives = [(TaskSection.done, doneURL(root: root)), (.trash, trashURL(root: root))]
-            .map { ($0.1, document.archiveText(in: $0.0, format: format)) }
-        for (url, text) in activeFirst ? [active] + archives : archives + [active] {
-            try write(text, to: url, named: url.lastPathComponent)
-        }
-    }
-
-    private func write(_ text: String, to url: URL, named name: String) throws {
-        if fileSystem.fileExists(url), (try? fileSystem.read(url).text) == text { return }
-        try fileSystem.write(text, to: url)
-        guard fileSystem.isWritten(text, at: url) else { throw TaskStoreError.notConfirmed(name) }
-    }
-
-    func write(_ habit: HabitFile, root: URL) throws {
-        let folder = habitsFolder(root: root)
-        try fileSystem.createFolder(folder)
-        let url = folder.appendingPathComponent(habit.id + ".json")
-        let text = try habit.text()
-        try fileSystem.write(text, to: url)
-        guard fileSystem.isWritten(text, at: url) else { throw TaskStoreError.notConfirmed(habit.name) }
-    }
-
     // MARK: - Reading
 
     func load() async throws -> VaultScanResult {
@@ -230,16 +214,36 @@ actor TaskFileStore: TaskStore {
                 snapshot = try await read(root: root)
             } catch TaskStoreError.notDownloaded(let file) {
                 return VaultScanResult(tasks: [], fileProblems: [.notDownloaded(file: file)], conflicted: [])
+            } catch TaskStoreError.versionConflict(let file) {
+                return VaultScanResult(tasks: [], fileProblems: [], conflicted: [file])
             } catch TaskStoreError.folderMissing(let folder) {
                 return VaultScanResult(tasks: [], fileProblems: [.tasksFolderMissing(folder)], conflicted: [])
             }
-            makeListsProjects(&snapshot, root: root)
-            makeSubhabitsTasks(&snapshot, root: root)
-            _ = normalize(&snapshot)
-            // Also when nothing changed but how the file says it (an older title, a field no longer kept).
-            try write(snapshot.document, root: root)
+            var conflicts = conflictedFiles(root: root, snapshot: snapshot)
+            if conflicts.isEmpty {
+                do {
+                    try await migrateHabitSettings(snapshot, root: root)
+                    if snapshot.habits.values.contains(where: { $0.parent != nil }) {
+                        snapshot = try await read(root: root)
+                    }
+                    makeListsProjects(&snapshot, root: root)
+                    let migratedSubhabits = makeSubhabitsTasks(&snapshot, root: root)
+                    _ = normalize(&snapshot)
+                    let updatesMarkdown = snapshot.requiresMigration || snapshot.document != snapshot.original
+                    if updatesMarkdown { try await write(snapshot.document, basedOn: snapshot, root: root) }
+                    try archiveMigratedSubhabits(migratedSubhabits, basedOn: snapshot, root: root)
+                    if updatesMarkdown { snapshot = try await read(root: root) }
+                } catch TaskStoreError.concurrentEdit {
+                    snapshot = try await read(root: root)
+                } catch TaskStoreError.versionConflict {
+                    snapshot = try await read(root: root)
+                } catch TaskStoreError.notDownloaded {
+                    snapshot = try await read(root: root)
+                }
+                conflicts = conflictedFiles(root: root, snapshot: snapshot)
+            }
             snapshot.indexNames()
-            return VaultScanResult(tasks: items(of: snapshot), fileProblems: [], conflicted: [])
+            return VaultScanResult(tasks: items(of: snapshot), fileProblems: [], conflicted: conflicts)
         }
     }
 

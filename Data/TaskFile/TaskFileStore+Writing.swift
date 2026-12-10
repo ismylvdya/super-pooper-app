@@ -1,0 +1,81 @@
+import Foundation
+
+extension TaskFileStore {
+    struct FileChange: Sendable {
+        let url: URL
+        let base: String?
+        let text: String
+        let mergeMarkdown: Bool
+    }
+
+    /// Copy/move operations put the destination first so a failed disk write leaves a duplicate, never a missing task.
+    func write(_ document: TaskDocument, basedOn snapshot: Snapshot, root: URL, activeFirst: Bool = false,
+               habit: HabitFile? = nil) async throws {
+        let active = fileURL(root: root)
+        let archives: [(TaskSection, URL)] = [(.done, doneURL(root: root)), (.trash, trashURL(root: root))]
+        let changes = try archives.compactMap { section, url in
+            try markdownChange(url, from: snapshot.original.archiveText(in: section, format: format),
+                           to: document.archiveText(in: section, format: format), snapshot: snapshot)
+        }
+        let openChange = try markdownChange(active, from: snapshot.original.tasksText(format: format),
+                                        to: document.tasksText(format: format), snapshot: snapshot)
+        let open = [openChange].compactMap { $0 }
+        let markdown = activeFirst ? open + changes : changes + open
+        let habitChange = try habit.map { try change(for: $0, basedOn: snapshot, root: root) }
+        try await commit([habitChange].compactMap { $0 } + markdown)
+    }
+
+    func write(_ habit: HabitFile, basedOn snapshot: Snapshot, root: URL) async throws {
+        try await commit([try change(for: habit, basedOn: snapshot, root: root)])
+    }
+
+    private func change(for habit: HabitFile, basedOn snapshot: Snapshot, root: URL) throws -> FileChange {
+        let folder = habitsFolder(root: root)
+        try fileSystem.createFolder(folder)
+        let url = folder.appendingPathComponent(habit.id + ".json")
+        return FileChange(url: url, base: snapshot.source[url], text: try habit.text(), mergeMarkdown: false)
+    }
+
+    private func markdownChange(_ url: URL, from before: String, to after: String, snapshot: Snapshot) throws -> FileChange? {
+        let base = snapshot.source[url]
+        if snapshot.requiresMigration || base == nil {
+            guard base != after else { return nil }
+            return FileChange(url: url, base: base, text: after, mergeMarkdown: false)
+        }
+        guard before != after, let base else { return nil }
+        // Apply the semantic edit to what the person wrote, preserving unrelated formatting.
+        guard let text = MarkdownMerge.combine(base: before, base, after) else {
+            throw TaskStoreError.concurrentEdit(url.lastPathComponent)
+        }
+        return FileChange(url: url, base: base, text: text, mergeMarkdown: true)
+    }
+
+    private func commit(_ changes: [FileChange]) async throws {
+        let changes = changes.filter { $0.base != $0.text }
+        try await fileSystem.update(changes.map(\.url)) { [ubiquity] latest, urls in
+            try zip(changes.indices, urls).map { index, url in
+                let change = changes[index]
+                let current = latest[index]
+                guard !ubiquity.hasConflicts(url) else { throw TaskStoreError.versionConflict(url.lastPathComponent) }
+                guard ubiquity.isCurrent(url) else { throw TaskStoreError.notDownloaded(url.lastPathComponent) }
+                if current == change.base || current == change.text { return change.text }
+                if change.mergeMarkdown, let base = change.base, let current,
+                   let merged = MarkdownMerge.combine(base: base, current, change.text) { return merged }
+                throw TaskStoreError.concurrentEdit(url.lastPathComponent)
+            }
+        }
+    }
+
+    func migrateHabitSettings(_ snapshot: Snapshot, root: URL) async throws {
+        let migrated = try snapshot.habits.values.compactMap { habit -> FileChange? in
+            let url = habitsFolder(root: root).appendingPathComponent(habit.id + ".json")
+            guard let text = snapshot.source[url], text.contains("\"timeEstimate\""),
+                  let fields = (try? JSONSerialization.jsonObject(with: Data(text.utf8))) as? [String: Any],
+                  fields["timeEstimate"] != nil else { return nil }
+            return try change(for: habit, basedOn: snapshot, root: root)
+        }
+        guard !migrated.isEmpty else { return }
+        _ = try backups.backup(migrated.map(\.url), reason: "remove-estimates")
+        try await commit(migrated)
+    }
+}

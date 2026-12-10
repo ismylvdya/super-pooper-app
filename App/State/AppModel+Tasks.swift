@@ -203,5 +203,7 @@ extension AppModel {
     func deletePermanently(_ note: TrashedNote) async { await parts.trash.deletePermanently(note) }
 
     func versions(of name: String) async -> [NoteVersion] { await parts.conflicts.versions(of: name) }
-    func keep(_ version: NoteVersion, of name: String) async { await parts.conflicts.keep(version, of: name) }
+    func resolveConflict(_ text: String, of name: String, basedOn versions: [NoteVersion]) async -> Bool {
+        await parts.conflicts.resolve(text, of: name, basedOn: versions)
+    }
 }

@@ -64,10 +64,9 @@ final class FakeUbiquityService: UbiquityService, @unchecked Sendable {
         return [current] + others.enumerated().map { NoteVersion(id: "v\($0.offset)", isCurrent: false, modified: nil, device: "Mac", text: $0.element) }
     }
 
-    func keep(_ versionID: String, of url: URL) throws {
-        let others = lock.withLock { conflicts.removeValue(forKey: url.lastPathComponent) ?? [] }
-        if versionID.hasPrefix("v"), let index = Int(versionID.dropFirst()), others.indices.contains(index) {
-            try Data(others[index].utf8).write(to: url, options: .atomic)
-        }
+    func resolve(_ url: URL, text: String, basedOn versions: Set<NoteVersion>) throws {
+        guard Set(try self.versions(of: url)) == versions else { throw TaskStoreError.concurrentEdit(url.lastPathComponent) }
+        try Data(text.utf8).write(to: url, options: .atomic)
+        lock.withLock { _ = conflicts.removeValue(forKey: url.lastPathComponent) }
     }
 }

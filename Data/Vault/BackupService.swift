@@ -21,6 +21,19 @@ struct BackupService: Sendable {
         return folder
     }
 
+    func backupVersions(_ versions: [NoteVersion], fileName: String) throws {
+        let label = BackupFolderName.make(at: clock(), reason: "conflict")
+        let folder = directory.appendingPathComponent(label, isDirectory: true)
+        let files = folder.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try fileSystem.createFolder(files)
+        for (index, version) in versions.enumerated() {
+            let copy = files.appendingPathComponent("\(index + 1)-\(fileName)")
+            try fileSystem.write(version.text, to: copy)
+            guard fileSystem.isWritten(version.text, at: copy) else { throw TaskStoreError.notConfirmed(copy.lastPathComponent) }
+        }
+        rotate()
+    }
+
     private func rotate() {
         guard let folders = try? fileSystem.contents(of: directory) else { return }
         let zone = calendar.current.timeZone

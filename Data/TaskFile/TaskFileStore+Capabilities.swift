@@ -17,6 +17,8 @@ extension TaskFileStore: TaskTrash, TaskFamilyDeleting, DayMirroring, ExternalLi
             if let habit = snapshot.habits[id] {
                 let source = habitsFolder(root: root).appendingPathComponent(id + ".json")
                 let destination = habitsTrash(root: root).appendingPathComponent(id + ".json")
+                guard !ubiquity.hasConflicts(source) else { throw TaskStoreError.versionConflict(source.lastPathComponent) }
+                guard ubiquity.isCurrent(source) else { throw TaskStoreError.notDownloaded(source.lastPathComponent) }
                 let timestamp = fileSystem.modificationDate(of: source)
                 var entry = TaskEntry(name: habit.name)
                 entry.id = id
@@ -30,7 +32,7 @@ extension TaskFileStore: TaskTrash, TaskFamilyDeleting, DayMirroring, ExternalLi
                 try fileSystem.move(source, to: destination)
                 do {
                     guard fileSystem.isMoved(source, to: destination) else { throw TaskStoreError.notConfirmed(habit.name) }
-                    try write(snapshot.document, root: root)
+                    try await write(snapshot.document, basedOn: snapshot, root: root)
                 } catch {
                     if fileSystem.isMoved(source, to: destination) { try? fileSystem.move(destination, to: source) }
                     throw error
@@ -46,7 +48,7 @@ extension TaskFileStore: TaskTrash, TaskFamilyDeleting, DayMirroring, ExternalLi
             entry.deleted = today()
             entry.parent = originalParent
             snapshot.document.insert(entry, into: .trash, atTop: true)
-            try write(snapshot.document, root: root)
+            try await write(snapshot.document, basedOn: snapshot, root: root)
             TaskLineIDs.assign(to: &snapshot.document, habits: Set(snapshot.habits.keys))
             return TrashedNote(id: Self.taskPrefix + (snapshot.document.newest(named: entry.name, in: .trash) ?? id), name: entry.name, trashedAt: nil)
         }
@@ -96,7 +98,8 @@ extension TaskFileStore: TaskTrash, TaskFamilyDeleting, DayMirroring, ExternalLi
                 guard let data = try fileSystem.read(url).text.data(using: .utf8) else { throw TaskStoreError.fileMissing(note.name) }
                 var file = try JSONDecoder().decode(HabitFile.self, from: data)
                 file.name = UniqueName.free(file.name) { snapshot.isTaken($0) }
-                try write(file, root: root)
+                guard !ubiquity.hasConflicts(url) else { throw TaskStoreError.versionConflict(url.lastPathComponent) }
+                guard ubiquity.isCurrent(url) else { throw TaskStoreError.notDownloaded(url.lastPathComponent) }
                 if let family = snapshot.document.remove(in: .trash, where: { $0.id == id })?.entry {
                     snapshot.indexNames()
                     for var child in family.children {
@@ -104,7 +107,9 @@ extension TaskFileStore: TaskTrash, TaskFamilyDeleting, DayMirroring, ExternalLi
                         child.parent = id
                         snapshot.document.insert(child, into: .soon)
                     }
-                    try write(snapshot.document, root: root, activeFirst: true)
+                    try await write(snapshot.document, basedOn: snapshot, root: root, activeFirst: true, habit: file)
+                } else {
+                    try await write(file, basedOn: snapshot, root: root)
                 }
                 try fileSystem.remove(url)
                 return file.name
@@ -124,7 +129,7 @@ extension TaskFileStore: TaskTrash, TaskFamilyDeleting, DayMirroring, ExternalLi
             } else {
                 snapshot.document.insert(taken, into: .soon)
             }
-            try write(snapshot.document, root: root, activeFirst: true)
+            try await write(snapshot.document, basedOn: snapshot, root: root, activeFirst: true)
             return taken.name
         }
     }
@@ -135,13 +140,13 @@ extension TaskFileStore: TaskTrash, TaskFamilyDeleting, DayMirroring, ExternalLi
             if note.id.hasPrefix(Self.habitPrefix) {
                 let id = String(note.id.dropFirst(Self.habitPrefix.count))
                 _ = snapshot.document.remove(in: .trash, where: { $0.id == id })
-                try write(snapshot.document, root: root)
+                try await write(snapshot.document, basedOn: snapshot, root: root)
                 try fileSystem.remove(habitsTrash(root: root).appendingPathComponent(id + ".json"))
                 return
             }
             let id = String(note.id.dropFirst(Self.taskPrefix.count))
             _ = snapshot.document.remove(where: { $0.id == id })
-            try write(snapshot.document, root: root)
+            try await write(snapshot.document, basedOn: snapshot, root: root)
         }
     }
 
@@ -155,7 +160,7 @@ extension TaskFileStore: TaskTrash, TaskFamilyDeleting, DayMirroring, ExternalLi
     func mirror(_ day: DayMirror) async throws -> [TaskID: TaskDue]? {
         try await location.withRoot { root -> [TaskID: TaskDue]? in
             var snapshot = try await read(root: root)
-            guard changedLook(in: snapshot) == nil else { return nil }
+            guard changedLook(in: snapshot) == nil, conflictedFiles(root: root, snapshot: snapshot).isEmpty else { return nil }
             let dayOfFile = today()
             let wasOverdue = Set(snapshot.habits.keys.filter { id in
                 let line = snapshot.document.openLine(of: id)
@@ -179,7 +184,7 @@ extension TaskFileStore: TaskTrash, TaskFamilyDeleting, DayMirroring, ExternalLi
             // The habits' lines are made anew in their places, their subtasks staying under them.
             let habitLines = todays + waitingHabitLines(except: placed, skipped: day.skipped, snapshot: snapshot, today: dayOfFile)
             placeHabitLines(habitLines, in: &document, habits: Set(snapshot.habits.keys))
-            try write(document, root: root)
+            try await write(document, basedOn: snapshot, root: root)
             snapshot.document = document
             lookMemory.save(look(of: snapshot))
             var lines: [TaskID: TaskDue] = [:]

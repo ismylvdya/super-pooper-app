@@ -14,13 +14,13 @@ struct TaskFileStoreTests {
         try FileManager.default.createDirectory(at: folder.appendingPathComponent(format.folder), withIntermediateDirectories: true)
     }
 
-    private func store(today day: LocalDate? = nil) -> TaskFileStore {
+    private func store(today day: LocalDate? = nil, ubiquity: FakeUbiquityService = FakeUbiquityService()) -> TaskFileStore {
         let day = day ?? today
         let fileSystem = CoordinatedFileSystem()
         let backups = BackupService(directory: folder.appendingPathComponent("Backups"), keepCount: 2, fileSystem: fileSystem,
                                     clock: { Date() }, calendar: FixedCalendar(current: TestCalendar.calendar))
         let counter = Counter()
-        return TaskFileStore(location: FixedVaultLocation(url: folder), fileSystem: fileSystem, ubiquity: FakeUbiquityService(), format: format,
+        return TaskFileStore(location: FixedVaultLocation(url: folder), fileSystem: fileSystem, ubiquity: ubiquity, format: format,
                              obsidian: TestConfig.obsidian, backups: backups, rules: TestConfig.rules,
                              vaultSettings: { TestConfig.defaults.vault }, today: { day },
                              lookMemory: JSONDayLookMemory(store: JSONFileStore(directory: folder.appendingPathComponent("Memory"))),
@@ -57,6 +57,66 @@ struct TaskFileStoreTests {
         #expect(try await store.notes().map(\.name) == ["Old"])
     }
 
+
+    @Test func plainSyncLeavesManualMarkdownBytesAlone() async throws {
+        let repository = store()
+        try write("## Next actions\n- [ ] Original\n")
+        _ = try await repository.load()
+        let tidy = try String(contentsOf: file, encoding: .utf8)
+        let manual = tidy.replacingOccurrences(of: "- [ ] Original", with: "- [ ] Original\n\n- [ ] From Obsidian")
+        try write(manual)
+
+        let scan = try await repository.load()
+
+        #expect(scan.tasks.map(\.name) == ["Original", "From Obsidian"])
+        #expect(try String(contentsOf: file, encoding: .utf8) == manual)
+    }
+
+    @Test func cloudConflictPreservesBothVersionsUntilReviewed() async throws {
+        let cloud = FakeUbiquityService()
+        let repository = store(ubiquity: cloud)
+        let current = "## Next actions\n- [ ] From Obsidian\n"
+        let other = "## Next actions\n- [ ] From iPhone\n"
+        let resolution = current + "- [ ] From iPhone\n"
+        try write(current)
+        cloud.conflict(format.file, versions: [other])
+
+        let scan = try await repository.load()
+        #expect(scan.conflicted == [format.file])
+        #expect(try String(contentsOf: file, encoding: .utf8) == current)
+        await #expect(throws: TaskStoreError.versionConflict(format.file)) {
+            try await repository.create(draft(), named: "Another task")
+        }
+
+        let reviewed = try await repository.versions(of: format.file)
+        let latest = current + "- [ ] Third change\n"
+        try write(latest)
+        await #expect(throws: TaskStoreError.concurrentEdit(format.file)) {
+            try await repository.resolve(format.file, text: resolution, basedOn: reviewed)
+        }
+        #expect(try String(contentsOf: file, encoding: .utf8) == latest)
+        let revised = try await repository.versions(of: format.file)
+        try await repository.resolve(format.file, text: latest + "- [ ] From iPhone\n", basedOn: revised)
+        let resolved = try await repository.load()
+        #expect(resolved.conflicted.isEmpty)
+        #expect(Set(resolved.tasks.map(\.name)) == ["From Obsidian", "From iPhone", "Third change"])
+        let backups = try CoordinatedFileSystem().listFiles(in: folder.appendingPathComponent("Backups"))
+        #expect(try Set(backups.map { try String(contentsOf: $0, encoding: .utf8) }).isSuperset(of: [latest, other]))
+    }
+
+    @Test func updatingTheSameDateDoesNotOverwriteObsidian() async throws {
+        let repository = store()
+        try write("## Next actions\n- [ ] A 📅 2026-10-22\n")
+        let task = try #require(try await repository.load().tasks.first)
+        let current = try String(contentsOf: file, encoding: .utf8)
+        let changed = current.replacingOccurrences(of: "📅 2026-10-22", with: "📅 2026-10-23")
+        try write(changed)
+
+        await #expect(throws: TaskStoreError.concurrentEdit("A")) {
+            try await repository.apply([.due(TaskDue(day: LocalDate("2026-10-24"), time: nil))], to: task)
+        }
+        #expect(try String(contentsOf: file, encoding: .utf8) == changed)
+    }
 
     private let archiveLinks = "%% SuperPooper index %%\n## [[Done]]  \n## [[Trash]]  \n%% End SuperPooper index %%\n"
 

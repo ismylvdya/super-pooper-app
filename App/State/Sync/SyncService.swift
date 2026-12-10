@@ -170,8 +170,10 @@ final class SyncService: SettingsObserver {
                         appEvents.send(.failure(AppFailure(error)))
                     }
                     conflicts = result.conflicted
-                    if config.flags.autoPromote { promoted = await autoPromote() }
-                    await writer.fileAwayDoneTasks()
+                    if conflicts.isEmpty {
+                        if config.flags.autoPromote { promoted = await autoPromote() }
+                        await writer.fileAwayDoneTasks()
+                    }
                 }
             } catch {
                 let failure = AppFailure(error)

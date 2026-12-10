@@ -7,12 +7,12 @@ protocol UbiquityService: Sendable {
     /// `false` while the file is only a cloud placeholder.
     func isDownloaded(_ url: URL) -> Bool
     func startDownloading(_ url: URL) throws
+    func isCurrent(_ url: URL) -> Bool
     /// Whether iCloud holds conflicting versions of the file. The app never picks one by itself.
     func hasConflicts(_ url: URL) -> Bool
     /// The file as it is now plus every conflicting version, for the user to compare.
     func versions(of url: URL) throws -> [NoteVersion]
-    /// Makes `versionID` the file and drops the other versions.
-    func keep(_ versionID: String, of url: URL) throws
+    func resolve(_ url: URL, text: String, basedOn versions: Set<NoteVersion>) throws
 }
 
 /// One version of a note in an iCloud conflict.
@@ -28,6 +28,7 @@ struct NoteVersion: Identifiable, Hashable, Sendable {
 
 extension UbiquityService {
     func isUbiquitous(_ folder: URL) -> Bool { true }
+    func isCurrent(_ url: URL) -> Bool { isDownloaded(url) }
 }
 
 /// Real iCloud Drive behaviour.
@@ -43,12 +44,22 @@ struct ICloudUbiquityService: UbiquityService {
     }
 
     func isDownloaded(_ url: URL) -> Bool {
-        guard !isInAppContainer(url) else { return true }
+        let status = downloadStatus(of: url)
+        return status == nil || status == .current || status == .downloaded
+    }
+
+    func isCurrent(_ url: URL) -> Bool {
+        let status = downloadStatus(of: url)
+        return status == nil || status == .current
+    }
+
+    private func downloadStatus(of url: URL) -> URLUbiquitousItemDownloadingStatus? {
+        guard !isInAppContainer(url) else { return nil }
         var url = url
         url.removeCachedResourceValue(forKey: .ubiquitousItemDownloadingStatusKey)
-        guard let values = try? url.resourceValues(forKeys: [.isUbiquitousItemKey, .ubiquitousItemDownloadingStatusKey]),
-              values.isUbiquitousItem == true else { return true }
-        return values.ubiquitousItemDownloadingStatus == .current || values.ubiquitousItemDownloadingStatus == .downloaded
+        let keys: Set<URLResourceKey> = [.isUbiquitousItemKey, .ubiquitousItemDownloadingStatusKey]
+        guard let values = try? url.resourceValues(forKeys: keys), values.isUbiquitousItem == true else { return nil }
+        return values.ubiquitousItemDownloadingStatus ?? .notDownloaded
     }
 
     func startDownloading(_ url: URL) throws {
@@ -58,32 +69,50 @@ struct ICloudUbiquityService: UbiquityService {
     /// Asking `NSFileVersion` is slow, so the cheap resource flag is checked first.
     func hasConflicts(_ url: URL) -> Bool {
         guard !isInAppContainer(url) else { return false }
+        var url = url
+        url.removeCachedResourceValue(forKey: .ubiquitousItemHasUnresolvedConflictsKey)
         let keys: Set<URLResourceKey> = [.isUbiquitousItemKey, .ubiquitousItemHasUnresolvedConflictsKey]
         guard let values = try? url.resourceValues(forKeys: keys), values.isUbiquitousItem == true else { return false }
         return values.ubiquitousItemHasUnresolvedConflicts == true
     }
 
     func versions(of url: URL) throws -> [NoteVersion] {
-        var result: [NoteVersion] = []
-        if let current = NSFileVersion.currentVersionOfItem(at: url) {
-            result.append(NoteVersion(id: Self.currentID, isCurrent: true, modified: current.modificationDate,
-                                      device: current.localizedNameOfSavingComputer, text: try String(contentsOf: url, encoding: .utf8)))
-        }
-        for version in NSFileVersion.unresolvedConflictVersionsOfItem(at: url) ?? [] {
-            result.append(NoteVersion(id: version.url.path, isCurrent: false, modified: version.modificationDate,
-                                      device: version.localizedNameOfSavingComputer,
-                                      text: (try? String(contentsOf: version.url, encoding: .utf8)) ?? ""))
-        }
-        return result
+        try readVersions(at: url, conflicts: NSFileVersion.unresolvedConflictVersionsOfItem(at: url) ?? [])
     }
 
-    func keep(_ versionID: String, of url: URL) throws {
-        let conflicts = NSFileVersion.unresolvedConflictVersionsOfItem(at: url) ?? []
-        if versionID != Self.currentID, let chosen = conflicts.first(where: { $0.url.path == versionID }) {
-            try chosen.replaceItem(at: url, options: [])
+    func resolve(_ url: URL, text: String, basedOn versions: Set<NoteVersion>) throws {
+        let coordinator = NSFileCoordinator(filePresenter: nil)
+        var error: NSError?
+        var result: Result<Void, Error> = .failure(TaskStoreError.notConfirmed(url.lastPathComponent))
+        coordinator.coordinate(writingItemAt: url, options: .forMerging, error: &error) { target in
+            result = Result {
+                let conflicts = NSFileVersion.unresolvedConflictVersionsOfItem(at: target) ?? []
+                let actual = try readVersions(at: target, conflicts: conflicts)
+                guard !conflicts.isEmpty, Set(actual) == versions else {
+                    throw TaskStoreError.concurrentEdit(url.lastPathComponent)
+                }
+                if actual.first?.text != text {
+                    try Data(text.utf8).write(to: target, options: .atomic)
+                }
+                guard try String(contentsOf: target, encoding: .utf8) == text else {
+                    throw TaskStoreError.notConfirmed(url.lastPathComponent)
+                }
+                for version in conflicts { version.isResolved = true }
+            }
         }
-        for version in conflicts { version.isResolved = true }
-        try NSFileVersion.removeOtherVersionsOfItem(at: url)
+        if let error { throw error }
+        try result.get()
+    }
+
+    private func readVersions(at url: URL, conflicts: [NSFileVersion]) throws -> [NoteVersion] {
+        let current = NSFileVersion.currentVersionOfItem(at: url)
+        return [NoteVersion(id: Self.currentID, isCurrent: true, modified: current?.modificationDate,
+                            device: current?.localizedNameOfSavingComputer,
+                            text: try String(contentsOf: url, encoding: .utf8))] + (try conflicts.map { version in
+            NoteVersion(id: version.url.path, isCurrent: false, modified: version.modificationDate,
+                        device: version.localizedNameOfSavingComputer,
+                        text: try String(contentsOf: version.url, encoding: .utf8))
+        })
     }
 
     private static let currentID = "current"

@@ -14,12 +14,13 @@ final class NoteTextEditor {
     @ObservationIgnored private let saveDelay: Double
     /// The write of each note's text waiting for typing to stop, and the writes running.
     @ObservationIgnored private var debounce: [String: Task<Void, Never>] = [:]
+    @ObservationIgnored private var failedDrafts: [String: NoteBody] = [:]
     @ObservationIgnored private var saves: [String: Save] = [:]
 
     private struct Save {
         let id: UUID
         let text: String
-        let task: Task<Bool, Never>
+        let task: Task<String?, Never>
     }
 
     init(tasks: TaskState, store: TaskStore, appEvents: AppEventSink, delay: Delay, saveDelay: Double) {
@@ -31,8 +32,13 @@ final class NoteTextEditor {
     }
 
     func open(_ name: String) async {
-        bodies[name] = .loading
         _ = await saves[name]?.task.value
+        if let draft = failedDrafts.removeValue(forKey: name) {
+            bodies[name] = draft
+            return
+        }
+        if bodies[name]?.hasUnsavedChanges == true { return }
+        bodies[name] = .loading
         guard let task = tasks.task(named: name) else {
             bodies[name] = .unavailable
             return
@@ -72,7 +78,7 @@ final class NoteTextEditor {
 
     func finish(_ name: String) async {
         debounce.removeValue(forKey: name)?.cancel()
-        if await save(name, confirming: true)?.value == true {
+        if await save(name, confirming: true)?.value != nil {
             appEvents.send(.descriptionSaved(name))
         }
     }
@@ -95,43 +101,51 @@ final class NoteTextEditor {
     }
 
     @discardableResult
-    private func save(_ name: String, confirming: Bool = false) -> Task<Bool, Never>? {
+    private func save(_ name: String, confirming: Bool = false) -> Task<String?, Never>? {
         guard let body = bodies[name], body.state == .editing else { return nil }
         let text = body.text
         let previous = saves[name]
         if let previous, previous.text == text { return previous.task }
         guard confirming || body.hasUnsavedChanges || previous != nil else { return nil }
         let id = UUID()
-        let save = Task {
-            let previousSucceeded = await previous?.task.value
+        let save = Task<String?, Never> {
+            let previousResult = await previous?.task.value
             defer { if saves[name]?.id == id { saves[name] = nil } }
-            let saved = previous?.text ?? body.saved
-            if previousSucceeded != false, text == saved {
-                if confirming { return await persist(nil, of: name) }
-                return true
+            let saved = previousResult ?? body.saved
+            let base = previousResult == nil ? body.saved : previous?.text ?? body.saved
+            if text == saved {
+                if confirming { return await persist(nil, basedOn: saved, of: name) }
+                return saved
             }
-            guard await persist(text, of: name) else { return false }
-            bodies[name]?.markSaved(text)
-            return true
+            guard let proposed = MarkdownMerge.combine(base: base, saved, text) else {
+                appEvents.send(.failure(.concurrentEdit(name)))
+                if bodies[name] == nil { failedDrafts[name] = body }
+                return nil
+            }
+            guard let written = await persist(proposed, basedOn: saved, of: name) else {
+                if bodies[name] == nil { failedDrafts[name] = body }
+                return nil
+            }
+            failedDrafts[name] = nil
+            bodies[name]?.markSaved(written, replacing: text)
+            return written
         }
         saves[name] = Save(id: id, text: text, task: save)
         return save
     }
 
     /// Finishing an unchanged description still checks the vault without replacing any edits made in Obsidian.
-    private func persist(_ text: String?, of name: String) async -> Bool {
-        guard let task = tasks.task(named: name) else { return false }
+    private func persist(_ text: String?, basedOn original: String, of name: String) async -> String? {
+        guard let task = tasks.task(named: name) else { return nil }
         do {
             if let text {
-                let result = try await store.setText(text, of: task)
-                if let clashes = AppEvent.clashes(in: result, of: task.name) { appEvents.send(clashes) }
-            } else {
-                _ = try await store.text(of: task)
+                let result = try await store.setText(text, of: task, basedOn: original)
+                return result.savedText ?? text
             }
-            return true
+            return try await store.text(of: task)
         } catch {
             appEvents.send(.failure(AppFailure(error)))
-            return false
+            return nil
         }
     }
 }

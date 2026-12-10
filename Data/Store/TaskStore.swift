@@ -23,6 +23,7 @@ struct TaskWriteResult: Sendable {
     var clashingFields: [TaskField] = []
     /// The subtasks standing under the item: they follow its day and list, so an edit of it changes them too.
     var subtasks: [TaskItem] = []
+    var savedText: String? = nil
 }
 
 enum TaskStoreError: Error, Equatable, Sendable {
@@ -32,6 +33,9 @@ enum TaskStoreError: Error, Equatable, Sendable {
     case nameTaken(String)
     /// The change was written, but what was read back does not show it: it does not count as made.
     case notConfirmed(String)
+    case concurrentEdit(String)
+    case versionConflict(String)
+    case invalidResolution(String)
     /// iCloud did not bring the file down in time; nothing was read or written.
     case notDownloaded(String)
     /// The chosen folder has no folder of the tasks: nothing is created, another folder must be chosen.
@@ -45,8 +49,7 @@ enum TaskStoreError: Error, Equatable, Sendable {
 protocol TaskStore: Sendable {
     /// Every task and habit, the problems found reading them, and the items with conflicting versions.
     func load() async throws -> VaultScanResult
-    /// Writes `changes` onto the latest version of `task`, as the app saw it: what changed elsewhere meanwhile stays,
-    /// and the fields changed on both sides are reported.
+    /// Applies changes to the latest saved task. Edits made elsewhere are preserved; overlapping changes are reported.
     func apply(_ changes: [TaskEdit], to task: TaskItem) async throws -> TaskWriteResult
     /// A new item with every field and the text of the draft. The name is made unique (`Name`, `Name 2`, …).
     func create(_ draft: NoteDraft, named name: String) async throws -> TaskItem
@@ -67,15 +70,21 @@ protocol TaskStore: Sendable {
     func unfile(_ task: TaskItem) async throws -> TaskItem
     /// The item's own text (the note body), without anything the app keeps in it for itself.
     func text(of task: TaskItem) async throws -> String
-    func setText(_ text: String, of task: TaskItem) async throws -> TaskWriteResult
+    func setText(_ text: String, of task: TaskItem, basedOn original: String?) async throws -> TaskWriteResult
     /// What is wrong with `name` as the name of an item in this store; nil for a name it can take.
     func nameProblem(in name: String) -> NoteNameProblem?
 }
 
+extension TaskStore {
+    func setText(_ text: String, of task: TaskItem) async throws -> TaskWriteResult {
+        try await setText(text, of: task, basedOn: nil)
+    }
+}
+
 /// Conflicting versions of an item (iCloud), and keeping the one the user picked.
 protocol VersionConflictResolving: Sendable {
-    func versions(of task: TaskItem) async throws -> [NoteVersion]
-    func keep(_ versionID: String, of task: TaskItem) async throws
+    func versions(of name: String) async throws -> [NoteVersion]
+    func resolve(_ name: String, text: String, basedOn versions: [NoteVersion]) async throws
 }
 
 /// A link that opens an item in the app the store belongs to (Obsidian).

@@ -96,15 +96,14 @@ extension TaskFileStore {
     /// An older file's subtasks of habits were habits of their own, repeating with the parent: each becomes a task once,
     /// beside its habit's line (or in the archive, archived), its settings file going to the habits' trash. Before that,
     /// a backup of the tasks file.
-    func makeSubhabitsTasks(_ snapshot: inout Snapshot, root: URL) {
+    func makeSubhabitsTasks(_ snapshot: inout Snapshot, root: URL) -> [HabitFile] {
         let subhabits = snapshot.habits.values.filter { $0.parent != nil }.sorted { $0.name < $1.name }
-        guard !subhabits.isEmpty else { return }
+        guard !subhabits.isEmpty else { return [] }
         _ = try? backups.backup([fileURL(root: root), doneURL(root: root)].filter(fileSystem.fileExists), reason: "subhabits")
         for file in subhabits {
-            let source = habitsFolder(root: root).appendingPathComponent(file.id + ".json")
-            guard (try? fileSystem.move(source, to: habitsTrash(root: root).appendingPathComponent(file.id + ".json"))) != nil else { continue }
             snapshot.habits[file.id] = nil
             while removeHabitLine(file.id, from: &snapshot.document) != nil {}
+            guard snapshot.document.entry(id: TaskLineIDs.open(file.name)) == nil else { continue }
             var entry = TaskEntry(name: file.name)
             entry.id = TaskLineIDs.open(file.name)
             entry.writesID = false
@@ -115,5 +114,15 @@ extension TaskFileStore {
             snapshot.document.insert(entry, into: file.isArchived ? .archive : .soon)
         }
         snapshot.indexNames()
+        return subhabits
+    }
+
+    func archiveMigratedSubhabits(_ files: [HabitFile], basedOn snapshot: Snapshot, root: URL) throws {
+        for file in files {
+            let source = habitsFolder(root: root).appendingPathComponent(file.id + ".json")
+            let destination = habitsTrash(root: root).appendingPathComponent(file.id + ".json")
+            guard ubiquity.isCurrent(source), !ubiquity.hasConflicts(source), try fileSystem.read(source).text == snapshot.source[source] else { continue }
+            try fileSystem.move(source, to: destination)
+        }
     }
 }

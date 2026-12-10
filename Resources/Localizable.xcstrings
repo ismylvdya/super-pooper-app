@@ -414,7 +414,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Version conflicts. Tap to choose which version to keep."
+            "value": "Version conflicts. Tap to review the saved versions."
           }
         }
       }
@@ -1256,7 +1256,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "iCloud has more than one version of these notes. Open a note and keep the version you want; the app never chooses for you."
+            "value": "iCloud has multiple versions of these files. Compare them, then keep one version or save a merged copy."
           }
         }
       }
@@ -1278,7 +1278,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The other versions are removed (a backup is made first)."
+            "value": "Every reviewed version is backed up before saving your resolution."
           }
         }
       }
@@ -1289,7 +1289,51 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Keep this version?"
+            "value": "Save this resolution?"
+          }
+        }
+      }
+    },
+    "conflicts.merge": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Merged version"
+          }
+        }
+      }
+    },
+    "conflicts.merge.hint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit this copy to include the changes you want from the other versions."
+          }
+        }
+      }
+    },
+    "conflicts.merge.save": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save merged version"
+          }
+        }
+      }
+    },
+    "conflicts.merge.start": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use as merge starting point"
           }
         }
       }
@@ -1301,6 +1345,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "From %@"
+          }
+        }
+      }
+    },
+    "conflicts.save": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save resolution"
           }
         }
       }
@@ -1533,6 +1588,39 @@
           "stringUnit": {
             "state": "translated",
             "value": "Choose your SuperPooperApp folder first."
+          }
+        }
+      }
+    },
+    "error.write.concurrentEdit": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ changed elsewhere. Refresh and try again."
+          }
+        }
+      }
+    },
+    "error.write.versionConflict": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ has conflicting iCloud versions. Review them in Settings → Version conflicts."
+          }
+        }
+      }
+    },
+    "error.write.invalidResolution": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The merged text is not valid settings for %@."
           }
         }
       }

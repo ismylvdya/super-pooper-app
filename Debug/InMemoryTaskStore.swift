@@ -73,10 +73,20 @@ actor InMemoryTaskStore: TaskStore, TaskTrash, TaskOrdering, VersionConflictReso
         return bodies[task.name] ?? "Заметка к задаче."
     }
 
-    func setText(_ body: String, of task: TaskItem) async throws -> TaskWriteResult {
-        bodies[task.name] = body
-        bodyWrites.append(body)
-        return TaskWriteResult(task: task, hadConflict: false)
+    func setText(_ body: String, of task: TaskItem, basedOn original: String?) async throws -> TaskWriteResult {
+        let latest = try await text(of: task)
+        let saved: String
+        if let original {
+            guard let merged = MarkdownMerge.combine(base: original, latest, body) else {
+                throw TaskStoreError.concurrentEdit(task.name)
+            }
+            saved = merged
+        } else {
+            saved = body
+        }
+        bodies[task.name] = saved
+        bodyWrites.append(saved)
+        return TaskWriteResult(task: task, hadConflict: original.map { $0 != latest } ?? false, savedText: saved)
     }
 
     func rename(_ task: TaskItem, to newName: String, dependents: [TaskItem]) async throws -> TaskItem {
@@ -139,7 +149,7 @@ actor InMemoryTaskStore: TaskStore, TaskTrash, TaskOrdering, VersionConflictReso
     nonisolated func nameProblem(in name: String) -> NoteNameProblem? { names.problem(in: name) }
     func externalURL(for task: TaskItem) async -> URL? { nil }
     func chosenFolder() async -> ChosenFolder { ChosenFolder() }
-    func versions(of task: TaskItem) async throws -> [NoteVersion] { [] }
-    func keep(_ versionID: String, of task: TaskItem) async throws {}
+    func versions(of name: String) async throws -> [NoteVersion] { [] }
+    func resolve(_ name: String, text: String, basedOn versions: [NoteVersion]) async throws {}
 }
 #endif

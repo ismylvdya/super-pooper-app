@@ -8,6 +8,7 @@ struct NoteFile: Sendable {
 
 enum NoteWriteError: Error, Equatable, Sendable {
     case notUTF8
+    case notConfirmed(String)
 }
 
 /// File operations on notes and the app's own copies of them, coordinated with other writers (iCloud, Obsidian).
@@ -20,6 +21,7 @@ protocol NoteFileSystem: Sendable {
     func read(_ url: URL) throws -> NoteFile
     func modificationDate(of url: URL) -> Date?
     func write(_ text: String, to url: URL) throws
+    func update(_ urls: [URL], transform: @escaping @Sendable ([String?], [URL]) throws -> [String?]) async throws
     func move(_ url: URL, to destination: URL) throws
     func copy(_ url: URL, to destination: URL) throws
     func fileExists(_ url: URL) -> Bool
@@ -102,6 +104,34 @@ struct CoordinatedFileSystem: NoteFileSystem {
             }
         }
         try result.get()
+    }
+
+    func update(_ urls: [URL], transform: @escaping @Sendable ([String?], [URL]) throws -> [String?]) async throws {
+        guard !urls.isEmpty else { return }
+        let intents = urls.map { NSFileAccessIntent.writingIntent(with: $0, options: []) }
+        let coordinator = NSFileCoordinator(filePresenter: nil)
+        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+            coordinator.coordinate(with: intents, queue: OperationQueue()) { error in
+                let result = Result {
+                    if let error { throw error }
+                    let targets = intents.map(\.url)
+                    let before = try targets.map { url -> String? in
+                        do { return try String(contentsOf: url, encoding: .utf8) }
+                        catch let error as CocoaError where error.code == .fileReadNoSuchFile { return nil }
+                    }
+                    let after = try transform(before, targets)
+                    for (index, text) in after.enumerated() {
+                        guard let text, text != before[index] else { continue }
+                        let url = targets[index]
+                        try Data(text.utf8).write(to: url, options: .atomic)
+                        guard try String(contentsOf: url, encoding: .utf8) == text else {
+                            throw NoteWriteError.notConfirmed(url.lastPathComponent)
+                        }
+                    }
+                }
+                continuation.resume(with: result)
+            }
+        }
     }
 
     func move(_ url: URL, to destination: URL) throws {
