@@ -11,7 +11,8 @@ final class BannerPresenter: AppEventSink {
     }
 
     func send(_ event: AppEvent) {
-        banners.show(Self.banner(for: event))
+        let banner = Self.banner(for: event)
+        if banner.undo != nil || !banner.style.isGood { banners.show(banner) }
     }
 
     static func banner(for event: AppEvent) -> BannerCenter.Banner {

@@ -40,6 +40,19 @@ struct BannerPresenterTests {
             == L10n.format("error.generic", "NSCocoaErrorDomain", 257))
     }
 
+    @Test func shortSuccessesStayQuietWhileUndoAndWarningsAreShown() {
+        let center = BannerCenter()
+        let presenter = BannerPresenter(banners: center)
+        presenter.send(.descriptionSaved("A"))
+        presenter.send(.promoted(["A"]))
+        #expect(center.current == nil)
+        let offer = UndoOffer(id: UUID(), action: .done, names: ["A"])
+        presenter.send(.undoable(offer))
+        #expect(center.current?.undo == offer.id)
+        presenter.send(.wholeVaultChosen)
+        #expect(center.current?.style == .warning)
+    }
+
     @Test func doneThingsAreSuccesses() {
         for event: AppEvent in [.created("A"), .renamed("A"), .archived("A"), .deleted("A"), .restored("A"),
                                 .deletedForever("A"), .conflictResolved("A"), .promoted(["A"])] {
