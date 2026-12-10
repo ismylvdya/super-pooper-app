@@ -22,8 +22,6 @@ struct PoolRowContent: View {
     var titleLineHeight: CGFloat?
     var showsDoneState = true
     var plate: PlateKind = .pool(.own)
-    /// Extra height under the content (pool rows of long tasks).
-    var minimumHeight: CGFloat = 0
     let handler: TaskActionHandler
     /// The row stands in that day's pool: its menu offers what a pool row does there (Unworm).
     var poolDay: LocalDate?
@@ -54,7 +52,7 @@ struct PoolRowContent: View {
                               onOpen: { handler.run(actions.definition(.open), taskName: item.id) })
         switch plate {
         case .pool(let plate):
-            PlatedPoolRow(item: item, plate: plate, minimumHeight: minimumHeight) { row }
+            PlatedPoolRow(item: item, plate: plate) { row }
         case .slot(let isPast, let isCompact):
             row.taskSlotPlate(item, isPast: isPast, isCompact: isCompact)
         }
