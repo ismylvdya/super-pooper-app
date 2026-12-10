@@ -35,7 +35,7 @@ final class TodayUITests: XCTestCase {
         let previous = app.buttons["today.previousDay"]
         let arrows = (next.frame, previous.frame)
         let named = { (name: String) in NSPredicate(format: "identifier == 'today.day' AND label == %@", name) }
-        let date = NSPredicate(format: "identifier == 'today.day' AND label MATCHES '^[0-9]{1,2} [A-Za-z]{3} • [A-Za-z]{3}$'")
+        let date = NSPredicate(format: "identifier == 'today.day' AND label MATCHES '^[A-Za-z]{3} • [A-Za-z]{3} [0-9]{1,2}$'")
         // Bar buttons refuse the accessibility "scroll to visible" step: tap by coordinate.
         next.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         XCTAssertTrue(app.buttons.matching(named("Tomorrow")).firstMatch.waitForExistence(timeout: 5))

@@ -2,7 +2,7 @@ import CoreText
 import SwiftUI
 import UIKit
 
-/// The arrows around the shown day's name ("Today", "Yesterday", "26 Oct · Wed"; lying sideways "Mon", "Tod"); on another day, tapping the
+/// The arrows around the shown day's name ("Today", "Yesterday", "Wed • Oct 26"; lying sideways "Mon", "Tod"); on another day, tapping the
 /// name goes back to today. The name's frame is as wide as the widest of them, so the
 /// arrows stay put and stand `spacing.dayArrowGap` from it; it shrinks if the room is short. Sideways it is a column in physical order; the name stands turned, the arrows point left and right along the screen.
 /// An arrow takes taps far beyond its glyph while everything stays where it was: the whole height of the bar
@@ -24,7 +24,10 @@ struct DayNavigation: View {
         let style: DayName.Style = .date
         let shown = today.adding(days: dayOffset)
         let title = DayName.title(shown, offset: dayOffset, style: style, calendar: model.calendar, context: context)
-        let names = DayName.frameNames(style, around: today, calendar: model.calendar) + [title]
+        let relativeNames = (-1...1).map { offset in
+            DayName.title(today.adding(days: offset), offset: offset, style: style, calendar: model.calendar, context: context)
+        }
+        let names = DayName.frameNames(style, around: today, calendar: model.calendar) + relativeNames + [title]
         let layout = bottom == nil ? AnyLayout(HStackLayout(spacing: 0)) : AnyLayout(VStackLayout(spacing: 0))
         let order = PhysicalBottom.physicalOrder([Part.previous, .name, .next], bottom: bottom)
         let nameIndex = order.firstIndex(of: .name) ?? 0

@@ -1338,13 +1338,13 @@
         }
       }
     },
-    "day.dateAndWeekday": {
+    "day.weekdayAndDate": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ · %2$@"
+            "value": "%1$@ • %2$@"
           }
         }
       }
@@ -1404,7 +1404,7 @@
         }
       }
     },
-    "due.relativeWithDate": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "%1$@ (%2$@)" } } } },
+    "due.relativeWithDate": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "%1$@ • %2$@" } } } },
     "due.today": {
       "extractionState": "manual",
       "localizations": {

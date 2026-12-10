@@ -1,7 +1,7 @@
 import Foundation
 
 /// The shown day's name on Today: "Today", "Yesterday" and "Tomorrow" by name, another day by its date and weekday
-/// ("26 Oct · Wed"); in landscape today is "Tod" and another day its weekday in three letters ("Mon"). The name stands in
+/// ("Wed • Oct 26"); in landscape today is "Tod" and another day its weekday in three letters ("Mon"). The name stands in
 /// a frame as wide as the widest name of all (`frameNames`), so the arrows never move.
 enum DayName {
     enum Style { case date, weekday }
@@ -15,7 +15,7 @@ enum DayName {
             return offset == 0 ? L10n.string("day.todayShort") : weekday(day, calendar: calendar)
         case .date:
             guard let key = named[offset] else { return dated(day, calendar: calendar) }
-            if offset >= 0, let context { return RelativeDayText.format(key, day: day, context: context) }
+            if let context { return RelativeDayText.format(key, day: day, context: context) }
             return L10n.string(key)
         }
     }
@@ -43,8 +43,8 @@ enum DayName {
     }
 
     private static func dated(_ day: LocalDate, calendar: Calendar) -> String {
-        L10n.format("day.dateAndWeekday", DateText.format(day, .dateTime.day().month(.abbreviated), calendar: calendar),
-                    weekday(day, calendar: calendar))
+        L10n.format("day.weekdayAndDate", weekday(day, calendar: calendar),
+                    DateText.format(day, .dateTime.month(.abbreviated).day(), calendar: calendar))
     }
 
     private static func weekday(_ day: LocalDate, calendar: Calendar) -> String {
