@@ -1228,6 +1228,217 @@
         }
       }
     },
+    "conflicts.diff.added": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Added, line %lld. %@"
+          }
+        }
+      }
+    },
+    "conflicts.diff.context": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Line %lld. %@"
+          }
+        }
+      }
+    },
+    "conflicts.diff.removed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Removed, line %lld. %@"
+          }
+        }
+      }
+    },
+    "conflicts.hideContext": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Hide %lld unchanged line"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Hide %lld unchanged lines"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "conflicts.loadError": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not load the saved versions"
+          }
+        }
+      }
+    },
+    "conflicts.merge.compare": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Compare versions"
+          }
+        }
+      }
+    },
+    "conflicts.merge.discard": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Discard draft"
+          }
+        }
+      }
+    },
+    "conflicts.missingVersion": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No file in this version"
+          }
+        }
+      }
+    },
+    "conflicts.noChanges": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No text changes between these versions"
+          }
+        }
+      }
+    },
+    "conflicts.noFinalNewline": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No newline at end of file"
+          }
+        }
+      }
+    },
+    "conflicts.noLongerConflicted": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This file no longer has conflicting versions"
+          }
+        }
+      }
+    },
+    "conflicts.noReadableChanges": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No text changes in the versions that could be loaded"
+          }
+        }
+      }
+    },
+    "conflicts.retry": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Try again"
+          }
+        }
+      }
+    },
+    "conflicts.showContext": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Show %lld unchanged line"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Show %lld unchanged lines"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "conflicts.unavailableHint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Load all versions before choosing what to keep."
+          }
+        }
+      }
+    },
+    "conflicts.unavailableVersion": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Contents unavailable"
+          }
+        }
+      }
+    },
+    "conflicts.versionActions": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Version actions"
+          }
+        }
+      }
+    },
     "conflicts.current": {
       "extractionState": "manual",
       "localizations": {
@@ -1278,7 +1489,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Every reviewed version is backed up before saving your resolution."
+            "value": "The saved copies are backed up before your resolution is applied."
           }
         }
       }

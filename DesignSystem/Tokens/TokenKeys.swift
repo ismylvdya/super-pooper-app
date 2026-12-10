@@ -3,7 +3,7 @@ import Foundation
 /// Names of the design tokens in `tokens.json`. Screens never contain raw numbers or colors.
 enum SpacingToken: String, CaseIterable, Sendable {
     case reviewTop, fadeGap, scrollEndRoom, listRowVertical
-    case subtaskGroupGap
+    case subtaskGroupGap, conflictColumnMinimum, conflictDiffLineInset
     case screenHorizontal, screenBottom, groupGap, plateInner, plateRowGap, headerToPlate, hintToPlate, descriptionButtonInset
     case iconTextGap, searchFieldInset, chipHorizontal, chipVertical, chipGap, dayArrowGap, pagesGap, backlogPeek, infoPadding, nestedTitleInset, nestedTitleLift
     case childIndent, rowVertical, poolRowGap, blockGap, timelineLabelWidth, allDayTitleGap, timelineItemGap, timelineItemPadding
@@ -53,6 +53,7 @@ enum SizeToken: String, CaseIterable, Sendable {
 
 /// Shares and scale factors: a part of another size, not a size of its own.
 enum RatioToken: String, CaseIterable, Sendable {
+    case conflictDiffHighlight
     case habitRing, infoMaxHeight, pullStartScale, pullArmedScale, timelinePreview, largeTitleVisible
     case fadeMiddleStop, widgetWrappedTitle
     /// A hand-drawn glyph standing in a line of text (the frog of Need energy): how tall its ink is, in cap heights of

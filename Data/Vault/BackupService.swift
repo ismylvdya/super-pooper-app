@@ -27,9 +27,10 @@ struct BackupService: Sendable {
         let files = folder.appendingPathComponent(UUID().uuidString, isDirectory: true)
         try fileSystem.createFolder(files)
         for (index, version) in versions.enumerated() {
+            guard let text = version.text else { continue }
             let copy = files.appendingPathComponent("\(index + 1)-\(fileName)")
-            try fileSystem.write(version.text, to: copy)
-            guard fileSystem.isWritten(version.text, at: copy) else { throw TaskStoreError.notConfirmed(copy.lastPathComponent) }
+            try fileSystem.write(text, to: copy)
+            guard fileSystem.isWritten(text, at: copy) else { throw TaskStoreError.notConfirmed(copy.lastPathComponent) }
         }
         rotate()
     }

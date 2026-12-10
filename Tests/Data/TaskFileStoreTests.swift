@@ -104,6 +104,36 @@ struct TaskFileStoreTests {
         #expect(try Set(backups.map { try String(contentsOf: $0, encoding: .utf8) }).isSuperset(of: [latest, other]))
     }
 
+    @Test func anArchiveConflictCanBeReviewedBeforeTheCurrentFileExists() async throws {
+        let cloud = FakeUbiquityService()
+        let repository = store(ubiquity: cloud)
+        try write("## Next actions\n- [ ] Open\n")
+        let archive = "## Done\n- [x] From iPhone ✅ 2026-10-20\n"
+        cloud.conflict(format.doneFile, versions: [archive])
+
+        let versions = try await repository.versions(of: format.doneFile)
+        #expect(versions.map(\.contents) == [.missing, .text(archive)])
+        #expect(NoteVersion.canResolve(versions))
+        try await repository.resolve(format.doneFile, text: archive, basedOn: versions)
+        #expect(try String(contentsOf: doneFile, encoding: .utf8) == archive)
+    }
+
+    @Test func aMissingConflictCopyBlocksResolutionButLeavesTheCurrentTextReadable() async throws {
+        let cloud = FakeUbiquityService()
+        let repository = store(ubiquity: cloud)
+        let original = "## Next actions\n- [ ] Open\n"
+        try write(original)
+        cloud.unreadableConflict(format.file)
+
+        let versions = try await repository.versions(of: format.file)
+        #expect(versions.map(\.contents) == [.text(original), .unavailable])
+        #expect(!NoteVersion.canResolve(versions))
+        await #expect(throws: TaskStoreError.concurrentEdit(format.file)) {
+            try await repository.resolve(format.file, text: "Replacement", basedOn: versions)
+        }
+        #expect(try String(contentsOf: file, encoding: .utf8) == original)
+    }
+
     @Test func updatingTheSameDateDoesNotOverwriteObsidian() async throws {
         let repository = store()
         try write("## Next actions\n- [ ] A 📅 2026-10-22\n")

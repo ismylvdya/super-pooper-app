@@ -6,7 +6,7 @@ final class FakeUbiquityService: UbiquityService, @unchecked Sendable {
     private var isLocal = false
     private var evicted: Set<String> = []
     private var downloads: [String: String] = [:]
-    private var conflicts: [String: [String]] = [:]
+    private var conflicts: [String: [NoteVersion.Contents]] = [:]
     private var requests: [String] = []
     private var checks: [String] = []
 
@@ -30,7 +30,11 @@ final class FakeUbiquityService: UbiquityService, @unchecked Sendable {
 
     /// The file gets conflicting versions with these texts.
     func conflict(_ fileName: String, versions: [String] = ["---\nstatus: done\n---\n"]) {
-        lock.withLock { conflicts[fileName] = versions }
+        lock.withLock { conflicts[fileName] = versions.map(NoteVersion.Contents.text) }
+    }
+
+    func unreadableConflict(_ fileName: String) {
+        lock.withLock { conflicts[fileName] = [.unavailable] }
     }
 
     func isUbiquitous(_ folder: URL) -> Bool {
@@ -60,8 +64,10 @@ final class FakeUbiquityService: UbiquityService, @unchecked Sendable {
 
     func versions(of url: URL) throws -> [NoteVersion] {
         let others = lock.withLock { conflicts[url.lastPathComponent] ?? [] }
-        let current = NoteVersion(id: "current", isCurrent: true, modified: nil, device: nil, text: try String(contentsOf: url, encoding: .utf8))
-        return [current] + others.enumerated().map { NoteVersion(id: "v\($0.offset)", isCurrent: false, modified: nil, device: "Mac", text: $0.element) }
+        guard !others.isEmpty else { return [] }
+        let contents = try? String(contentsOf: url, encoding: .utf8)
+        let current = NoteVersion(id: "current", isCurrent: true, modified: nil, device: nil, contents: contents.map(NoteVersion.Contents.text) ?? .missing)
+        return [current] + others.enumerated().map { NoteVersion(id: "v\($0.offset)", isCurrent: false, modified: nil, device: "Mac", contents: $0.element) }
     }
 
     func resolve(_ url: URL, text: String, basedOn versions: Set<NoteVersion>) throws {

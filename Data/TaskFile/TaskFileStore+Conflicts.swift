@@ -9,7 +9,9 @@ extension TaskFileStore: VersionConflictResolving {
     func versions(of name: String) async throws -> [NoteVersion] {
         try await location.withRoot { root in
             let url = try conflictURL(name, root: root)
-            return ubiquity.hasConflicts(url) ? try ubiquity.versions(of: url) : []
+            guard ubiquity.hasConflicts(url) else { return [] }
+            if !ubiquity.isDownloaded(url) { try? ubiquity.startDownloading(url) }
+            return try ubiquity.versions(of: url)
         }
     }
 
@@ -17,7 +19,7 @@ extension TaskFileStore: VersionConflictResolving {
         try await location.withRoot { root in
             let url = try conflictURL(name, root: root)
             let reviewed = Set(versions)
-            guard reviewed.count > 1, Set(try ubiquity.versions(of: url)) == reviewed else {
+            guard NoteVersion.canResolve(versions), reviewed.count > 1, Set(try ubiquity.versions(of: url)) == reviewed else {
                 throw TaskStoreError.concurrentEdit(name)
             }
             if url.pathExtension == "json" {

@@ -20,14 +20,8 @@ final class ConflictResolver {
     }
 
     /// Every version of a note in conflict, the current file first.
-    func versions(of name: String) async -> [NoteVersion] {
-        guard let versions else { return [] }
-        do {
-            return try await versions.versions(of: name)
-        } catch {
-            appEvents.send(.failure(AppFailure(error)))
-            return []
-        }
+    func versions(of name: String) async throws -> [NoteVersion] {
+        try await versions?.versions(of: name) ?? []
     }
 
     func resolve(_ text: String, of name: String, basedOn reviewed: [NoteVersion]) async -> Bool {
