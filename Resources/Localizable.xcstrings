@@ -452,6 +452,17 @@
         }
       }
     },
+    "banner.descriptionSaved": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Description saved for “%@”."
+          }
+        }
+      }
+    },
     "banner.deleted": {
       "extractionState": "manual",
       "localizations": {
@@ -1951,17 +1962,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Description"
-          }
-        }
-      }
-    },
-    "habitPage.description.placeholder": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Why, how, notes…"
           }
         }
       }
@@ -6144,7 +6144,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Description"
+            "value": "Хуипшн"
           }
         }
       }

@@ -11,37 +11,55 @@ struct NoteTextField: View {
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.icons) private var icons
     @State private var isFocused = false
-    let placeholder: LocalizedStringKey
+    @State private var input = NoteTextInput()
     @Binding var text: String
-    var finish: () -> Void = {}
+    let finish: () -> Void
 
     var body: some View {
+        let textInset = tokens.space(.plateInner) - tokens.space(.descriptionButtonInset)
+        let buttonSize = tokens.size(.descriptionButton)
+        HStack(alignment: .bottom, spacing: textInset) {
+            editor
+                .padding(.leading, textInset)
+                .padding(.trailing, isFocused ? 0 : textInset)
+                .padding(.vertical, textInset)
+                .frame(minHeight: buttonSize)
+            if isFocused {
+                Button {
+                    guard input.view?.resignFirstResponder() == true else { return }
+                    finish()
+                } label: {
+                    Image(systemName: icons[.markDone])
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: buttonSize, height: buttonSize)
+                        .symbolRenderingMode(.monochrome)
+                        .foregroundStyle(tokens.color(.primaryText))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text("taskPage.note.finish"))
+            }
+        }
+    }
+
+    private var editor: some View {
         NoteTextView(text: $text, font: tokens.uiFont(.rowTitle), color: tokens.uiColor(.primaryText),
-                     markers: rules.editing.listMarkers, isEditable: isEnabled, isFocused: $isFocused)
+                     markers: rules.editing.listMarkers, isEditable: isEnabled, isFocused: $isFocused, input: input)
+            .accessibilityIdentifier("taskPage.note")
             .overlay(alignment: .topLeading) {
                 if text.isEmpty {
-                    Text(placeholder)
+                    Text("taskPage.note.placeholder")
                         .font(tokens.font(.rowTitle))
                         .foregroundStyle(tokens.color(.tertiaryText))
                         .allowsHitTesting(false)
                         .accessibilityHidden(true)
                 }
             }
-            .overlay(alignment: .topTrailing) {
-                if isFocused {
-                    Button {
-                        isFocused = false
-                        finish()
-                    } label: {
-                        Image(systemName: icons[.markDone])
-                            .font(.system(size: tokens.size(.doneMark)))
-                            .foregroundStyle(tokens.color(.secondaryText))
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(Text("taskPage.note.finish"))
-                }
-            }
     }
+}
+
+private final class NoteTextInput {
+    weak var view: UITextView?
 }
 
 private struct NoteTextView: UIViewRepresentable {
@@ -51,6 +69,7 @@ private struct NoteTextView: UIViewRepresentable {
     let markers: [String]
     let isEditable: Bool
     @Binding var isFocused: Bool
+    let input: NoteTextInput
 
     func makeUIView(context: Context) -> UITextView {
         let view = UITextView()
@@ -63,6 +82,7 @@ private struct NoteTextView: UIViewRepresentable {
         view.font = font
         view.textColor = color
         view.text = text
+        input.view = view
         return view
     }
 
@@ -72,7 +92,6 @@ private struct NoteTextView: UIViewRepresentable {
         if view.font != font { view.font = font; view.invalidateIntrinsicContentSize() }
         if view.textColor != color { view.textColor = color }
         if view.isEditable != isEditable { view.isEditable = isEditable }
-        if !isFocused, view.isFirstResponder { view.resignFirstResponder() }
         if view.text != text, !view.isFirstResponder, view.markedTextRange == nil {
             view.text = text
             view.invalidateIntrinsicContentSize()
@@ -81,6 +100,7 @@ private struct NoteTextView: UIViewRepresentable {
 
     func sizeThatFits(_ proposal: ProposedViewSize, uiView: UITextView, context: Context) -> CGSize? {
         guard let width = proposal.width, width.isFinite else { return nil }
+        guard width > 0 else { return .zero }
         let fitting = uiView.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude))
         return CGSize(width: width, height: ceil(fitting.height))
     }
@@ -104,6 +124,7 @@ private struct NoteTextView: UIViewRepresentable {
 
         func textViewDidBeginEditing(_ textView: UITextView) { parent.isFocused = true }
         func textViewDidEndEditing(_ textView: UITextView) {
+            if parent.text != textView.text { parent.text = textView.text }
             if parent.isFocused { parent.isFocused = false }
         }
 

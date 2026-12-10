@@ -6,6 +6,7 @@ import SwiftUI
 struct HabitSections: View {
     @Environment(AppModel.self) private var model
     let editor: TaskEditor
+    var finishDescription: () -> Void = {}
 
     var body: some View {
         let showsHistory = !editor.isDraft && model.settings.habits.showsHistory(of: editor.task)
@@ -20,9 +21,9 @@ struct HabitSections: View {
         // Its subtasks are tasks: they stand under its line and go along to its next day.
         SubtasksSection(editor: editor, header: "habitPage.subtasks")
         if let draft = editor.draft {
-            DraftNoteSection(draft: draft, header: "habitPage.description")
+            DraftNoteSection(draft: draft, header: "habitPage.description", finish: finishDescription)
         } else {
-            TaskNoteSection(taskName: editor.task.name, header: "habitPage.description", placeholder: "habitPage.description.placeholder")
+            TaskNoteSection(taskName: editor.task.name, header: "habitPage.description")
         }
         HabitRemindersSection(editor: editor)
         RecurrenceEditorSection(editor: editor)

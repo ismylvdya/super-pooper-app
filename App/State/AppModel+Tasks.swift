@@ -184,6 +184,7 @@ extension AppModel {
     func editBody(_ text: String, of name: String) { parts.texts.edit(text, of: name) }
     func closeBody(of name: String) { parts.texts.close(name) }
     func flushBody(of name: String) async { await parts.texts.flush(name) }
+    func finishBody(of name: String) async { await parts.texts.finish(name) }
 
     // MARK: - Trash and conflicts
 

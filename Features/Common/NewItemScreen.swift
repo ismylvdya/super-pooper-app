@@ -32,8 +32,8 @@ struct NewItemScreen: View {
                                selection: Binding(get: { page?.noteKind ?? current.noteKind }, set: { page?.noteKind = $0 }))
             }
             switch current.kind {
-            case .task: TaskSections(editor: editor)
-            case .habit: HabitSections(editor: editor)
+            case .task: TaskSections(editor: editor, finishDescription: saveDescription)
+            case .habit: HabitSections(editor: editor, finishDescription: saveDescription)
             }
             Text(current.kind == .task ? "task.new.hint" : "habits.new.hint")
                 .secondaryText(.hint)
@@ -54,6 +54,11 @@ struct NewItemScreen: View {
     /// A name the note can take closes the page, as Back does; `leave` creates the note.
     private func saveOnReturn() {
         guard let page, page.savedOnReturn(rules: model.nameProblem(in:)) != nil else { return }
+        dismiss()
+    }
+
+    private func saveDescription() {
+        guard let page, page.creation(unnamed: L10n.string("note.unnamed"), rules: model.nameProblem(in:)) != nil else { return }
         dismiss()
     }
 

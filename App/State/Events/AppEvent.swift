@@ -5,6 +5,7 @@ import Foundation
 enum AppEvent: Equatable, Sendable {
     case created(String)
     case renamed(String)
+    case descriptionSaved(String)
     case archived(String)
     case deleted(String)
     /// A note put back from the trash, under the name it got there.

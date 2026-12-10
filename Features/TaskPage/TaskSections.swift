@@ -4,13 +4,14 @@ import SwiftUI
 /// its properties.
 struct TaskSections: View {
     let editor: TaskEditor
+    var finishDescription: () -> Void = {}
 
     var body: some View {
         TaskChipRows(editor: editor)
         ParentTaskSection(editor: editor)
         SubtasksSection(editor: editor)
         if let draft = editor.draft {
-            DraftNoteSection(draft: draft)
+            DraftNoteSection(draft: draft, finish: finishDescription)
         } else {
             TaskNoteSection(taskName: editor.task.name)
         }

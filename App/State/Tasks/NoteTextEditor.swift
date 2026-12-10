@@ -14,7 +14,13 @@ final class NoteTextEditor {
     @ObservationIgnored private let saveDelay: Double
     /// The write of each note's text waiting for typing to stop, and the writes running.
     @ObservationIgnored private var debounce: [String: Task<Void, Never>] = [:]
-    @ObservationIgnored private var saves: [String: Task<Void, Never>] = [:]
+    @ObservationIgnored private var saves: [String: Save] = [:]
+
+    private struct Save {
+        let id: UUID
+        let text: String
+        let task: Task<Bool, Never>
+    }
 
     init(tasks: TaskState, store: TaskStore, appEvents: AppEventSink, delay: Delay, saveDelay: Double) {
         self.tasks = tasks
@@ -26,7 +32,7 @@ final class NoteTextEditor {
 
     func open(_ name: String) async {
         bodies[name] = .loading
-        await saves[name]?.value
+        _ = await saves[name]?.task.value
         guard let task = tasks.task(named: name) else {
             bodies[name] = .unavailable
             return
@@ -47,7 +53,7 @@ final class NoteTextEditor {
         debounce[name] = Task {
             try? await delay.wait(saveDelay)
             guard !Task.isCancelled else { return }
-            await save(name)?.value
+            _ = await save(name)?.value
         }
     }
 
@@ -61,13 +67,19 @@ final class NoteTextEditor {
     /// What was typed a moment ago is written before the note is renamed.
     func flush(_ name: String) async {
         debounce.removeValue(forKey: name)?.cancel()
-        save(name)
-        await saves[name]?.value
+        _ = await (save(name) ?? saves[name]?.task)?.value
+    }
+
+    func finish(_ name: String) async {
+        debounce.removeValue(forKey: name)?.cancel()
+        if await save(name, confirming: true)?.value == true {
+            appEvents.send(.descriptionSaved(name))
+        }
     }
 
     /// Every text typed and not written yet, written now (the app leaves the screen).
     func flushAll() async {
-        for name in Array(debounce.keys) { await flush(name) }
+        for name in Set(debounce.keys).union(saves.keys) { await flush(name) }
     }
 
     /// Returns when the text typed into the note so far is written (after the pause).
@@ -83,24 +95,39 @@ final class NoteTextEditor {
     }
 
     @discardableResult
-    private func save(_ name: String) -> Task<Void, Never>? {
-        guard let body = bodies[name], body.hasUnsavedChanges else { return nil }
+    private func save(_ name: String, confirming: Bool = false) -> Task<Bool, Never>? {
+        guard let body = bodies[name], body.state == .editing else { return nil }
         let text = body.text
         let previous = saves[name]
+        if let previous, previous.text == text { return previous.task }
+        guard confirming || body.hasUnsavedChanges || previous != nil else { return nil }
+        let id = UUID()
         let save = Task {
-            await previous?.value
-            if await write(text, of: name) { bodies[name]?.markSaved(text) }
+            let previousSucceeded = await previous?.task.value
+            defer { if saves[name]?.id == id { saves[name] = nil } }
+            let saved = previous?.text ?? body.saved
+            if previousSucceeded != false, text == saved {
+                if confirming { return await persist(nil, of: name) }
+                return true
+            }
+            guard await persist(text, of: name) else { return false }
+            bodies[name]?.markSaved(text)
+            return true
         }
-        saves[name] = save
+        saves[name] = Save(id: id, text: text, task: save)
         return save
     }
 
-    private func write(_ text: String, of name: String) async -> Bool {
+    /// Finishing an unchanged description still checks the vault without replacing any edits made in Obsidian.
+    private func persist(_ text: String?, of name: String) async -> Bool {
         guard let task = tasks.task(named: name) else { return false }
         do {
-            let result = try await store.setText(text, of: task)
-            tasks.written(result.task)
-            if let clashes = AppEvent.clashes(in: result, of: task.name) { appEvents.send(clashes) }
+            if let text {
+                let result = try await store.setText(text, of: task)
+                if let clashes = AppEvent.clashes(in: result, of: task.name) { appEvents.send(clashes) }
+            } else {
+                _ = try await store.text(of: task)
+            }
             return true
         } catch {
             appEvents.send(.failure(AppFailure(error)))

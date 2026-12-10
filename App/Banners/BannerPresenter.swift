@@ -18,6 +18,7 @@ final class BannerPresenter: AppEventSink {
         switch event {
         case .created(let name): success("banner.created", name)
         case .renamed(let name): success("banner.renamed", name)
+        case .descriptionSaved(let name): success("banner.descriptionSaved", name)
         case .archived(let name): success("banner.archived", name)
         case .deleted(let name): success("banner.deleted", name)
         case .restored(let name): success("banner.restored", name)

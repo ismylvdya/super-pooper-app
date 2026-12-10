@@ -8,22 +8,21 @@ struct TaskNoteSection: View {
     @Environment(\.icons) private var icons
     let taskName: String
     var header: LocalizedStringKey = "taskPage.note"
-    var placeholder: LocalizedStringKey = "taskPage.note.placeholder"
 
     var body: some View {
-        PlateSection(header: header, info: "info.taskPage.note") {
+        PlateSection(header: header, info: "info.taskPage.note", inset: .descriptionButtonInset) {
             if model.noteBody(taskName)?.state == .unavailable {
                 Label("taskPage.note.unavailable", systemImage: icons[.problem])
                     .font(tokens.font(.hint))
                     .foregroundStyle(tokens.color(.problem))
                     .accessibilityIdentifier("taskPage.note.unavailable")
+                    .padding(tokens.space(.plateInner) - tokens.space(.descriptionButtonInset))
             } else {
                 // One line when empty, growing with the text.
-                NoteTextField(placeholder: placeholder, text: text) {
-                    Task { await model.flushBody(of: taskName) }
+                NoteTextField(text: text) {
+                    Task { await model.finishBody(of: taskName) }
                 }
-                    .disabled(model.noteBody(taskName)?.state != .editing)
-                    .accessibilityIdentifier("taskPage.note")
+                .disabled(model.noteBody(taskName)?.state != .editing)
             }
         }
         .task(id: taskName) { await model.openBody(of: taskName) }
@@ -38,14 +37,13 @@ struct TaskNoteSection: View {
 
 /// The text of a task that is not created yet: kept in the draft and written with the note.
 struct DraftNoteSection: View {
-    @Environment(\.tokens) private var tokens
     @Binding var draft: NoteDraft
     var header: LocalizedStringKey = "taskPage.note"
+    let finish: () -> Void
 
     var body: some View {
-        PlateSection(header: header, info: "info.taskPage.note") {
-            NoteTextField(placeholder: "taskPage.note.placeholder", text: $draft.body)
-                .accessibilityIdentifier("taskPage.note")
+        PlateSection(header: header, info: "info.taskPage.note", inset: .descriptionButtonInset) {
+            NoteTextField(text: $draft.body, finish: finish)
         }
     }
 }

@@ -51,6 +51,32 @@ struct NoteBodyTests {
         #expect(model.noteBody(name)?.hasUnsavedChanges == false)
     }
 
+    @Test func finishingWritesImmediatelyAndReportsSuccess() async throws {
+        let events = RecordingEvents()
+        let delay = GatedDelay()
+        let model = try #require(PreviewModel.make(delay: delay, appEvents: events)).model
+        let repository = try #require(model.parts.services.tasks as? InMemoryTaskStore)
+        await model.openBody(of: name)
+        model.editBody("Готовое описание", of: name)
+        await model.finishBody(of: name)
+        await delay.gate.open()
+        #expect(await repository.bodyWrites == ["Готовое описание"])
+        #expect(events.sent.last == .descriptionSaved(name))
+    }
+
+    @Test func finishingAnAlreadyEmptyBodyChecksTheVaultWithoutWritingOverIt() async throws {
+        let events = RecordingEvents()
+        let model = try #require(PreviewModel.make(appEvents: events)).model
+        let repository = try #require(model.parts.services.tasks as? InMemoryTaskStore)
+        let task = try #require(model.task(named: name))
+        _ = try await repository.setText("", of: task)
+        await model.openBody(of: name)
+        _ = try await repository.setText("Written in Obsidian", of: task)
+        await model.finishBody(of: name)
+        #expect(await repository.bodyWrites == ["", "Written in Obsidian"])
+        #expect(events.sent.last == .descriptionSaved(name))
+    }
+
     /// Leaving the page before the pause is over writes the text at once; the page opened again reads it back.
     @Test func closingThePageWritesWhatWasTyped() async throws {
         let (model, repository) = try make(delay: GatedDelay())
