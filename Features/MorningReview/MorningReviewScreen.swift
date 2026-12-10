@@ -52,7 +52,7 @@ struct MorningReviewList: View {
                         actions: { engine.menu(.context(of: $0.task), for: $0, isToday: true) },
                         traits: traits, swipes: { swipes(for: $0, setAside: setAside) },
                         onNest: { nested($0, $1) }, dropIn: dropIn, onDropIn: { newItemDropped($0, pool: pool, day: plan.today) },
-                        features: .all.subtracting([.crossList, .renameSections]),
+                        features: .all.subtracting([.crossList, .renameSections]).union(.chipScrolling),
                         onTap: { openTask($0.id) }, onRefresh: { await model.sync() }, footer: footer) { row.content($0) }
             .ignoresSafeArea()
             .engineNewItem(dropIn, owner: Self.newItemOwner, takes: takesNewItem)
