@@ -317,6 +317,19 @@ struct TaskFileStoreTests {
         #expect(try await store.filedTasks().isEmpty, "a habit's lines are not done tasks")
     }
 
+    @Test func doneListExcludesHistoryOfHabitsInTrash() async throws {
+        let store = store()
+        let habit = try await store.create(NoteDraft(status: .habit), named: "Run")
+        _ = try await store.apply([.mark(.done, on: today.adding(days: -1)), .mark(.done, on: today)], to: habit)
+        let task = try await store.create(draft(), named: "Buy shoes")
+        _ = try await store.fileAway(task)
+        _ = try await store.deleteFamily(habit)
+
+        let history = try String(contentsOf: doneFile, encoding: .utf8)
+        #expect(history.components(separatedBy: "Run").count == 3)
+        #expect(try await store.filedTasks().map(\.name) == ["Buy shoes"])
+    }
+
     @Test func quantityStatesUseCheckboxesAndOnlyDoneCarriesAnAmount() async throws {
         let store = store()
         let habit = try await store.create(NoteDraft(status: .habit), named: "Run")

@@ -232,7 +232,7 @@ extension TaskFileStore {
             snapshot.indexNames()
             var tasks: [TaskItem] = []
             snapshot.document.walk { entry, section, parent, index in
-                guard section == .done, let id = entry.id, snapshot.habits[id] == nil else { return }
+                guard section == .done, !entry.writesID else { return }
                 tasks.append(item(entry, in: section, parent: parent, index: index, snapshot: snapshot))
             }
             return tasks
