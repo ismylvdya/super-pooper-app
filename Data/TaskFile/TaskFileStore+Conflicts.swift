@@ -2,7 +2,7 @@ import Foundation
 
 extension TaskFileStore: VersionConflictResolving {
     func conflictedFiles(root: URL, snapshot: Snapshot) -> [String] {
-        let urls = Set(snapshot.source.keys).union([fileURL(root: root), doneURL(root: root), trashURL(root: root)])
+        let urls = Set(snapshot.source.keys).union([fileURL(root: root)] + separateFiles(root: root).map(\.1))
         return urls.filter { ubiquity.hasConflicts($0) }.map(\.lastPathComponent).sorted()
     }
 
@@ -36,7 +36,7 @@ extension TaskFileStore: VersionConflictResolving {
     private func conflictURL(_ name: String, root: URL) throws -> URL {
         let active = fileURL(root: root)
         let legacy = active.deletingLastPathComponent().appendingPathComponent(format.legacyFile)
-        let files = [active, doneURL(root: root), trashURL(root: root), legacy]
+        let files = [active, legacy] + separateFiles(root: root).map(\.1)
         if let file = files.first(where: { $0.lastPathComponent == name }) { return file }
         guard name == (name as NSString).lastPathComponent, name.hasSuffix(".json") else {
             throw TaskStoreError.fileMissing(name)

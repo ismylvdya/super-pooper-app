@@ -29,11 +29,13 @@ struct TaskFileStoreTests {
 
     private var file: URL { folder.appendingPathComponent(format.folder).appendingPathComponent(format.file) }
     private var doneFile: URL { file.deletingLastPathComponent().appendingPathComponent(format.doneFile) }
-    /// The tasks file and, when there is one, Done's beside it.
+    private var archiveFile: URL { file.deletingLastPathComponent().appendingPathComponent(format.archiveFile) }
+    /// The tasks file and its separate lists.
     private func text() throws -> String {
         let finished = (try? String(contentsOf: doneFile, encoding: .utf8)) ?? ""
         let trash = (try? String(contentsOf: file.deletingLastPathComponent().appendingPathComponent(format.trashFile), encoding: .utf8)) ?? ""
-        return try String(contentsOf: file, encoding: .utf8) + finished + trash
+        let archive = (try? String(contentsOf: archiveFile, encoding: .utf8)) ?? ""
+        return try String(contentsOf: file, encoding: .utf8) + finished + archive + trash
     }
 
     private func write(_ text: String) throws {
@@ -148,7 +150,7 @@ struct TaskFileStoreTests {
         #expect(try String(contentsOf: file, encoding: .utf8) == changed)
     }
 
-    private let archiveLinks = "%% SuperPooper index %%\n## [[Done]]  \n## [[Trash]]  \n%% End SuperPooper index %%\n"
+    private let archiveLinks = "%% SuperPooper index %%\n## [[Done]]  \n## [[Archive]]  \n## [[Trash]]  \n%% End SuperPooper index %%\n"
 
     @Test func syncReplacesTheOldTreeAndKeepsOneFooter() async throws {
         let store = store()
@@ -588,9 +590,39 @@ struct TaskFileStoreTests {
         let line = "- [ ] Old 📅 \(today.adding(days: -3).isoString) ⏰ 10:00"
         try write("## Next actions\n## Archive\n\(line)\n")
         _ = try await store().load()
-        let lines = try text().components(separatedBy: "\n")
-        let written = try #require(lines.firstIndex(of: line.replacingOccurrences(of: "⏰", with: "🕐")))
-        #expect(written > lines.firstIndex(of: "## Archive")!)
+        let active = try String(contentsOf: file, encoding: .utf8)
+        let archive = try String(contentsOf: archiveFile, encoding: .utf8)
+        #expect(active.hasSuffix(archiveLinks))
+        #expect(!active.contains("## Archive") && !active.contains("Old"))
+        #expect(archive.contains("## Archive\n" + line.replacingOccurrences(of: "⏰", with: "🕐")))
+    }
+
+    @Test func archiveMovesFamiliesAndRestoresThemFromTheSeparateFile() async throws {
+        let store = store()
+        try write("## Next actions\n- [ ] Parent\n    - [ ] Child\n")
+        let original = try #require(try await store.load().tasks.first { $0.name == "Parent" })
+        let archived = try await store.apply([.status(.archived)], to: original).task
+        let onDisk = try String(contentsOf: archiveFile, encoding: .utf8)
+        #expect(onDisk.contains("- [ ] Parent") && onDisk.contains("\n    - [ ] Child"))
+        #expect(!((try String(contentsOf: file, encoding: .utf8)).contains("- [ ] Parent")))
+
+        _ = try await store.apply([.status(.thisWeek)], to: archived)
+        let restored = try String(contentsOf: file, encoding: .utf8)
+        #expect(restored.contains("- [ ] Parent") && restored.contains("\n    - [ ] Child"))
+        #expect(!(try String(contentsOf: archiveFile, encoding: .utf8)).contains("Parent"))
+    }
+
+    @Test func inlineArchiveMigrationKeepsExistingRowsAndHandwrittenNotes() async throws {
+        let store = store()
+        try write("## Next actions\n## Archive\n- [ ] Old\n")
+        try "Intro\n\n## Archive\n- [ ] Already here\n\n## Notes\nManual text\n"
+            .write(to: archiveFile, atomically: true, encoding: .utf8)
+        let scan = try await store.load()
+        #expect(Set(scan.tasks.map(\.name)) == ["Old", "Already here"])
+        let archive = try String(contentsOf: archiveFile, encoding: .utf8)
+        #expect(archive.contains("Intro") && archive.contains("## Notes\nManual text"))
+        #expect(try await store.load().tasks.count == 2)
+        #expect(try String(contentsOf: archiveFile, encoding: .utf8) == archive)
     }
 
     /// Done's lines live in a file of their own, an older file's move there.

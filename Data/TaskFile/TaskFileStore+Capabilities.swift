@@ -27,6 +27,9 @@ extension TaskFileStore: TaskTrash, TaskFamilyDeleting, DayMirroring, ExternalLi
                 while let taken = snapshot.document.remove(in: .soon, where: { $0.id == id && $0.completed == nil }) {
                     entry.children += taken.entry.children
                 }
+                if let archived = snapshot.document.remove(in: .archive, where: { $0.id == id }) {
+                    entry.children += archived.entry.children
+                }
                 collectLinkedChildren(of: &entry, from: &snapshot.document)
                 snapshot.document.insert(entry, into: .trash, atTop: true)
                 try fileSystem.move(source, to: destination)
@@ -255,7 +258,7 @@ extension TaskFileStore: TaskTrash, TaskFamilyDeleting, DayMirroring, ExternalLi
 
     func backup(_ tasks: [TaskItem], reason: String) async throws {
         try await location.withRoot { root in
-            let urls = [fileURL(root: root), doneURL(root: root), trashURL(root: root)].filter(fileSystem.fileExists)
+            let urls = ([fileURL(root: root)] + separateFiles(root: root).map(\.1)).filter(fileSystem.fileExists)
             guard !urls.isEmpty else { return }
             _ = try backups.backup(urls, reason: reason)
         }
@@ -267,11 +270,18 @@ extension TaskFileStore: TaskTrash, TaskFamilyDeleting, DayMirroring, ExternalLi
         let settings = vaultSettings()
         return try? await location.withRoot { root in
             let document = try await read(root: root).document
-            let url = fileURL(root: root)
-            let writtenText = try fileSystem.read(url).text
+            let active = fileURL(root: root)
+            let section = place(of: task.id.value, in: document)?.section
+            let destination = separateFiles(root: root).first { $0.0 == section }?.1
+            let target = [destination, active].compactMap { $0 }.compactMap { url -> (URL, TaskDocument.OpenLine)? in
+                guard fileSystem.fileExists(url), let text = try? fileSystem.read(url).text,
+                      let line = document.openLine(of: task.id.value, format: format, in: text) else { return nil }
+                return (url, line)
+            }.first
+            let url = target?.0 ?? destination ?? active
             return ObsidianLink.url(relativePath: VaultPaths.relative(url, to: root), root: root, folder: chosenFolder(root: root),
                                     vaultName: settings.obsidianVault, pathPrefix: settings.obsidianPathPrefix, obsidian: obsidian,
-                                    line: document.openLine(of: task.id.value, format: format, in: writtenText))
+                                    line: target?.1)
         }
     }
 

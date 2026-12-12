@@ -6,7 +6,7 @@ struct TaskListsConfig: Codable, Hashable, Sendable {
     struct Group: Codable, Hashable, Sendable, Identifiable {
         let id: String
         /// Text key in `Localizable.xcstrings`.
-        let title: String
+        let title: String?
         let lists: [List]
     }
 

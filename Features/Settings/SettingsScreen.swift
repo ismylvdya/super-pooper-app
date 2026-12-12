@@ -41,7 +41,6 @@ struct SettingsScreen: View {
             .task { await model.refreshAccess() }
             .onAppear { model.refreshSigning() }
             .onChange(of: scenePhase) { _, phase in if phase == .active { model.refreshSigning() } }
-            .task { await model.refreshTrash() }
     }
 
     /// The settings as they stand when nothing is searched.
@@ -63,16 +62,6 @@ struct SettingsScreen: View {
                          iconImage: TabIconImage.image(model.tabBarSymbols.symbol(of: .habits, isSelected: false), font: tokens.uiFont(.rowTitle),
                                                        others: model.config.icons.otherTabSymbols(than: .habits),
                                                        fit: tokens.bar(.tabGlyphFit), scale: displayScale))
-        }
-        if model.config.flags.archive || model.hasTrash {
-            PlateSection(header: nil) {
-                if model.config.flags.archive {
-                    SettingsLink(route: .archive, icon: .archive, title: "archive.title", value: "\(model.archivedNotesCount)")
-                }
-                if model.hasTrash {
-                    SettingsLink(route: .trash, icon: .trash, title: "trash.title", value: model.trashCount.map(String.init))
-                }
-            }
         }
         if !model.conflictedNotes.isEmpty {
             PlateSection(header: nil) {

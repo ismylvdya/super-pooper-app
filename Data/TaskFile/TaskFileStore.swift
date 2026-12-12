@@ -1,6 +1,6 @@
 import Foundation
 
-/// The tasks' one file, as a person would keep them by hand: `Task Manager/delishki.md` in the chosen folder, a line per task
+/// Markdown task files in `Task Manager`, with one line per task
 /// under the section of its planning level (`TaskDocument`), and a JSON file per habit (`HabitFile`), whose days are its
 /// lines in Done. Every write reads the file as it is now, changes only the item's own lines and writes it atomically, so
 /// what was edited elsewhere stays. A line says whether it is in today's pool and in which section (`TodayPool`); what a
@@ -14,6 +14,7 @@ actor TaskFileStore: TaskStore {
         let source: [URL: String]
         var original: TaskDocument
         let requiresMigration: Bool
+        let hasInlineArchive: Bool
 
         /// Ids to names of what is open, for the links between items. What lies in Done or the trash is only a line: its
         /// name is free for a new task.
@@ -78,6 +79,14 @@ actor TaskFileStore: TaskStore {
         fileURL(root: root).deletingLastPathComponent().appendingPathComponent(format.doneFile)
     }
 
+    func archiveURL(root: URL) -> URL {
+        fileURL(root: root).deletingLastPathComponent().appendingPathComponent(format.archiveFile)
+    }
+
+    func separateFiles(root: URL) -> [(TaskSection, URL)] {
+        [(.done, doneURL(root: root)), (.archive, archiveURL(root: root)), (.trash, trashURL(root: root))]
+    }
+
     func trashURL(root: URL) -> URL {
         fileURL(root: root).deletingLastPathComponent().appendingPathComponent(format.trashFile)
     }
@@ -119,9 +128,10 @@ actor TaskFileStore: TaskStore {
         source[url] = text
         var document = text.map { TaskDocument(text: $0, format: format) } ?? TaskDocument(format: format)
         let done = doneURL(root: root)
-        let archives: [(TaskSection, URL)] = [(.done, done), (.trash, trashURL(root: root))]
+        let archives = separateFiles(root: root)
         let hasInlineArchive = document.sections.contains {
-            ($0.kind == .done || $0.kind == .trash) && (!$0.groups.flatMap(\.entries).isEmpty || !$0.other.isEmpty)
+            $0.kind.map(TaskSection.separateFiles.contains) == true
+                && ($0.groups.contains { $0.title != nil || !$0.entries.isEmpty } || !$0.other.isEmpty)
         }
         for (kind, archive) in archives {
             try await ensureDownloaded(archive)
@@ -158,7 +168,7 @@ actor TaskFileStore: TaskStore {
         source.merge(habits.source) { _, newer in newer }
         requiresMigration = requiresMigration || text.map { !TaskDocument.hasCurrentIndex($0, format: format) } == true
         var snapshot = Snapshot(document: document, habits: habits.files, source: source, original: document,
-                                requiresMigration: requiresMigration)
+                                requiresMigration: requiresMigration, hasInlineArchive: hasInlineArchive)
         let deleted = (try? fileSystem.contents(of: habitsTrash(root: root))) ?? []
         let deletedIDs = deleted.compactMap { url -> String? in
             let name = ICloudPlaceholder.realName(of: url.lastPathComponent) ?? url.lastPathComponent
@@ -339,6 +349,9 @@ actor TaskFileStore: TaskStore {
         if !snapshot.document.prelude.contains(dayMarker) {
             turnDay(&snapshot, to: day)
             setDayMarker(in: &snapshot.document)
+        }
+        for file in snapshot.habits.values.sorted(by: { $0.name < $1.name }) {
+            reconcileArchive(for: file, snapshot: &snapshot)
         }
         gatherSubtasks(&snapshot.document, habits: habits)
         carryMissedHabits(&snapshot, to: day)

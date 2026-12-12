@@ -18,8 +18,8 @@ struct RouterTests {
         #expect(habit.tab == .habits && habit.path == [.task("Water")])
         #expect(try routed("superpooper://habits").tab == .habits)
         #expect(try routed("superpooper://clock").tab == .settings)
-        #expect(try routed("superpooper://archive").path == [.archive])
-        #expect(try routed("superpooper://trash").path == [.trash])
+        #expect(try routed("superpooper://archive").path == [.lists, .archive])
+        #expect(try routed("superpooper://trash").path == [.lists, .trash])
     }
 
     @Test func reviewAndNewTaskLinks() throws {

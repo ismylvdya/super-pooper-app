@@ -12,15 +12,22 @@ extension TaskFileStore {
     func write(_ document: TaskDocument, basedOn snapshot: Snapshot, root: URL, activeFirst: Bool = false,
                habit: HabitFile? = nil) async throws {
         let active = fileURL(root: root)
-        let archives: [(TaskSection, URL)] = [(.done, doneURL(root: root)), (.trash, trashURL(root: root))]
+        // Trash can receive items from either Done or Archive.
+        let archives: [(TaskSection, URL)] = [(.trash, trashURL(root: root)), (.done, doneURL(root: root)),
+                                              (.archive, archiveURL(root: root))]
         let changes = try archives.compactMap { section, url in
-            try markdownChange(url, from: snapshot.original.archiveText(in: section, format: format),
-                           to: document.archiveText(in: section, format: format), snapshot: snapshot)
+            let original = snapshot.source[url]
+            return try markdownChange(url, from: snapshot.original.archiveText(in: section, format: format, preserving: original),
+                                      to: document.archiveText(in: section, format: format, preserving: original), snapshot: snapshot)
         }
         let openChange = try markdownChange(active, from: snapshot.original.tasksText(format: format),
                                         to: document.tasksText(format: format), snapshot: snapshot)
         let open = [openChange].compactMap { $0 }
         let markdown = activeFirst ? open + changes : changes + open
+        if snapshot.hasInlineArchive {
+            let originals = ([active] + archives.map(\.1)).filter { snapshot.source[$0] != nil }
+            _ = try backups.backup(originals, reason: "split-task-files-\(UUID().uuidString)")
+        }
         let habitChange = try habit.map { try change(for: $0, basedOn: snapshot, root: root) }
         try await commit([habitChange].compactMap { $0 } + markdown)
     }

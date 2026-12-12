@@ -67,11 +67,12 @@ struct ConfigTests {
     @Test func listsLoadWithTheirTexts() throws {
         let config = try AppConfig.load(bundle: Bundle(for: BundleToken.self).appHostBundle)
         let bundle = Bundle(for: BundleToken.self).appHostBundle
-        for title in config.lists.groups.map(\.title) + config.lists.lists.map(\.title) {
+        for title in config.lists.groups.compactMap(\.title) + config.lists.lists.map(\.title) {
             #expect(bundle.localizedString(forKey: title, value: "∅", table: nil) != "∅", "missing text for \(title)")
         }
         let statuses = config.lists.groups.first { $0.id == "statuses" }?.lists.flatMap(\.filter.statuses)
-        #expect(statuses == TaskStatus.open + [.done], "Started and Waiting are tags, not lists; the archive is in Settings")
+        #expect(statuses == TaskStatus.open)
+        #expect(config.lists.groups.last?.lists.flatMap(\.filter.statuses) == [.done])
     }
 
 

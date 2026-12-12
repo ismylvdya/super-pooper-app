@@ -15,15 +15,19 @@ extension TaskFileStore {
                 for case .habitQuantity(let amount, let day) in changes {
                     snapshot.document.setQuantity(amount, on: day, habit: id, name: file.name)
                 }
-                try await write(snapshot.document, basedOn: snapshot, root: root, habit: file)
+                reconcileArchive(for: file, snapshot: &snapshot)
+                try await write(snapshot.document, basedOn: snapshot, root: root,
+                                activeFirst: latest.isArchived && !file.isArchived, habit: file)
                 snapshot.habits[id] = file
                 var written = habit(of: file, snapshot: snapshot)
                 written.storeOrder = storeOrder(of: id, in: snapshot)
                 return TaskWriteResult(task: written, hadConflict: false)
             }
-            try ensureCompatible(changes, seen: task, latest: current(id: id, name: task.name, snapshot: snapshot))
+            let latest = try current(id: id, name: task.name, snapshot: snapshot)
+            try ensureCompatible(changes, seen: task, latest: latest)
             try update(id: id, name: task.name, changes: changes, in: &snapshot)
-            try await write(snapshot.document, basedOn: snapshot, root: root)
+            let activeFirst = latest.isArchived && place(of: id, in: snapshot.document)?.section != .archive
+            try await write(snapshot.document, basedOn: snapshot, root: root, activeFirst: activeFirst)
             snapshot.indexNames()
             return TaskWriteResult(task: try current(id: id, name: task.name, snapshot: snapshot), hadConflict: false,
                                    subtasks: subtasks(under: id, snapshot: snapshot))

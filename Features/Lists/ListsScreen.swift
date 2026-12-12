@@ -32,7 +32,7 @@ struct ListsScreen: View {
             }
             projects
             ForEach(model.config.lists.groups) { group in
-                PlateSection(header: LocalizedStringKey(group.title)) {
+                PlateSection(header: group.title.map { LocalizedStringKey($0) }) {
                     ForEach(group.lists) { list in
                         NavigationLink(value: Route.list(list.id)) {
                             PlateRow(icon: list.icon, title: LocalizedStringKey(list.title)) {
@@ -44,9 +44,21 @@ struct ListsScreen: View {
                     }
                 }
             }
+            if model.config.flags.archive || model.hasTrash {
+                PlateSection(header: nil) {
+                    if model.config.flags.archive {
+                        SettingsLink(route: .archive, icon: .archive, title: "archive.title", value: "\(model.archivedNotesCount)")
+                    }
+                    if model.hasTrash {
+                        SettingsLink(route: .trash, icon: .trash, title: "trash.title", value: model.trashCount.map(String.init))
+                    }
+                }
+            }
         }
-        // The Done list counts the filed tasks too.
-        .task { await model.loadFiledTasks() }
+        .task {
+            await model.refreshTrash()
+            await model.loadFiledTasks()
+        }
         .syncsOnPull { await model.loadFiledTasks() }
         .searchOnTitleHold { router.open(.search(.tasks)) }
         .toolbar {

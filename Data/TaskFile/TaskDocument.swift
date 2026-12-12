@@ -138,7 +138,7 @@ struct TaskDocument: Equatable, Sendable {
     }
 
     func tasksText(format: TaskFileFormat) -> String {
-        let body = text(of: sections.filter { $0.kind != .done && $0.kind != .trash }, prelude: prelude, format: format)
+        let body = text(of: sections.filter { $0.kind.map { !TaskSection.separateFiles.contains($0) } ?? true }, prelude: prelude, format: format)
         return body + "\n" + Self.index(format: format) + "\n"
     }
 
@@ -150,7 +150,7 @@ struct TaskDocument: Equatable, Sendable {
     }
 
     private static func index(format: TaskFileFormat) -> String {
-        let links = [format.doneFile, format.trashFile].map { file in
+        let links = [format.doneFile, format.archiveFile, format.trashFile].map { file in
             "## [[\((file as NSString).deletingPathExtension)]]  "
         }
         return ([indexStart] + links + [indexEnd]).joined(separator: "\n")
@@ -172,8 +172,20 @@ struct TaskDocument: Equatable, Sendable {
         return remaining
     }
 
-    func archiveText(in kind: TaskSection, format: TaskFileFormat) -> String {
-        text(of: sections.filter { $0.kind == kind }, prelude: [], format: format)
+    func archiveText(in kind: TaskSection, format: TaskFileFormat, preserving original: String? = nil) -> String {
+        let owned = sections.filter { $0.kind == kind }
+        guard let original else { return text(of: owned, prelude: [], format: format) }
+        let existing = TaskDocument(text: original, format: format)
+        var kept = existing.sections.filter { section in
+            section.kind == kind || section.kind == nil || !section.other.isEmpty
+                || section.groups.contains { $0.title != nil || !$0.entries.isEmpty }
+        }
+        if let index = kept.firstIndex(where: { $0.kind == kind }) {
+            kept.replaceSubrange(index...index, with: owned)
+        } else {
+            kept += owned
+        }
+        return text(of: kept, prelude: existing.prelude, format: format)
     }
 
     /// A retry after the archive was saved can still find the migrated lines in the active file.
@@ -181,11 +193,19 @@ struct TaskDocument: Equatable, Sendable {
         guard let here = sections.firstIndex(where: { $0.kind == kind }),
               let theirs = other.sections.first(where: { $0.kind == kind }) else { return }
         let inline = sections[here]
-        let local = inline.groups.flatMap(\.entries)
-        let archived = theirs.groups.flatMap(\.entries)
         sections[here] = theirs
-        if !archived.starts(with: local) {
-            sections[here].groups[0].entries.insert(contentsOf: local, at: 0)
+        for group in inline.groups {
+            if let index = sections[here].groups.firstIndex(where: { $0.title == group.title }) {
+                var matched = sections[here].groups[index].entries
+                let missing = group.entries.filter { entry in
+                    guard let index = matched.firstIndex(of: entry) else { return true }
+                    matched.remove(at: index)
+                    return false
+                }
+                sections[here].groups[index].entries.insert(contentsOf: missing, at: 0)
+            } else {
+                sections[here].groups.append(group)
+            }
         }
         sections[here].other = inline.other.filter { !theirs.other.contains($0) } + theirs.other
     }

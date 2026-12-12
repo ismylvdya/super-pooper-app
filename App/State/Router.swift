@@ -139,8 +139,8 @@ final class Router {
         case "habits": show(.habits)
         case "lists": show(.today, [.lists] + (name.isEmpty ? [] : [.list(name)]))
         case "settings", "clock": show(.settings)
-        case "archive": show(.settings, [.archive])
-        case "trash": show(.settings, [.trash])
+        case "archive": show(.today, [.lists, .archive])
+        case "trash": show(.today, [.lists, .trash])
         case "review": showSpreader()
         case "new-task": show(.today, [.newItem(.opening(on: .today))])
         #if DEBUG

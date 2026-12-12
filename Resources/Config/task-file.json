@@ -46,6 +46,7 @@
   "legacyAlarmMarker": "🚨",
   "legacyStartedMarker": "▶️",
   "doneFile": "Done.md",
+  "archiveFile": "Archive.md",
   "legacyWords": ["^open", "⏸️"],
   "markers": {
     "id": "🆔",

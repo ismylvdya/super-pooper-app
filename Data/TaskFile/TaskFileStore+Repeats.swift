@@ -3,6 +3,19 @@ import Foundation
 /// A habit's one open line, in Next actions: on today on a day it comes up and is not closed, otherwise on the nearest
 /// day its rule has. The settings stay in its JSON file; the line says what stands for the nearest day (`docs/BACKEND.md`).
 extension TaskFileStore {
+    func reconcileArchive(for file: HabitFile, snapshot: inout Snapshot) {
+        if file.isArchived {
+            guard place(of: file.id, in: snapshot.document)?.section != .archive else { return }
+            let line = removeHabitLine(file.id, from: &snapshot.document)
+            var entry = habitLine(file, item: habit(of: file, snapshot: snapshot), date: nil, time: nil)
+            entry.children = line?.children ?? []
+            collectLinkedChildren(of: &entry, from: &snapshot.document)
+            snapshot.document.insert(entry, into: .archive)
+        } else if let archived = snapshot.document.remove(in: .archive, where: { $0.id == file.id }) {
+            snapshot.document.insert(archived.entry, into: .soon)
+        }
+    }
+
     /// The habit's rule as a schedule; nil for what has no line: archived, a subtask, or a rule the app cannot read.
     func schedule(of file: HabitFile, snapshot: Snapshot) -> (item: TaskItem, schedule: TaskSchedule)? {
         guard !file.isArchived, file.parent == nil else { return nil }

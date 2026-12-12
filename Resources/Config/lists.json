@@ -40,7 +40,12 @@
           "title": "status.someday",
           "icon": "listSomeday",
           "statuses": ["someday"]
-        },
+        }
+      ]
+    },
+    {
+      "id": "done",
+      "lists": [
         {
           "id": "done",
           "title": "status.done",

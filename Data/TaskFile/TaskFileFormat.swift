@@ -85,6 +85,7 @@ struct TaskFileFormat: Codable, Hashable, Sendable {
     let legacyStartedMarker: String
     /// Done has a file of its own next to the tasks.
     let doneFile: String
+    let archiveFile: String
     /// Words older lines end with and the app no longer keeps: read so they are no part of the name, and gone with the next write.
     let legacyWords: [String]
 
@@ -127,5 +128,7 @@ struct TaskFileFormat: Codable, Hashable, Sendable {
 
 /// The sections of the tasks file, in the order a new file has them.
 enum TaskSection: String, CaseIterable, Hashable, Codable, Sendable {
-    case soon, halfYear, someday, archive, trash, done
+    case soon, halfYear, someday, done, archive, trash
+
+    static let separateFiles: [Self] = [.done, .archive, .trash]
 }
