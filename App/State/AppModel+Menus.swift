@@ -6,6 +6,7 @@ struct MenuEntry: Equatable {
     let action: ActionDefinition
     let isCurrent: Bool
     var isMore = false
+    var group = 0
 }
 
 extension AppModel {
@@ -18,11 +19,15 @@ extension AppModel {
         let today = context().today
         let availability = ActionAvailability(capabilities: parts.capabilities, isToday: isToday,
                                               worms: poolDay == today ? sections(on: today).worms : [])
-        let ids = menu == .habitQuantityContext && (shownDay ?? poolDay ?? today) > today
+        var ids = menu == .habitQuantityContext && (shownDay ?? poolDay ?? today) > today
             ? definition.actions.filter { !$0.setsHabitMark && $0 != .setAmount }
             : definition.actions
-        return availability.entries(ids, for: item).map {
-            MenuEntry(action: config.actions.definition($0.action), isCurrent: $0.isCurrent, isMore: definition.more.contains($0.action))
+        if (menu == .taskPage || menu == .habitPage), item?.task.isArchived == true {
+            ids.removeAll { $0.setsHabitMark || $0 == .start }
+        }
+        return availability.entries(ids, for: item, allowsQuantityCompletion: menu == .habitPage).map { entry in
+            MenuEntry(action: config.actions.definition(entry.action), isCurrent: entry.isCurrent, isMore: definition.more.contains(entry.action),
+                      group: definition.groups.firstIndex(where: { group in group.contains(entry.action) }) ?? 0)
         }
     }
 

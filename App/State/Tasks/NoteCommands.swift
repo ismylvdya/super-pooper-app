@@ -174,7 +174,7 @@ final class NoteCommands {
         do {
             let created = try await store.create(draft, named: name)
             tasks.created(created)
-            for subtask in draft.subtasks.map({ $0.trimmingCharacters(in: .whitespacesAndNewlines) }) where !subtask.isEmpty {
+            for subtask in draft.subtaskNames.map({ $0.trimmingCharacters(in: .whitespacesAndNewlines) }) where !subtask.isEmpty {
                 try await createSubtask(subtask, of: created)
             }
             if let order = placement?.listOrder(named: created.name) {

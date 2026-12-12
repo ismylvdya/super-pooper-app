@@ -6,6 +6,7 @@ struct HeaderNameField: View {
     @Environment(Router.self) private var router
     @Environment(\.tokens) private var tokens
     let task: TaskItem
+    var onEdit: () -> Void = {}
     let onRenamed: (String) -> Void
     @State private var draft = ""
     @FocusState private var isEditing: Bool
@@ -17,6 +18,8 @@ struct HeaderNameField: View {
                        color: task.isHabit ? tokens.habitNameColor(task) : tokens.color(.primaryText), isFocused: $isEditing)
             .onSubmit { commit() }
             .onAppear { draft = task.name }
+            .onChange(of: draft) { _, value in if isEditing && value != task.name { onEdit() } }
+            .onDisappear { if isEditing { commit() } }
             .onChange(of: task.name) { _, name in if !isEditing { draft = name } }
             .onChange(of: isEditing) { _, editing in if !editing { commit() } }
     }

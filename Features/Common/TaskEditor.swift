@@ -19,8 +19,9 @@ struct TaskEditor {
         edit { note in TaskMarking(today: today).changes(setting: status, on: note) }
     }
 
-    static func note(_ task: TaskItem, model: AppModel) -> TaskEditor {
+    static func note(_ task: TaskItem, model: AppModel, onEdit: @escaping () -> Void = {}) -> TaskEditor {
         TaskEditor(task: task, draft: nil) { changes in
+            onEdit()
             Task { await model.edit(task.name, changes) }
         }
     }

@@ -8,6 +8,8 @@ struct NoteDraft: Equatable, Sendable {
     var body = ""
     /// Names of the subtasks; empty entries are the "add a subtask" field and are skipped.
     var subtasks: [String] = []
+    var pendingSubtask = ""
+    var subtaskNames: [String] { subtasks + [pendingSubtask] }
 
     init(status: TaskStatus, changes: [TaskEdit] = []) {
         note = TaskItem(id: .unsaved, name: "", status: status)

@@ -92,7 +92,7 @@
   "links": "link",
   "tomorrow": "sunrise",
   "subtask": "arrow.turn.down.right",
-  "addSubtask": "plus",
+  "repeatableTask": "repeat.circle",
   "parentTask": "arrow.turn.left.up",
   "project": "folder",
   "selected": "checkmark",

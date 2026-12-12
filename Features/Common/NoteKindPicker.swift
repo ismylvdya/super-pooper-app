@@ -6,12 +6,26 @@ struct NoteKindPicker: View {
     static let order: [NoteKind] = [.task, .repeatable, .habit]
     let kinds: [NoteKind]
     @Binding var selection: NoteKind
+    var showsIcons = false
+    @Environment(\.icons) private var icons
+    @Environment(\.tokens) private var tokens
 
     var body: some View {
         Picker("newItem.kind", selection: $selection) {
-            ForEach(Self.order.filter(kinds.contains), id: \.self) { Text(verbatim: L10n.string("newItem.kind." + $0.rawValue)).tag($0) }
+            ForEach(Self.order.filter(kinds.contains), id: \.self) { kind in
+                let title = L10n.string("newItem.kind." + kind.rawValue)
+                if showsIcons {
+                    Image(systemName: icons[kind == .habit ? .habit : .repeatableTask])
+                        .accessibilityLabel(Text(title))
+                        .tag(kind)
+                } else {
+                    Text(title).tag(kind)
+                }
+            }
         }
         .pickerStyle(.segmented)
+        .labelsHidden()
+        .frame(width: showsIcons ? tokens.size(.feelPicker) : nil)
         .accessibilityIdentifier("noteKind")
     }
 }

@@ -107,22 +107,25 @@ struct MenuDefinition: Decodable, Hashable, Sendable {
     let more: [ActionID]
     /// Its mark actions show the habit mark images (the habit's menus and notification buttons).
     let habitMarks: Bool
+    let groups: [[ActionID]]
 
     /// Every action of the menu, the frequent ones first (a notification's buttons, which have no divider).
-    var actions: [ActionID] { frequent + more }
+    var actions: [ActionID] { groups.isEmpty ? frequent + more : groups.flatMap { $0 } }
 
     init(actions: [ActionID], more: [ActionID] = [], habitMarks: Bool = false) {
         frequent = actions
         self.more = more
         self.habitMarks = habitMarks
+        groups = []
     }
 
-    private enum CodingKeys: String, CodingKey { case actions, more, habitMarks }
+    private enum CodingKeys: String, CodingKey { case actions, more, habitMarks, groups }
 
     init(from decoder: Decoder) throws {
         try decoder.rejectUnknownKeys(CodingKeys.self)
         let container = try decoder.container(keyedBy: CodingKeys.self)
-        frequent = try container.decode([ActionID].self, forKey: .actions)
+        groups = try container.decodeIfPresent([[ActionID]].self, forKey: .groups) ?? []
+        frequent = groups.isEmpty ? try container.decode([ActionID].self, forKey: .actions) : []
         more = try container.decodeIfPresent([ActionID].self, forKey: .more) ?? []
         habitMarks = try container.decodeIfPresent(Bool.self, forKey: .habitMarks) ?? false
     }

@@ -34,7 +34,7 @@ struct NoteTextField: View {
                         .scaledToFit()
                         .frame(width: buttonSize, height: buttonSize)
                         .symbolRenderingMode(.monochrome)
-                        .foregroundStyle(tokens.color(.secondaryText))
+                        .foregroundStyle(tokens.color(.systemBlue))
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(Text("taskPage.note.finish"))

@@ -24,8 +24,14 @@ struct SubtasksSection: View {
         if let draft = editor.draft {
             VStack(alignment: .leading, spacing: 0) {
                 SectionHeader(title: Text(header), info: "info.taskPage.subtasks")
-                draftRows(draft)
-                    .padding(tokens.space(.plateInner))
+                if !draft.wrappedValue.subtasks.isEmpty {
+                    Plate { draftRows(draft) }
+                }
+                Plate {
+                    addSubtaskRow
+                    if !draft.wrappedValue.subtasks.isEmpty { oneAtATime }
+                }
+                .padding(.top, draft.wrappedValue.subtasks.isEmpty ? 0 : tokens.space(.subtaskGroupGap))
             }
         } else {
             VStack(alignment: .leading, spacing: 0) {
@@ -42,7 +48,7 @@ struct SubtasksSection: View {
                 }
                 Plate {
                     addSubtaskRow
-                    oneAtATime.disabled(rows.isEmpty)
+                    if !rows.isEmpty { oneAtATime }
                 }
                 .padding(.top, rows.isEmpty ? 0 : tokens.space(.subtaskGroupGap))
             }
@@ -53,14 +59,14 @@ struct SubtasksSection: View {
     @ViewBuilder private var addSubtaskRow: some View {
         let iconWidth = IconGlyph.size(of: .add, font: tokens.uiFont(.rowTitle), tokens: tokens, icons: icons, scale: scale).width
         HStack(spacing: tokens.space(.iconTextGap)) {
-            Image(systemName: icons[.addSubtask])
+            Image(systemName: icons[.add])
                 .resizable()
                 .scaledToFit()
                 .frame(width: iconWidth)
                 .foregroundStyle(tokens.color(.systemBlue))
                 .frame(width: tokens.size(.iconColumn))
                 .accessibilityHidden(true)
-            SubtaskField(text: $newName, onSubmit: addSubtask)
+            SubtaskField(text: editor.draft?.pendingSubtask ?? $newName, onSubmit: addSubtask)
                 .focused($addsSubtask)
         }
         .contentShape(Rectangle())
@@ -68,10 +74,15 @@ struct SubtasksSection: View {
     }
 
     private func addSubtask() {
-        let name = newName.trimmingCharacters(in: .whitespacesAndNewlines)
+        let field = editor.draft?.pendingSubtask ?? $newName
+        let name = field.wrappedValue.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty else { return }
-        newName = ""
-        Task { await model.addSubtask(name, to: editor.task.name) }
+        field.wrappedValue = ""
+        if let draft = editor.draft {
+            draft.wrappedValue.subtasks.append(name)
+        } else {
+            Task { await model.addSubtask(name, to: editor.task.name) }
+        }
     }
 
     /// The subtasks and theirs, each under its parent, one level deeper.
@@ -139,17 +150,14 @@ struct SubtasksSection: View {
         TaskActionHandler(model: model, router: router, openURL: openURL) { pendingAction = $0 }
     }
 
-    /// A draft keeps its subtasks until the task is created; a filled field brings the next one.
+    /// Existing draft subtasks are editable before the parent is created.
     @ViewBuilder private func draftRows(_ draft: Binding<NoteDraft>) -> some View {
-        let names = draft.wrappedValue.subtasks
-        ForEach(Array((names + [""]).enumerated()), id: \.offset) { index, _ in
+        ForEach(draft.wrappedValue.subtasks.indices, id: \.self) { index in
             SubtaskField(text: Binding(
                 get: { index < draft.wrappedValue.subtasks.count ? draft.wrappedValue.subtasks[index] : "" },
                 set: { value in
                     if index < draft.wrappedValue.subtasks.count {
                         draft.wrappedValue.subtasks[index] = value
-                    } else if !value.isEmpty {
-                        draft.wrappedValue.subtasks.append(value)
                     }
                 }
             )) {}

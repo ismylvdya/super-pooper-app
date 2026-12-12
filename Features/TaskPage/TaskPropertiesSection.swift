@@ -20,7 +20,7 @@ struct TaskPropertiesSection: View {
     private var statusRow: some View {
         PlateRow(icon: .status, title: "taskPage.status", info: "info.taskPage.status") {
             Menu {
-                StatusChoiceMenu(levels: TaskStatus.known, current: task.status,
+                StatusChoiceMenu(levels: TaskStatus.open, current: task.status,
                                  onPick: { editor.setStatus($0, today: model.context().today) })
             } label: {
                 AlarmSoundValue(shown: StatusText.title(task.status))

@@ -10,12 +10,6 @@ struct HabitSections: View {
 
     var body: some View {
         let showsHistory = !editor.isDraft && model.settings.habits.showsHistory(of: editor.task)
-        // At the top of a habit's or repeatable task's own page; a new note picks its kind in the new page's slider.
-        if !editor.isDraft {
-            NoteKindPicker(kinds: [.repeatable, .habit], selection: Binding(
-                get: { editor.task.kind },
-                set: { kind in editor.apply([.repeatable(kind == .repeatable)]) }))
-        }
         if showsHistory { HabitHistorySection(habit: editor.task) }
         ParentTaskSection(editor: editor)
         // Its subtasks are tasks: they stand under its line and go along to its next day.
@@ -28,7 +22,16 @@ struct HabitSections: View {
         HabitRemindersSection(editor: editor)
         RecurrenceEditorSection(editor: editor)
         HabitDaySection(editor: editor)
-        HabitOptionsSection(editor: editor)
+        if !editor.task.habit.repeatable { HabitOptionsSection(editor: editor) }
+        if !editor.isDraft {
+            Plate {
+                PlateRow(icon: .habit, title: "newItem.kind") {
+                    NoteKindPicker(kinds: [.repeatable, .habit], selection: Binding(
+                        get: { editor.task.kind },
+                        set: { kind in editor.apply([.repeatable(kind == .repeatable)]) }), showsIcons: true)
+                }
+            }
+        }
         if showsHistory { HabitStatsSection(habit: editor.task) }
     }
 }

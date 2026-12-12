@@ -17,7 +17,16 @@ struct ActionMenuContent: View {
 
     var body: some View {
         let entries = model.menuEntries(menu, for: item, isToday: isToday, poolDay: poolDay, shownDay: shownDay)
-        MenuSections(frequent: entries.filter { !$0.isMore }, more: entries.filter(\.isMore)) { button($0) }
+        if actions.menus[menu].groups.isEmpty {
+            MenuSections(frequent: entries.filter { !$0.isMore }, more: entries.filter(\.isMore)) { button($0) }
+        } else {
+            let groups = Dictionary(grouping: entries, by: \.group)
+            ForEach(groups.keys.sorted(), id: \.self) { index in
+                Section {
+                    ForEach(groups[index] ?? [], id: \.action.id) { button($0) }
+                }
+            }
+        }
     }
 
     private func button(_ entry: MenuEntry) -> some View {

@@ -289,11 +289,10 @@
       ]
     },
     "taskPage": {
-      "actions": [
-        "archive",
-        "restoreFromArchive",
-        "openInObsidian",
-        "delete"
+      "groups": [
+        ["openInObsidian"],
+        ["done", "start"],
+        ["archive", "restoreFromArchive", "delete"]
       ]
     },
     "habitNotification": {
@@ -330,11 +329,10 @@
       ]
     },
     "habitPage": {
-      "actions": [
-        "archive",
-        "restoreFromArchive",
-        "openInObsidian",
-        "delete"
+      "groups": [
+        ["openInObsidian"],
+        ["done", "partial"],
+        ["archive", "restoreFromArchive", "delete"]
       ]
     },
     "habitArchiveRow": {

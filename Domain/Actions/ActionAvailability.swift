@@ -23,19 +23,19 @@ struct ActionAvailability: Sendable {
     var worms: [DayWorm] = []
 
     /// `actions`: the menu's actions in order; `item`: what the menu is about (nil: no state to judge by).
-    func entries(_ actions: [ActionID], for item: DayItem?) -> [Entry] {
+    func entries(_ actions: [ActionID], for item: DayItem?, allowsQuantityCompletion: Bool = false) -> [Entry] {
         let offersTwice = actions.contains(.twice)
-        return actions.filter { isAvailable($0, for: item) }.map { action in
+        return actions.filter { isAvailable($0, for: item, allowsQuantityCompletion: allowsQuantityCompletion) }.map { action in
             Entry(action: action, isCurrent: item.map { isCurrentMark(action, of: $0, offersTwice: offersTwice) } ?? false)
         }
     }
 
-    func isAvailable(_ action: ActionID, for item: DayItem?) -> Bool {
+    func isAvailable(_ action: ActionID, for item: DayItem?, allowsQuantityCompletion: Bool = false) -> Bool {
         if action == .openInObsidian { return capabilities.opensExternally }
         guard let item else { return action != .setAmount }
         let tracksQuantity = item.isHabit && item.task.habit.quantityTracking != nil
         if action == .setAmount { return tracksQuantity }
-        if tracksQuantity && (action == .done || action == .twice) { return false }
+        if tracksQuantity && (action == .twice || (action == .done && !allowsQuantityCompletion)) { return false }
         switch action {
         case .twice: return !item.isHabit || item.task.isTwiceADay || item.state == .marked(.twice)
         case .unmark: return tracksQuantity ? item.state.mark != nil : item.isDone

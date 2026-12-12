@@ -32,10 +32,9 @@ struct NoteSearchResults: View {
     }
 
     private var rows: [ListSection<SearchRow>] {
-        let shown = Set(sections.flatMap(\.notes).map(\.name.noteName))
         var rows = sections.enumerated().map { index, section in
             ListSection(id: "notes.\(index)", title: title(section.title),
-                        items: section.notes.map { SearchRow.note($0, parent: ShownParent.parent(of: $0, shown: shown)) })
+                        items: section.notes.map { SearchRow.note($0, parent: ShownParent.parent(of: $0, shown: [])) })
         }
         if !events.isEmpty {
             rows.append(ListSection(id: "events", title: L10n.string("search.events"), items: events.map(SearchRow.event)))
@@ -117,7 +116,7 @@ struct NoteSearchResults: View {
     }
 }
 
-/// A row of the search: a note (with its parent's name when the parent is not among the results), or an event.
+/// A row of the search: a note with its parent, or an event.
 enum SearchRow: Identifiable, Hashable {
     case note(TaskItem, parent: String?)
     case event(CalendarEvent)
