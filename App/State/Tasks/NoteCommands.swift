@@ -261,11 +261,11 @@ final class NoteCommands {
     /// Renames the note; the store rewrites the tasks that refer to it, and the settings and today's state that name it
     /// follow the new name. What was typed into its text a moment ago is written first.
     @discardableResult
-    func rename(_ name: String, to newName: String) async -> Bool {
+    func rename(_ name: String, to newName: String, didWrite: (() -> Void)? = nil) async -> Bool {
         guard let task = tasks.task(named: name) else { return false }
         let trimmed = newName.trimmingCharacters(in: .whitespacesAndNewlines)
         guard trimmed != name else { return true }
-        await texts.flush(name)
+        guard await texts.flush(name) else { return false }
         let dependents = NameReferences.referring(to: name, in: tasks.tasks)
         var renamed = false
         do {
@@ -274,6 +274,7 @@ final class NoteCommands {
             tasks.remove(task)
             tasks.written(result)
             renamed = true
+            didWrite?()
             followRename(from: name, to: trimmed)
             appEvents.send(.renamed(trimmed))
         } catch {

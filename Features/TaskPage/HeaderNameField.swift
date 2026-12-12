@@ -1,45 +1,81 @@
 import SwiftUI
 
-/// A habit's name edited right in the page title (as in the old Habits app): tap the title, type, Return.
+/// The note's title is edited in place and submitted by Return, focus loss, or a vault sync.
 struct HeaderNameField: View {
     @Environment(AppModel.self) private var model
     @Environment(Router.self) private var router
     @Environment(\.tokens) private var tokens
     let task: TaskItem
-    var onEdit: () -> Void = {}
+    var onEdit: (Bool) -> Void = { _ in }
     let onRenamed: (String) -> Void
-    @State private var draft = ""
+    @State private var session = UUID()
+    @State private var draft: String?
+    @State private var savedName: String?
+    @State private var routeName: String?
+    @State private var isVisible = false
+    @State private var saving: Task<Void, Never>?
     @FocusState private var isEditing: Bool
-    @State private var isRenaming = false
 
     var body: some View {
-        // A habit's name is in its color, as in the Habits list.
-        TitleTextField(placeholder: task.isHabit ? "habitPage.name.placeholder" : "taskPage.name.field", text: $draft,
+        TitleTextField(placeholder: task.isHabit ? "habitPage.name.placeholder" : "taskPage.name.field",
+                       text: Binding(get: { draft ?? task.name }, set: edited),
                        color: task.isHabit ? tokens.habitNameColor(task) : tokens.color(.primaryText), isFocused: $isEditing)
-            .onSubmit { commit() }
-            .onAppear { draft = task.name }
-            .onChange(of: draft) { _, value in if isEditing && value != task.name { onEdit() } }
-            .onDisappear { if isEditing { commit() } }
-            .onChange(of: task.name) { _, name in if !isEditing { draft = name } }
-            .onChange(of: isEditing) { _, editing in if !editing { commit() } }
+            .onSubmit { Task { await commit() } }
+            .onChange(of: isEditing) { _, editing in
+                if !editing { Task { await commit() } }
+            }
+            .onAppear {
+                isVisible = true
+                if let draft { edited(draft) }
+            }
+            .onDisappear {
+                isVisible = false
+                model.setTitleSave(session, save: nil)
+                Task {
+                    if let saving { await saving.value }
+                    await commit()
+                }
+            }
     }
 
-    private func commit() {
-        guard !isRenaming else { return }
-        let newName = draft.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !newName.isEmpty, newName != task.name else {
-            draft = task.name
+    private func edited(_ value: String) {
+        if routeName == nil { routeName = task.name }
+        draft = value
+        let dirty = value.trimmingCharacters(in: .whitespacesAndNewlines) != (savedName ?? task.name)
+        onEdit(dirty || saving != nil)
+        model.setTitleSave(session, save: dirty ? { await commit() } : nil)
+    }
+
+    private func commit() async {
+        if let saving { await saving.value; return }
+        let name = savedName ?? task.name
+        guard let draft else { return }
+        let submitted = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !submitted.isEmpty, submitted != name else {
+            self.draft = nil
+            onEdit(false)
+            model.setTitleSave(session, save: nil)
             return
         }
-        isRenaming = true
-        Task {
-            defer { isRenaming = false }
-            if await model.rename(task.name, to: newName) {
-                onRenamed(newName)
-                if let index = router.path.lastIndex(of: .task(task.name)) { router.path[index] = .task(newName) }
-            } else {
-                draft = task.name
+
+        let write = Task { @MainActor in
+            defer { saving = nil }
+            await model.rename(name, to: submitted) {
+                savedName = submitted
+                if self.draft == draft { self.draft = nil }
+                let stillDirty = self.draft.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) != submitted } ?? false
+                onRenamed(submitted)
+                onEdit(stillDirty)
+                if !stillDirty {
+                    model.setTitleSave(session, save: nil)
+                    if isVisible, router.path.last == .task(routeName ?? name) {
+                        routeName = submitted
+                        router.path[router.path.count - 1] = .task(submitted)
+                    }
+                }
             }
         }
+        saving = write
+        await write.value
     }
 }

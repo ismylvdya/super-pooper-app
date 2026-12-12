@@ -17,7 +17,7 @@ struct HabitSections: View {
         if let draft = editor.draft {
             DraftNoteSection(draft: draft, header: "habitPage.description", finish: finishDescription)
         } else {
-            TaskNoteSection(taskName: editor.task.name, header: "habitPage.description", onEdit: editor.didEdit)
+            TaskNoteSection(taskName: editor.task.name, header: "habitPage.description")
         }
         HabitRemindersSection(editor: editor)
         RecurrenceEditorSection(editor: editor)

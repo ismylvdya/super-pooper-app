@@ -21,11 +21,12 @@ struct TaskEditor {
         edit { note in TaskMarking(today: today).changes(setting: status, on: note) }
     }
 
-    static func note(_ task: TaskItem, model: AppModel, onEdit: @escaping () -> Void = {}) -> TaskEditor {
+    static func note(_ task: TaskItem, model: AppModel, onEdit: @escaping () -> Void,
+                     onFinish: @escaping (Bool) -> Void, onRelatedEdit: @escaping () -> Void) -> TaskEditor {
         TaskEditor(task: task, draft: nil, edit: { changes in
             onEdit()
-            Task { await model.edit(task.name, changes) }
-        }, didEdit: onEdit)
+            Task { onFinish(await model.edit(task.name, changes)) }
+        }, didEdit: onRelatedEdit)
     }
 
     static func draft(_ draft: Binding<NoteDraft>) -> TaskEditor {

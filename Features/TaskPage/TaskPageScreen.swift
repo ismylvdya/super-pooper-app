@@ -12,16 +12,27 @@ struct TaskPageScreen: View {
     @Environment(\.tokens) private var tokens
     let taskName: String
     @State private var renamedTo: String?
-    @State private var hasEdited = false
+    @State private var titleHasEdits = false
+    @State private var pendingEdits = 0
+    @State private var failedEdit = false
+    @State private var relatedEdit = false
     @State private var pendingAction: PendingAction?
     @State private var quantityDraft: HabitQuantityDraft?
 
     private var currentName: String { renamedTo ?? taskName }
 
+    private var awaitsSave: Bool {
+        titleHasEdits || model.hasPendingBody(of: currentName) || pendingEdits > 0 || failedEdit || relatedEdit
+    }
+
     var body: some View {
         if let task = model.task(named: currentName) {
-            let editor = TaskEditor.note(task, model: model) { hasEdited = true }
-            PageScaffold(title: task.name, titleView: AnyView(HeaderNameField(task: task, onEdit: { hasEdited = true }) {
+            let editor = TaskEditor.note(task, model: model, onEdit: { pendingEdits += 1 },
+                                         onFinish: { saved in
+                pendingEdits -= 1
+                failedEdit = !saved
+            }, onRelatedEdit: { relatedEdit = true })
+            PageScaffold(title: task.name, titleView: AnyView(HeaderNameField(task: task, onEdit: { titleHasEdits = $0 }) {
                 renamedTo = $0
             })) {
                 if task.isHabit {
@@ -31,8 +42,15 @@ struct TaskPageScreen: View {
                 }
             }
             .background {
-                BackButtonTint(color: hasEdited ? tokens.uiColor(.systemBlue) : nil)
+                BackButtonTint(background: awaitsSave ? tokens.uiColor(.systemBlue) : nil,
+                               diameter: tokens.bar(.barButton))
                     .allowsHitTesting(false)
+            }
+            .onChange(of: task) { _, _ in relatedEdit = false }
+            .onChange(of: model.subtasks(of: task.name)) { _, _ in relatedEdit = false }
+            .onChange(of: model.successfulSyncs) { _, _ in
+                relatedEdit = false
+                failedEdit = false
             }
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
@@ -40,7 +58,7 @@ struct TaskPageScreen: View {
                         if $0.id == .done, let range = task.habit.quantityTracking {
                             quantityDraft = HabitQuantityDraft(habit: task, day: model.context().today, range: range, model: model)
                         } else {
-                            if $0.id != .openInObsidian, $0.id != .delete, !model.needsConfirmation($0) { hasEdited = true }
+                            if $0.id != .openInObsidian, $0.id != .delete, !model.needsConfirmation($0) { relatedEdit = true }
                             handler.handle($0, taskName: task.name)
                         }
                     }
@@ -51,7 +69,7 @@ struct TaskPageScreen: View {
                     VStack {
                         HabitQuantityPicker(draft: quantityDraft, commitsOnDisappear: false)
                         Button("action.done") {
-                            hasEdited = true
+                            relatedEdit = true
                             quantityDraft.commit()
                             self.quantityDraft = nil
                         }
@@ -61,7 +79,7 @@ struct TaskPageScreen: View {
                 }
             }
             .actionConfirmation($pendingAction) {
-                if $0.action.id != .delete { hasEdited = true }
+                if $0.action.id != .delete { relatedEdit = true }
                 handler.run($0.action, taskName: $0.taskName)
             }
         } else if model.trashedNote(named: currentName) != nil {

@@ -15,11 +15,12 @@ final class NoteTextEditor {
     /// The write of each note's text waiting for typing to stop, and the writes running.
     @ObservationIgnored private var debounce: [String: Task<Void, Never>] = [:]
     @ObservationIgnored private var failedDrafts: [String: NoteBody] = [:]
-    @ObservationIgnored private var saves: [String: Save] = [:]
+    private var saves: [String: Save] = [:]
 
     private struct Save {
         let id: UUID
         let text: String
+        let isWriting: Bool
         let task: Task<String?, Never>
     }
 
@@ -63,6 +64,10 @@ final class NoteTextEditor {
         }
     }
 
+    func hasPendingChanges(in name: String) -> Bool {
+        bodies[name]?.hasUnsavedChanges == true || saves[name]?.isWriting == true
+    }
+
     /// The page closes: what was typed and not written yet is written now.
     func close(_ name: String) {
         debounce.removeValue(forKey: name)?.cancel()
@@ -71,9 +76,11 @@ final class NoteTextEditor {
     }
 
     /// What was typed a moment ago is written before the note is renamed.
-    func flush(_ name: String) async {
+    @discardableResult
+    func flush(_ name: String) async -> Bool {
         debounce.removeValue(forKey: name)?.cancel()
-        _ = await (save(name) ?? saves[name]?.task)?.value
+        guard let pending = save(name) ?? saves[name]?.task else { return true }
+        return await pending.value != nil
     }
 
     func finish(_ name: String) async {
@@ -85,7 +92,8 @@ final class NoteTextEditor {
 
     /// Every text typed and not written yet, written now (the app leaves the screen).
     func flushAll() async {
-        for name in Set(debounce.keys).union(saves.keys) { await flush(name) }
+        let edited = bodies.filter { $0.value.hasUnsavedChanges }.keys
+        for name in Set(edited).union(saves.keys) { await flush(name) }
     }
 
     /// Returns when the text typed into the note so far is written (after the pause).
@@ -102,7 +110,7 @@ final class NoteTextEditor {
 
     @discardableResult
     private func save(_ name: String, confirming: Bool = false) -> Task<String?, Never>? {
-        guard let body = bodies[name], body.state == .editing else { return nil }
+        guard let body = bodies[name] ?? failedDrafts[name], body.state == .editing else { return nil }
         let text = body.text
         let previous = saves[name]
         if let previous, previous.text == text { return previous.task }
@@ -114,8 +122,12 @@ final class NoteTextEditor {
             let saved = previousResult ?? body.saved
             let base = previousResult == nil ? body.saved : previous?.text ?? body.saved
             if text == saved {
-                if confirming { return await persist(nil, basedOn: saved, of: name) }
-                return saved
+                let current = confirming ? await persist(nil, basedOn: saved, of: name) : saved
+                if let current {
+                    failedDrafts[name] = nil
+                    bodies[name]?.markSaved(current, replacing: text)
+                }
+                return current
             }
             guard let proposed = MarkdownMerge.combine(base: base, saved, text) else {
                 appEvents.send(.failure(.concurrentEdit(name)))
@@ -130,7 +142,7 @@ final class NoteTextEditor {
             bodies[name]?.markSaved(written, replacing: text)
             return written
         }
-        saves[name] = Save(id: id, text: text, task: save)
+        saves[name] = Save(id: id, text: text, isWriting: body.hasUnsavedChanges || previous?.isWriting == true, task: save)
         return save
     }
 

@@ -1,14 +1,16 @@
 import SwiftUI
 import UIKit
 
-/// Styles the system back button through the preceding item's public appearance.
+/// Changes the native back button's indicator while keeping UIKit's hit target and interactive pop.
 struct BackButtonTint: UIViewControllerRepresentable {
-    let color: UIColor?
+    let background: UIColor?
+    let diameter: CGFloat
 
     func makeUIViewController(context: Context) -> Controller { Controller() }
 
     func updateUIViewController(_ controller: Controller, context: Context) {
-        controller.color = color
+        controller.background = background
+        controller.diameter = diameter
         controller.apply()
     }
 
@@ -17,47 +19,59 @@ struct BackButtonTint: UIViewControllerRepresentable {
     }
 
     final class Controller: UIViewController {
-        var color: UIColor?
-        private weak var previous: UINavigationItem?
-        private var original: UIBarButtonItem?
-        private var styled: UIBarButtonItem?
+        var background: UIColor?
+        var diameter: CGFloat = 0
+        private weak var item: UINavigationItem?
+        private var saved: [(Appearance, UINavigationBarAppearance?)] = []
+        private var appliedColor: UIColor?
+        private var appliedDiameter: CGFloat = 0
+
+        private typealias Appearance = ReferenceWritableKeyPath<UINavigationItem, UINavigationBarAppearance?>
 
         override func viewDidAppear(_ animated: Bool) {
             super.viewDidAppear(animated)
             apply()
         }
 
-        override func viewDidDisappear(_ animated: Bool) {
-            super.viewDidDisappear(animated)
-            restore()
-        }
-
         func apply() {
-            guard let color else { restore(); return }
+            guard let background else { restore(); return }
             guard let navigationController else { return }
-            let stack = navigationController.viewControllers
             var owner = parent
-            while let candidate = owner, !stack.contains(candidate) { owner = candidate.parent }
-            guard let owner, owner === navigationController.topViewController,
-                  let index = stack.firstIndex(of: owner), index > 0 else { return }
-            let item = stack[index - 1].navigationItem
-            if previous === item, item.backBarButtonItem === styled, styled?.tintColor == color { return }
+            while let candidate = owner, !navigationController.viewControllers.contains(candidate) { owner = candidate.parent }
+            guard let destination = owner?.navigationItem else { return }
+            if item === destination, background == appliedColor, diameter == appliedDiameter { return }
+
+            let configuration = UIImage.SymbolConfiguration(pointSize: diameter, weight: .regular)
+                .applying(UIImage.SymbolConfiguration(paletteColors: [.white, background]))
+            guard let image = UIImage(systemName: "chevron.backward.circle.fill", withConfiguration: configuration)?
+                .withRenderingMode(.alwaysOriginal) else { return }
             restore()
-            let button = UIBarButtonItem(title: item.backBarButtonItem?.title, style: .prominent, target: nil, action: nil)
-            button.tintColor = color
-            original = item.backBarButtonItem
-            previous = item
-            styled = button
-            item.backBarButtonItem = button
+            item = destination
+            appliedColor = background
+            appliedDiameter = diameter
+            let bar = navigationController.navigationBar
+            let appearances: [(Appearance, UINavigationBarAppearance)] = [
+                (\.standardAppearance, bar.standardAppearance),
+                (\.scrollEdgeAppearance, bar.scrollEdgeAppearance ?? bar.standardAppearance),
+                (\.compactAppearance, bar.compactAppearance ?? bar.standardAppearance),
+                (\.compactScrollEdgeAppearance, bar.compactScrollEdgeAppearance ?? bar.compactAppearance ?? bar.standardAppearance),
+            ]
+            for (key, fallback) in appearances {
+                let previous = destination[keyPath: key]
+                saved.append((key, previous))
+                let appearance = (previous ?? fallback).copy()
+                appearance.setBackIndicatorImage(image, transitionMaskImage: image)
+                destination[keyPath: key] = appearance
+            }
         }
 
         func restore() {
-            if let previous, let styled, previous.backBarButtonItem === styled {
-                previous.backBarButtonItem = original
+            if let item {
+                for (key, previous) in saved { item[keyPath: key] = previous }
             }
-            previous = nil
-            original = nil
-            styled = nil
+            saved = []
+            item = nil
+            appliedColor = nil
         }
     }
 }

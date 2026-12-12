@@ -14,7 +14,7 @@ final class NoteWriter {
     private let filesDoneTasks: Bool
     private var pendingOrder: Task<Void, Never>?
     /// The edit of each note still running.
-    private var pendingEdits: [String: Task<Void, Never>] = [:]
+    private var pendingEdits: [String: Task<Bool, Never>] = [:]
     /// What filing made of each note, by its id before (Undo brings a task done a moment ago back).
     private var filedFrom: [TaskID: TaskItem] = [:]
 
@@ -29,20 +29,22 @@ final class NoteWriter {
         self.filesDoneTasks = filesDoneTasks
     }
 
-    func edit(_ name: String, _ changes: @escaping (TaskItem) -> [TaskEdit]) async {
+    @discardableResult
+    func edit(_ name: String, _ changes: @escaping (TaskItem) -> [TaskEdit]) async -> Bool {
         let edit = enqueueEdit(name, changes)
-        await edit.value
+        let saved = await edit.value
         if pendingEdits[name] == edit { pendingEdits[name] = nil }
+        return saved
     }
 
     /// The edit takes its place in the note's line at once and runs when the edits before it are done.
     @discardableResult
-    func enqueueEdit(_ name: String, _ changes: @escaping (TaskItem) -> [TaskEdit]) -> Task<Void, Never> {
+    func enqueueEdit(_ name: String, _ changes: @escaping (TaskItem) -> [TaskEdit]) -> Task<Bool, Never> {
         let previous = pendingEdits[name]
         let edit = Task { @MainActor in
-            await previous?.value
-            guard let note = self.tasks.task(named: name) else { return }
-            await self.write(note, changes(note))
+            _ = await previous?.value
+            guard let note = self.tasks.task(named: name) else { return false }
+            return await self.write(note, changes(note))
         }
         pendingEdits[name] = edit
         return edit
@@ -50,7 +52,7 @@ final class NoteWriter {
 
     /// Returns when the edits of the note asked for so far are written.
     func waitForEdits(of name: String) async {
-        await pendingEdits[name]?.value
+        _ = await pendingEdits[name]?.value
     }
 
     @discardableResult

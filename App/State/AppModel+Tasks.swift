@@ -131,7 +131,10 @@ extension AppModel {
     }
 
     /// Edits decided from the note as it is when they run (two quick taps go there and back).
-    func edit(_ name: String, _ changes: @escaping (TaskItem) -> [TaskEdit]) async { await parts.writer.edit(name, changes) }
+    @discardableResult
+    func edit(_ name: String, _ changes: @escaping (TaskItem) -> [TaskEdit]) async -> Bool {
+        await parts.writer.edit(name, changes)
+    }
     func update(_ name: String, _ changes: [TaskEdit]) async { await parts.writer.edit(name) { _ in changes } }
 
     /// A date picked on the day's view of a task (Soon): on the phone's clock, written in the note's own zone.
@@ -172,13 +175,20 @@ extension AppModel {
     func create(_ draft: NoteDraft, named name: String) async -> String? { await parts.notes.create(draft, named: name) }
 
     @discardableResult
-    func rename(_ name: String, to newName: String) async -> Bool { await parts.notes.rename(name, to: newName) }
+    func rename(_ name: String, to newName: String, didWrite: (() -> Void)? = nil) async -> Bool {
+        await parts.notes.rename(name, to: newName, didWrite: didWrite)
+    }
     func externalURL(for name: String) async -> URL? { await parts.notes.externalURL(for: name) }
 
     func reorderTasks(_ names: [String]) async { await parts.notes.reorderTasks(names) }
     func addSubtask(_ name: String, to parent: String) async { await parts.notes.addSubtask(name, to: parent) }
 
     // MARK: - Text
+
+    var successfulSyncs: Int { parts.sync.successfulSyncs }
+
+    func setTitleSave(_ id: UUID, save: (() async -> Void)?) { parts.sync.setTitleSave(id, save: save) }
+    func hasPendingBody(of name: String) -> Bool { parts.texts.hasPendingChanges(in: name) }
 
     func openBody(of name: String) async { await parts.texts.open(name) }
     func editBody(_ text: String, of name: String) { parts.texts.edit(text, of: name) }
