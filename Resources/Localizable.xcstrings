@@ -51,7 +51,18 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delete event"
+            "value": "Delete"
+          }
+        }
+      }
+    },
+    "action.deleteEventOccurrence": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete This Occurrence"
           }
         }
       }
@@ -1865,6 +1876,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "“%@” will be deleted from Calendar."
+          }
+        }
+      }
+    },
+    "event.delete.occurrence.message": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only this occurrence of “%@” will be deleted from Calendar."
           }
         }
       }

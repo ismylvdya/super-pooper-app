@@ -117,7 +117,7 @@ struct DayTimelineView<TaskContent: View>: View {
                     .accessibilityAction { onEventTap(event) }
                     .plateLift(.timelineItem, for: .contextMenuPreview)
                     .contextMenu {
-                        if let onEventDelete = style.onEventDelete { RegistryMenu(menu: .eventContext) { _ in onEventDelete(event) } }
+                        if let onEventDelete = style.onEventDelete { RegistryMenu(menu: .eventContext, title: event.isRecurring ? "action.deleteEventOccurrence" : nil) { _ in onEventDelete(event) } }
                     }
             } else {
                 TimelineEventBlock(event: event, slot: slot, font: style.fonts.event, lineHeight: style.fonts.eventLineHeight)

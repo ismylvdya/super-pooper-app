@@ -10,13 +10,14 @@ struct ActionLabel: View {
     @Environment(\.displayScale) private var scale
     let action: ActionDefinition
     var markIcon: Icon?
+    var title: String?
 
     var body: some View {
         // A destructive action (Delete) is red on its icon too: the menu leaves a plain symbol black.
         let token = action.color.flatMap(ColorToken.init(rawValue:)) ?? (action.destructive ? .destructive : nil)
         let tint = token.map { tokens.uiColor($0) }
         Label {
-            if let tint { Text(LocalizedStringKey(action.title)).foregroundStyle(Color(uiColor: tint)) } else { Text(LocalizedStringKey(action.title)) }
+            if let tint { Text(LocalizedStringKey(title ?? action.title)).foregroundStyle(Color(uiColor: tint)) } else { Text(LocalizedStringKey(title ?? action.title)) }
         } icon: {
             let name = markIcon.map { icons[$0] } ?? action.icon
             if let image = TemplateGlyph.menuImage(name, extent: tokens.size(.menuIcon), scale: scale) {

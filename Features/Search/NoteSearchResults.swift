@@ -24,10 +24,10 @@ struct NoteSearchResults: View {
             .ignoresSafeArea()
             .actionConfirmation($pendingAction) { handler.run($0) }
             .alert("event.delete.title", isPresented: Binding(presenting: $eventToDelete), presenting: eventToDelete) { event in
-                Button("action.deleteEvent", role: .destructive) { Task { await model.deleteEvent(event) } }
+                Button(event.isRecurring ? "action.deleteEventOccurrence" : "action.deleteEvent", role: .destructive) { Task { await model.deleteEvent(event) } }
                 Button("common.cancel", role: .cancel) {}
             } message: { event in
-                Text(L10n.format("event.delete.message", event.title))
+                Text(L10n.format(event.isRecurring ? "event.delete.occurrence.message" : "event.delete.message", event.title))
             }
     }
 
@@ -80,7 +80,7 @@ struct NoteSearchResults: View {
             return engine.menu(.context(of: task), for: item(task), isToday: false)
         case .event(let event):
             let delete = registry.definition(.deleteEvent)
-            return [ListAction(title: L10n.string(delete.title), icon: .app(delete.icon), tone: .destructive) { eventToDelete = event }]
+            return [ListAction(title: L10n.string(event.isRecurring ? "action.deleteEventOccurrence" : delete.title), icon: .app(delete.icon), tone: .destructive) { eventToDelete = event }]
         }
     }
 

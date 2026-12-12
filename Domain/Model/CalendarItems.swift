@@ -14,6 +14,7 @@ struct CalendarEvent: Identifiable, Hashable, Codable, Sendable {
     var hasAlarm = false
     /// When its alerts fire (the app sends them as its own notifications).
     var alarmDates: [Date] = []
+    var isRecurring = false
 
     /// Recurring instances share `eventIdentifier`; the start makes them unique.
     var id: String { "\(eventIdentifier)@\(start.timeIntervalSince1970)" }
@@ -29,7 +30,7 @@ struct CalendarEvent: Identifiable, Hashable, Codable, Sendable {
 
 extension CalendarEvent {
     private enum CodingKeys: String, CodingKey {
-        case eventIdentifier, title, start, end, isAllDay, calendarID, calendarTitle, colorHex, hasAlarm, alarmDates
+        case eventIdentifier, title, start, end, isAllDay, calendarID, calendarTitle, colorHex, hasAlarm, alarmDates, isRecurring
     }
 
     /// Widget snapshots written before `hasAlarm` existed still decode.
@@ -43,7 +44,8 @@ extension CalendarEvent {
                   calendarTitle: try values.decode(String.self, forKey: .calendarTitle),
                   colorHex: try values.decode(String.self, forKey: .colorHex),
                   hasAlarm: try values.decodeIfPresent(Bool.self, forKey: .hasAlarm) ?? false,
-                  alarmDates: try values.decodeIfPresent([Date].self, forKey: .alarmDates) ?? [])
+                  alarmDates: try values.decodeIfPresent([Date].self, forKey: .alarmDates) ?? [],
+                  isRecurring: try values.decodeIfPresent(Bool.self, forKey: .isRecurring) ?? false)
     }
 }
 

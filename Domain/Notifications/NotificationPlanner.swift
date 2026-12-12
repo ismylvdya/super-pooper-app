@@ -100,7 +100,7 @@ struct NotificationPlanner: Sendable {
                                                   kind: .event, title: event.title, fireDate: fire, taskName: nil,
                                                   day: context.logicalDay(of: event.start),
                                                   key: "event|\(event.eventIdentifier)|\(index)", start: event.start,
-                                                  eventID: event.eventIdentifier, isAbsolute: true))
+                                                  eventID: event.eventIdentifier, isRecurringEvent: event.isRecurring, isAbsolute: true))
             }
         }
 

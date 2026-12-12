@@ -6,12 +6,13 @@ import SwiftUI
 struct RegistryMenu: View {
     @Environment(\.actions) private var actions
     let menu: ActionMenu
+    var title: String?
     let perform: (ActionDefinition) -> Void
 
     var body: some View {
         let definition = actions.menus[menu]
         MenuSections(frequent: definition.frequent.map(actions.definition), more: definition.more.map(actions.definition)) { action in
-            Button(role: action.destructive ? .destructive : nil) { perform(action) } label: { ActionLabel(action: action) }
+            Button(role: action.destructive ? .destructive : nil) { perform(action) } label: { ActionLabel(action: action, title: title) }
         }
     }
 }

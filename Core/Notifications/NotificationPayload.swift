@@ -18,4 +18,5 @@ enum NotificationPayload {
     static let taskCategory = "task"
     static let reminderCategory = "reminder"
     static let eventCategory = "event"
+    static let recurringEventCategory = "event.recurring"
 }

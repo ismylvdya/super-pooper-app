@@ -193,10 +193,10 @@ struct TimelineBlock: View {
         content.frame(maxHeight: .infinity)
             .alert("event.delete.title", isPresented: Binding(presenting: $eventToDelete),
                    presenting: eventToDelete) { event in
-                Button("action.deleteEvent", role: .destructive) { Task { await model.deleteEvent(event) } }
+                Button(event.isRecurring ? "action.deleteEventOccurrence" : "action.deleteEvent", role: .destructive) { Task { await model.deleteEvent(event) } }
                 Button("common.cancel", role: .cancel) {}
             } message: { event in
-                Text(L10n.format("event.delete.message", event.title))
+                Text(L10n.format(event.isRecurring ? "event.delete.occurrence.message" : "event.delete.message", event.title))
             }
     }
 

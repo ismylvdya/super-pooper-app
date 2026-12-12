@@ -43,7 +43,7 @@ struct UserNotificationScheduler: NotificationScheduling {
     }
 
     func registerCategories(_ registry: ActionRegistry, habitActionsEnabled: Bool) {
-        func category(_ id: String, _ menu: ActionMenu, allowsMarks: Bool = true) -> UNNotificationCategory {
+        func category(_ id: String, _ menu: ActionMenu, allowsMarks: Bool = true, deleteEventTitle: String? = nil) -> UNNotificationCategory {
             let actions = registry.actions(in: menu).filter { allowsMarks || !$0.id.setsHabitMark }.map { definition in
                 let icon: UNNotificationActionIcon
                 if registry.menus[menu].habitMarks, let mark = HabitMarkIcon.icon(for: definition.id) {
@@ -53,7 +53,7 @@ struct UserNotificationScheduler: NotificationScheduling {
                     icon = UNNotificationActionIcon(systemImageName: definition.icon)
                 }
                 return UNNotificationAction(identifier: definition.id.rawValue,
-                                            title: actionTitle(definition.title),
+                                            title: actionTitle(definition.id == .deleteEvent ? deleteEventTitle ?? definition.title : definition.title),
                                             options: definition.destructive ? [.destructive] : [],
                                             icon: icon)
             }
@@ -69,6 +69,7 @@ struct UserNotificationScheduler: NotificationScheduling {
             category(NotificationPayload.taskCategory, .taskNotification),
             category(NotificationPayload.reminderCategory, .reminderNotification),
             category(NotificationPayload.eventCategory, .eventNotification),
+            category(NotificationPayload.recurringEventCategory, .eventNotification, deleteEventTitle: "action.deleteEventOccurrence"),
         ])
     }
 
@@ -250,7 +251,7 @@ struct UserNotificationScheduler: NotificationScheduling {
         case .habit: notification.tracksQuantity ? NotificationPayload.quantityHabitCategory : NotificationPayload.habitCategory
         case .task: NotificationPayload.taskCategory
         case .reminder: NotificationPayload.reminderCategory
-        case .event: NotificationPayload.eventCategory
+        case .event: notification.isRecurringEvent ? NotificationPayload.recurringEventCategory : NotificationPayload.eventCategory
         }
     }
 

@@ -152,9 +152,11 @@ struct NotificationPlannerTests {
     @Test func anEventAlertCarriesItsEventForDeleting() throws {
         var call = makeEvent("Call", from: "18:00", to: "18:30", id: "EK-call")
         call.alarmDates = [TestCalendar.date(TestCalendar.wednesday, "17:50")]
+        call.isRecurring = true
         let planned = planner.plan(tasks: [], reminders: [], events: [call], skipped: [], context: TestCalendar.context())
         let alert = try #require(planned.first { $0.kind == .event })
-        #expect(alert.eventID == "EK-call" && alert.start == call.start)
+        #expect(alert.eventID == "EK-call" && alert.start == call.start && alert.isRecurringEvent)
+        #expect(alert.snoozed(until: call.start).isRecurringEvent)
         #expect(TestConfig.actions.menus[.eventNotification].actions == [.deleteEvent, .snooze, .dismissAlert])
     }
 

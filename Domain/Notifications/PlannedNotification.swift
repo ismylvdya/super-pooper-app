@@ -37,6 +37,7 @@ struct PlannedNotification: Hashable, Sendable {
     var start: Date? = nil
     /// The calendar event an event alert deletes from its Delete event button.
     var eventID: String? = nil
+    var isRecurringEvent = false
     /// A habit's own color (hex) for the picture on its notification, if the settings use it.
     var colorHex: String? = nil
     /// The fire time is a moment, not a time on the clock: an event's alert, a timed reminder, an item with a time zone
@@ -68,7 +69,7 @@ struct PlannedNotification: Hashable, Sendable {
     /// phone is, under an id of its own, so it never takes the place of a habit slot's pending request.
     func snoozed(until moment: Date) -> PlannedNotification {
         PlannedNotification(id: "snooze|\(key)|\(day.isoString)", kind: kind, title: title, fireDate: moment, taskName: taskName,
-                            day: day, reminderID: reminderID, key: key, slot: slot, start: start, eventID: eventID, colorHex: colorHex,
+                            day: day, reminderID: reminderID, key: key, slot: slot, start: start, eventID: eventID, isRecurringEvent: isRecurringEvent, colorHex: colorHex,
                             isAbsolute: true, isRepeatable: isRepeatable, tracksQuantity: tracksQuantity)
     }
 }
