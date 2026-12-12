@@ -63,6 +63,6 @@ struct EventKitCalendarRepository: CalendarRepository {
                              hasAlarm: event.hasAlarms,
                              alarmDates: event.status == .canceled ? [] : (event.alarms ?? []).map { alarm in
                                  alarm.absoluteDate ?? start.addingTimeInterval(alarm.relativeOffset)
-                             }, isRecurring: event.hasRecurrenceRules || event.isDetached || event.occurrenceDate != nil)
+                             }, isRecurring: event.hasRecurrenceRules || event.isDetached)
     }
 }
