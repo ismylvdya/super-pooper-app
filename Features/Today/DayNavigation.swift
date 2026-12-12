@@ -24,10 +24,7 @@ struct DayNavigation: View {
         let style: DayName.Style = .date
         let shown = today.adding(days: dayOffset)
         let title = DayName.title(shown, offset: dayOffset, style: style, calendar: model.calendar, context: context)
-        let relativeNames = (-1...1).map { offset in
-            DayName.title(today.adding(days: offset), offset: offset, style: style, calendar: model.calendar, context: context)
-        }
-        let names = DayName.frameNames(style, around: today, calendar: model.calendar) + relativeNames + [title]
+        let titleWidth = width(of: DayName.frameNames(style, around: today, calendar: model.calendar))
         let layout = bottom == nil ? AnyLayout(HStackLayout(spacing: 0)) : AnyLayout(VStackLayout(spacing: 0))
         let order = PhysicalBottom.physicalOrder([Part.previous, .name, .next], bottom: bottom)
         let nameIndex = order.firstIndex(of: .name) ?? 0
@@ -37,7 +34,7 @@ struct DayNavigation: View {
                 switch part {
                 case .previous: arrow(.previousDay, step: -1, label: "today.previousDay", id: "today.previousDay", towardName: towardName)
                     .zIndex(1)
-                case .name: name(title, names: names)
+                case .name: name(title, width: titleWidth)
                 case .next: arrow(.nextDay, step: 1, label: "today.nextDay", id: "today.nextDay", towardName: towardName)
                     .zIndex(1)
                 }
@@ -77,22 +74,19 @@ struct DayNavigation: View {
 
     /// Upright the name may also take half the arrows' gap (still clear of their glyphs): its frame is that much wider on
     /// each side while the arrows stay where the widest name puts them, so a date shrinks less.
-    private func name(_ title: String, names: [String]) -> some View {
+    private func name(_ title: String, width: CGFloat) -> some View {
         let overlap = bottom == nil ? tokens.space(.dayArrowGap) / 2 : 0
         return Button(action: onToday) {
-            ZStack {
-                if let widest = widest(of: names) { Text(verbatim: widest).hidden().padding(.horizontal, overlap) }
-                Text(verbatim: title).titleSwap(title)
-            }
-            .font(tokens.font(.navTitle))
-            .monospacedDigit()
-            .lineLimit(1)
-            .minimumScaleFactor(bottom == nil ? tokens.size(.navTitleMin) / tokens.uiFont(.navTitle).pointSize : 1)
-            // Sideways the three letters keep their size and may stand out of the narrow button column.
-            .fixedSize(horizontal: bottom != nil, vertical: false)
-            // The whole frame takes the tap, as tall as the arrows beside it.
-            .frame(height: bottom == nil ? tokens.size(.dayArrowTarget) : nil)
-            .quarterTurned(bottom)
+            Text(verbatim: title)
+                .titleSwap(title)
+                .font(tokens.font(.navTitle))
+                .monospacedDigit()
+                .lineLimit(1)
+                .minimumScaleFactor(tokens.size(.navTitleMin) / tokens.uiFont(.navTitle).pointSize)
+                .frame(minWidth: 0, idealWidth: width + 2 * overlap, maxWidth: width + 2 * overlap)
+                .fixedSize(horizontal: bottom != nil, vertical: false)
+                .frame(height: bottom == nil ? tokens.size(.dayArrowTarget) : nil)
+                .quarterTurned(bottom)
             .contentShape(Rectangle())
         }
         .padding(.horizontal, -overlap)
@@ -104,13 +98,11 @@ struct DayNavigation: View {
 }
 
 extension DayNavigation {
-    /// The widest name in the bar's font with its digits as wide as each other (`.monospacedDigit()`), which the frame
-    /// holds room for.
-    private func widest(of names: [String]) -> String? {
+    private func width(of names: [String]) -> CGFloat {
         let base = tokens.uiFont(.navTitle)
         let digits: [UIFontDescriptor.FeatureKey: Int] = [.type: kNumberSpacingType, .selector: kMonospacedNumbersSelector]
         let font = UIFont(descriptor: base.fontDescriptor.addingAttributes([.featureSettings: [digits]]), size: base.pointSize)
-        return DayName.widest(names) { NSAttributedString(string: $0, attributes: [.font: font]).size().width }
+        return ceil(names.map { NSAttributedString(string: $0, attributes: [.font: font]).size().width }.max() ?? 0)
     }
 }
 
