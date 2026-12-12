@@ -108,7 +108,7 @@
     "autoscrollSpeed": 900,
     "dim": {
       "light": "#3232443D",
-      "dark": "#3232443D"
+      "dark": "#0000003D"
     },
     "dimOutSeconds": 0.2,
     "dividerTrim": 2,
