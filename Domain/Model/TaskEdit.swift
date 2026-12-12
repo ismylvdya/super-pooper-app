@@ -32,6 +32,7 @@ enum TaskEdit: Hashable, Sendable {
     case inTodayPool(Bool)
     /// Out of tomorrow's pool or back in it (the morning review's Tomorrow).
     case notTomorrow(Bool)
+    case overdue(Bool)
     /// The pool's section it stands in (`PoolSectionTag`); nil = by its routine.
     case poolSection(String?)
     /// The zone of the item's times; nil = wall-clock times.

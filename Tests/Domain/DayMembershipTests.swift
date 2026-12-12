@@ -109,12 +109,19 @@ struct DayMembershipTests {
         #expect(DayScenario(tasks: [moved]).build().item(named: "Dated") == nil)
     }
 
-    /// Not today on a task with a time today: the same time tomorrow.
-    @Test func notTodayMovesATimedTaskToTomorrow() {
+    @Test func notTodayMarksAnUntimedDeadlineForTodayOverdue() {
+        let context = TestCalendar.context()
+        let task = makeTask("Deadline") { $0.due = TaskDue(day: context.today) }
+        let moved = task.applying(NotToday.changes(for: task, context: context))
+        #expect(moved.due == task.due && moved.isOverdue && !moved.isInTodayPool)
+    }
+
+    @Test func notTodayMarksATimedTaskOverdueAndKeepsTheDeadline() {
         let context = TestCalendar.context()
         let timed = makeTask("Timed") { $0.due = TaskDue(day: context.today, time: LocalTime(string: "16:30")) }
         let moved = timed.applying(NotToday.changes(for: timed, context: context))
-        #expect(moved.due == TaskDue(day: context.today.adding(days: 1), time: LocalTime(string: "16:30")))
+        #expect(moved.ownDue == TaskDue(day: context.today))
+        #expect(moved.isOverdue)
         #expect(DayScenario(tasks: [moved]).build().item(named: "Timed") == nil)
     }
 

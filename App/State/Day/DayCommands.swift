@@ -40,9 +40,13 @@ final class DayCommands {
         guard let task = tasks.task(named: name) else { return }
         if task.isHabit || TaskFamilies(tasks.tasks).placementOwner(of: task) != nil {
             day.unskip(name)
+            if !task.isHabit, task.isOverdue, task.ownDue?.day == day.context().today { await write(task, [.overdue(false)]) }
             await derived.publish()
         } else {
-            await relocateTask(name, to: .pool(day: day.context().today, section: nil, order: []), fromScheduled: false, slot: nil)
+            let today = day.context().today
+            let changes: [TaskEdit] = task.isOverdue && task.ownDue?.day == today ? [.overdue(false)] : []
+            await relocateTask(name, to: .pool(day: today, section: nil, order: []), fromScheduled: false,
+                               slot: nil, additionalEdits: changes)
         }
     }
 

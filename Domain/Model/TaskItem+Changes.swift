@@ -31,6 +31,7 @@ extension TaskItem {
             case .started(let value): task.isStarted = value
             case .inTodayPool(let value): task.isInTodayPool = value
             case .notTomorrow(let value): task.isNotTomorrow = value
+            case .overdue(let value): task.isOverdue = value
             case .poolSection(let value): task.poolSection = value
             case .due(let value):
                 task.due = value

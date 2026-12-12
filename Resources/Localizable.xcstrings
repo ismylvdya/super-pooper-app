@@ -2023,6 +2023,17 @@
         }
       }
     },
+    "field.overdue": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Overdue"
+          }
+        }
+      }
+    },
     "field.poolSection": {
       "extractionState": "manual",
       "localizations": {

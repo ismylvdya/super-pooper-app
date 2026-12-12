@@ -14,7 +14,8 @@ enum TaskLanding {
 }
 
 extension DayCommands {
-    func relocateTask(_ name: String, to landing: TaskLanding, fromScheduled: Bool, slot: LocalTime?) async {
+    func relocateTask(_ name: String, to landing: TaskLanding, fromScheduled: Bool, slot: LocalTime?,
+                      additionalEdits: [TaskEdit] = []) async {
         guard let task = tasks.task(named: name), let local = localTask(named: name) else { return }
         if task.isHabit {
             await relocateHabit(name, to: landing, slot: slot)
@@ -41,6 +42,7 @@ extension DayCommands {
             parent = nested
         }
         var edits = TaskPlacementMove.changes(for: local, to: destination, fromScheduled: fromScheduled, context: context)
+        edits += additionalEdits
         if let parent, let owner = tasks.task(named: parent.name),
            let nesting = SubtaskMove.changes(moving: task.applying(edits), under: owner, index: parent.index, in: tasks.tasks) {
             // The destination decides the planning level and pool membership for this drop.

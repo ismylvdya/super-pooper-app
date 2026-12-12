@@ -3,7 +3,7 @@ import Foundation
 /// A field of a task or habit by the domain's name: what a value that cannot be read, or a change made both here and
 /// elsewhere, is about. The store knows where it keeps each one; screens put it in words.
 enum TaskField: String, CaseIterable, Hashable, Codable, Sendable {
-    case status, started, todayPool, notTomorrow, poolSection, priority, steps, showsAsProject, due, projects, subtaskOrder, feel
+    case status, started, todayPool, overdue, notTomorrow, poolSection, priority, steps, showsAsProject, due, projects, subtaskOrder, feel
     case recurrence, marks, completedDate, created, modified, reminderTimes, alarms, timeZone
     case habitColor, harmful, repeatable, showInToday, timeOfDay, twiceADay, twiceCountsDouble, weeklyGoal, allowedSkips
     case habitQuantityTracking, habitQuantities
@@ -20,6 +20,7 @@ extension TaskEdit {
         case .started: .started
         case .inTodayPool: .todayPool
         case .notTomorrow: .notTomorrow
+        case .overdue: .overdue
         case .poolSection: .poolSection
         case .due: .due
         case .addProject, .parent: .projects
@@ -61,6 +62,7 @@ extension TaskItem {
         case .started: isStarted
         case .todayPool: isInTodayPool
         case .notTomorrow: isNotTomorrow
+        case .overdue: isOverdue
         case .poolSection: poolSection
         case .priority: isHighPriority
         case .steps: stepsOneByOne

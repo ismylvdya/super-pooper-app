@@ -13,7 +13,11 @@ enum TaskRestoring {
             .map { .habitQuantity(oldAmounts[$0], on: $0) }
         let fields: [(Bool, TaskEdit)] = [
             (before.isHighPriority != now.isHighPriority, .highPriority(before.isHighPriority)),
+            (before.isStarted != now.isStarted, .started(before.isStarted)),
+            (before.isInTodayPool != now.isInTodayPool, .inTodayPool(before.isInTodayPool)),
             (before.due != now.due, .due(before.due)),
+            (before.isOverdue != now.isOverdue || (before.isOverdue && before.due != now.due), .overdue(before.isOverdue)),
+            (before.alarms != now.alarms, .alarms(before.alarms)),
             (before.subtaskOrder != now.subtaskOrder, .subtaskOrder(before.subtaskOrder)),
             (before.feel != now.feel, .feel(before.feel)),
             (before.recurrence != now.recurrence, .recurrence(before.recurrence)),
