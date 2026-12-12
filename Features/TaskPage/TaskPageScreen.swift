@@ -1,5 +1,4 @@
 import SwiftUI
-import UIKit
 
 /// Everything about one note, editable. A task shows its status, date, links and text;
 /// a habit shows its history, statistics, options, repeat rule and reminders.
@@ -11,7 +10,6 @@ struct TaskPageScreen: View {
     @Environment(\.openURL) private var openURL
     @Environment(\.dismiss) private var dismiss
     @Environment(\.tokens) private var tokens
-    @Environment(\.icons) private var icons
     let taskName: String
     @State private var renamedTo: String?
     @State private var hasEdited = false
@@ -33,14 +31,8 @@ struct TaskPageScreen: View {
                 }
             }
             .background {
-                BackIndicator(image: hasEdited ? UIImage(systemName: icons[.markDone])?
-                    .withTintColor(tokens.uiColor(.systemBlue), renderingMode: .alwaysOriginal) : nil)
+                BackButtonTint(color: hasEdited ? tokens.uiColor(.systemBlue) : nil)
                     .allowsHitTesting(false)
-            }
-            .onChange(of: task) { _, _ in hasEdited = true }
-            .onChange(of: model.subtasks(of: task.name)) { _, _ in hasEdited = true }
-            .onChange(of: model.noteBody(task.name)?.text) { old, new in
-                if let old, let new, old != new { hasEdited = true }
             }
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
@@ -48,6 +40,7 @@ struct TaskPageScreen: View {
                         if $0.id == .done, let range = task.habit.quantityTracking {
                             quantityDraft = HabitQuantityDraft(habit: task, day: model.context().today, range: range, model: model)
                         } else {
+                            if $0.id != .openInObsidian, $0.id != .delete, !model.needsConfirmation($0) { hasEdited = true }
                             handler.handle($0, taskName: task.name)
                         }
                     }
@@ -67,7 +60,10 @@ struct TaskPageScreen: View {
                     .presentationDetents([.medium])
                 }
             }
-            .actionConfirmation($pendingAction) { handler.run($0.action, taskName: $0.taskName) }
+            .actionConfirmation($pendingAction) {
+                if $0.action.id != .delete { hasEdited = true }
+                handler.run($0.action, taskName: $0.taskName)
+            }
         } else if model.trashedNote(named: currentName) != nil {
             // The note was deleted while its page was open, or the page was opened by its link: it waits in the trash.
             EmptyStateView(icon: .trash, title: "taskPage.trashed.title", message: "taskPage.trashed.message")

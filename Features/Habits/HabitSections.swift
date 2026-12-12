@@ -17,7 +17,7 @@ struct HabitSections: View {
         if let draft = editor.draft {
             DraftNoteSection(draft: draft, header: "habitPage.description", finish: finishDescription)
         } else {
-            TaskNoteSection(taskName: editor.task.name, header: "habitPage.description")
+            TaskNoteSection(taskName: editor.task.name, header: "habitPage.description", onEdit: editor.didEdit)
         }
         HabitRemindersSection(editor: editor)
         RecurrenceEditorSection(editor: editor)
@@ -28,7 +28,7 @@ struct HabitSections: View {
                 PlateRow(icon: .habit, title: "newItem.kind") {
                     NoteKindPicker(kinds: [.repeatable, .habit], selection: Binding(
                         get: { editor.task.kind },
-                        set: { kind in editor.apply([.repeatable(kind == .repeatable)]) }), showsIcons: true)
+                        set: { kind in editor.apply([.repeatable(kind == .repeatable)]) }), compact: true)
                 }
             }
         }

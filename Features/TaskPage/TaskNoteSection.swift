@@ -8,6 +8,7 @@ struct TaskNoteSection: View {
     @Environment(\.icons) private var icons
     let taskName: String
     var header: LocalizedStringKey = "taskPage.note"
+    var onEdit: () -> Void = {}
 
     var body: some View {
         PlateSection(header: header, info: "info.taskPage.note", inset: .descriptionButtonInset) {
@@ -31,7 +32,11 @@ struct TaskNoteSection: View {
     }
 
     private var text: Binding<String> {
-        Binding(get: { model.noteBody(taskName)?.text ?? "" }, set: { model.editBody($0, of: taskName) })
+        Binding(get: { model.noteBody(taskName)?.text ?? "" }, set: {
+            guard $0 != model.noteBody(taskName)?.text else { return }
+            onEdit()
+            model.editBody($0, of: taskName)
+        })
     }
 }
 

@@ -1,7 +1,7 @@
 import ListEngineChumbulev
 import SwiftUI
 
-/// A right swipe restores the note, a left swipe asks before deleting it permanently, and a tap opens its preview.
+/// A right swipe restores the note, and a left swipe asks before deleting it permanently.
 struct TrashScreen: View {
     @Environment(AppModel.self) private var model
     @Environment(\.tokens) private var tokens
@@ -11,13 +11,11 @@ struct TrashScreen: View {
     /// Shown as the search's results (`SearchPage`): the notes matching it, without the title and bar items.
     var searchQuery: String?
     @State private var toDelete: TrashedNote?
-    @State private var text: TrashText?
 
     var body: some View {
         let notes = model.trashedNotes.filter { SearchMatcher.matches($0.name, searchQuery ?? "") }
         ReorderableList(sections: .constant([ListSection(id: "trash", title: "", items: notes)]), look: "lists",
                         swipes: swipes, features: [.swipes, .haptics, .scrollIndicator, .wrapTitles],
-                        onTap: { note in Task { text = TrashText(id: note.id, text: await model.trashedText(note)) } },
                         footer: AnyView(PlateHint(text: Text(model.trashedNotes.isEmpty ? "trash.empty" : "trash.hint"))
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(.horizontal, ListTheme.app.rows.sideInset))) { note in
@@ -42,14 +40,6 @@ struct TrashScreen: View {
             Button("common.cancel", role: .cancel) {}
         } message: { note in
             Text(L10n.format("trash.delete.message", note.name))
-        }
-        .sheet(item: $text) { item in
-            NavigationStack {
-                ScrollView {
-                    Text(item.text).font(tokens.font(.noteEditor)).frame(maxWidth: .infinity, alignment: .leading).padding()
-                        .textSelection(.enabled)
-                }
-            }
         }
     }
 
@@ -86,9 +76,4 @@ private struct TrashRow: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
-}
-
-private struct TrashText: Identifiable {
-    let id: String
-    let text: String
 }

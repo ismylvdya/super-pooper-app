@@ -13,7 +13,7 @@ struct TaskSections: View {
         if let draft = editor.draft {
             DraftNoteSection(draft: draft, finish: finishDescription)
         } else {
-            TaskNoteSection(taskName: editor.task.name)
+            TaskNoteSection(taskName: editor.task.name, onEdit: editor.didEdit)
         }
         TaskPropertiesSection(editor: editor)
     }
