@@ -73,6 +73,7 @@ private struct NoteTextView: UIViewRepresentable {
 
     func makeUIView(context: Context) -> UITextView {
         let view = UITextView()
+        view.isEditable = isEditable
         view.delegate = context.coordinator
         view.isScrollEnabled = false
         view.backgroundColor = .clear
@@ -91,7 +92,7 @@ private struct NoteTextView: UIViewRepresentable {
         context.coordinator.parent = self
         if view.font != font { view.font = font; view.invalidateIntrinsicContentSize() }
         if view.textColor != color { view.textColor = color }
-        if view.isEditable != isEditable { view.isEditable = isEditable }
+        context.coordinator.updateEditability(of: view)
         if view.text != text, !view.isFirstResponder, view.markedTextRange == nil {
             view.text = text
             view.invalidateIntrinsicContentSize()
@@ -109,8 +110,22 @@ private struct NoteTextView: UIViewRepresentable {
 
     final class Coordinator: NSObject, UITextViewDelegate {
         var parent: NoteTextView
+        private var editabilityUpdateQueued = false
 
         init(parent: NoteTextView) { self.parent = parent }
+
+        func updateEditability(of view: UITextView) {
+            guard view.isEditable != parent.isEditable, !editabilityUpdateQueued else { return }
+            editabilityUpdateQueued = true
+            // Disabling a focused UITextView asks SwiftUI to resolve the next responder synchronously.
+            DispatchQueue.main.async { [weak self, weak view] in
+                guard let self else { return }
+                self.editabilityUpdateQueued = false
+                guard let view, self.parent.input.view === view,
+                      view.isEditable != self.parent.isEditable else { return }
+                view.isEditable = self.parent.isEditable
+            }
+        }
 
         func textView(_ textView: UITextView, shouldChangeTextIn range: NSRange, replacementText typed: String) -> Bool {
             guard textView.markedTextRange == nil,

@@ -14,6 +14,7 @@ final class NoteTextEditor {
     @ObservationIgnored private let saveDelay: Double
     /// The write of each note's text waiting for typing to stop, and the writes running.
     @ObservationIgnored private var debounce: [String: Task<Void, Never>] = [:]
+    @ObservationIgnored private var opening: [String: UUID] = [:]
     @ObservationIgnored private var failedDrafts: [String: NoteBody] = [:]
     private var saves: [String: Save] = [:]
 
@@ -33,20 +34,27 @@ final class NoteTextEditor {
     }
 
     func open(_ name: String) async {
+        guard bodies[name]?.state != .editing, opening[name] == nil else { return }
+        let request = UUID()
+        opening[name] = request
+        defer { if opening[name] == request { opening[name] = nil } }
+
         _ = await saves[name]?.task.value
+        guard opening[name] == request else { return }
         if let draft = failedDrafts.removeValue(forKey: name) {
             bodies[name] = draft
             return
         }
-        if bodies[name]?.hasUnsavedChanges == true { return }
         bodies[name] = .loading
         guard let task = tasks.task(named: name) else {
             bodies[name] = .unavailable
             return
         }
         do {
-            bodies[name] = .read(try await store.text(of: task))
+            let text = try await store.text(of: task)
+            if opening[name] == request { bodies[name] = .read(text) }
         } catch {
+            guard opening[name] == request else { return }
             SyncLog.logger.error("text of \(name, privacy: .public) unreadable: \(String(describing: error), privacy: .public)")
             bodies[name] = .unavailable
         }
@@ -70,6 +78,7 @@ final class NoteTextEditor {
 
     /// The page closes: what was typed and not written yet is written now.
     func close(_ name: String) {
+        opening[name] = nil
         debounce.removeValue(forKey: name)?.cancel()
         save(name)
         bodies[name] = nil

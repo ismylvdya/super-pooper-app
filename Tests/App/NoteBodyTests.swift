@@ -38,6 +38,20 @@ struct NoteBodyTests {
         #expect(model.noteBody(name) == .read("Заметка к задаче."))
     }
 
+    @Test func reopeningAnActiveDescriptionDoesNotResetTheEditor() async throws {
+        let (model, repository) = try make()
+        await model.openBody(of: name)
+        let opened = try #require(model.noteBody(name))
+        await repository.setBodyReadable(false, of: name)
+
+        await model.openBody(of: name)
+        #expect(model.noteBody(name) == opened)
+
+        model.closeBody(of: name)
+        await model.openBody(of: name)
+        #expect(model.noteBody(name)?.state == .unavailable)
+    }
+
     @Test func typingIsWrittenOnceWhenItStops() async throws {
         let delay = GatedDelay()
         let (model, repository) = try make(delay: delay)
