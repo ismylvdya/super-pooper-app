@@ -1,6 +1,6 @@
 #!/bin/bash
 # Ставит актуальное приложение на айфон, подключённый кабелем:
-#   1. сверяет main с GitHub: локальный новее — push, GitHub новее — pull;
+#   1. обновляет main с GitHub, проверяет и вливает ветки из очереди;
 #   2. если сборка ещё под iOS 18 — переход на iOS 26 (docs/IOS26-BUILD.md), коммит и push перехода;
 #   3. находит единственный сопряжённый айфон, подключённый кабелем;
 #   4. пробует обновить профили подписи, при сбое собирает с сохранёнными профилями,
@@ -22,24 +22,9 @@ notify() { /usr/bin/osascript -e "display notification \"$1\" with title \"Super
 fail() { echo "✖ $*" >&2; notify "Не установлено: $*"; exit 1; }
 trap 'fail "ошибка в строке $LINENO"' ERR
 
-# 1. Синхронизация с GitHub
-step "Сверяю $BRANCH с GitHub"
-[ "$(git branch --show-current)" = "$BRANCH" ] || fail "открыта ветка $(git branch --show-current), нужна $BRANCH"
-git fetch --quiet "$REMOTE"
-AHEAD=$(git rev-list --count "$REMOTE/$BRANCH..$BRANCH")
-BEHIND=$(git rev-list --count "$BRANCH..$REMOTE/$BRANCH")
-if [ "$AHEAD" -gt 0 ] && [ "$BEHIND" -gt 0 ]; then
-  fail "локальный $BRANCH и GitHub разошлись ($AHEAD своих, $BEHIND чужих коммитов) — свести вручную"
-elif [ "$BEHIND" -gt 0 ]; then
-  echo "GitHub новее на $BEHIND коммит(ов) — pull"
-  git pull --ff-only --quiet "$REMOTE" "$BRANCH" || fail "pull не прошёл (незакоммиченные правки мешают?)"
-elif [ "$AHEAD" -gt 0 ]; then
-  echo "Локальная версия новее на $AHEAD коммит(ов) — push"
-  git push --quiet "$REMOTE" "$BRANCH"
-else
-  echo "Версии совпадают"
-fi
-git diff --quiet || echo "⚠ есть незакоммиченные правки — они попадут в сборку, но не на GitHub"
+# 1. Update main and integrate branches queued for installation.
+step "Сверяю $BRANCH с GitHub и проверяю очередь"
+scripts/iphone-queue.sh integrate || fail "не удалось подготовить main к установке"
 
 # 2. iOS 18 → iOS 26
 step "Проверяю, под какую iOS сборка"
