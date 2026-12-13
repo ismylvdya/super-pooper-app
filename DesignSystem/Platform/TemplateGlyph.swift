@@ -24,11 +24,9 @@ enum TemplateGlyph {
     }
 
     /// The SF Symbol with that name cut and scaled the same way; nil when there is no such symbol.
-    static func symbol(_ name: String, extent: CGFloat, along axis: Axis, scale: CGFloat,
-                       weight: UIImage.SymbolWeight = .unspecified) -> UIImage? {
-        let configuration = UIImage.SymbolConfiguration(pointSize: extent, weight: weight)
-        guard let glyph = UIImage(systemName: name, withConfiguration: configuration) else { return nil }
-        return trimmed(glyph, key: "symbol:\(name)|\(extent)|\(weight.rawValue)", extent: extent, along: axis, scale: scale)
+    static func symbol(_ name: String, extent: CGFloat, along axis: Axis, scale: CGFloat) -> UIImage? {
+        guard let glyph = UIImage(systemName: name, withConfiguration: UIImage.SymbolConfiguration(pointSize: extent)) else { return nil }
+        return trimmed(glyph, key: "symbol:\(name)|\(extent)", extent: extent, along: axis, scale: scale)
     }
 
     /// A menu glyph's visible drawing fits in the same square for assets and SF Symbols.
