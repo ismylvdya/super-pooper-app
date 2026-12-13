@@ -6,20 +6,22 @@ extension AppModel {
     func task(named name: String) -> TaskItem? { parts.tasks.task(named: name) }
 
     /// A menu action on a note; `day`: a habit mark for that day (habit page, notifications), `nil` = today.
-    func perform(_ action: ActionID, on name: String, day: LocalDate? = nil) async {
-        guard task(named: name) != nil else { return }
-        _ = await run(action, on: name, day: day, announcing: true)
+    @discardableResult
+    func perform(_ action: ActionID, on name: String, day: LocalDate? = nil) async -> Bool {
+        guard task(named: name) != nil else { return false }
+        return await run(action, on: name, day: day, announcing: true) != nil
     }
 
     /// An action from a menu or a swipe: one that can be taken back happens at once and the banner offers Undo
     /// (`UndoController`); any other runs as `perform` does.
-    func performOfferingUndo(_ action: ActionDefinition, on name: String) async {
+    @discardableResult
+    func performOfferingUndo(_ action: ActionDefinition, on name: String) async -> Bool {
         guard parts.undo.canUndo(action), let step = parts.undo.begin(action.id, on: name) else {
-            await perform(action.id, on: name)
-            return
+            return await perform(action.id, on: name)
         }
-        guard let trashed = await run(action.id, on: name, day: nil, announcing: false) else { return }
+        guard let trashed = await run(action.id, on: name, day: nil, announcing: false) else { return false }
         parts.undo.offer(step, trashed: trashed)
+        return true
     }
 
     /// Select mode: the action on every selected note, and one Undo in the banner for all of them (`BatchEdits`).
@@ -67,7 +69,8 @@ extension AppModel {
     /// Runs the action; returns where deleted notes lie in the trash (none for other actions), nil when it failed.
     private func run(_ action: ActionID, on name: String, day: LocalDate?, announcing: Bool) async -> [TrashedNote]? {
         switch action {
-        case .done, .partial, .twice, .unmark: await parts.notes.markFromMenu(name, as: action.habitMark, on: day)
+        case .done, .partial, .twice, .unmark:
+            return await parts.notes.markFromMenu(name, as: action.habitMark, on: day) ? [] : nil
         case .skipToday: await parts.dayCommands.skip(name, on: day)
         case .notToday: await parts.dayCommands.notToday(name, on: day)
         case .archive: return await parts.notes.archive(name, announcing: announcing) ? [] : nil
@@ -79,7 +82,7 @@ extension AppModel {
         case .indent: break
         case .returnTomorrow: await parts.dayCommands.returnTomorrow(name)
         case .notStarted: await edit(name) { _ in [.started(false)] }
-        case .start: await edit(name) { _ in [.started(true)] }
+        case .start: return await edit(name) { _ in [.started(true)] } ? [] : nil
         case .restoreHalfYear: await parts.notes.setStatus(.halfYear, of: name)
         case .restoreHabit: await parts.notes.setStatus(.habit, of: name)
         case .restoreFromArchive: await parts.notes.restoreFromArchive(name)
@@ -150,7 +153,8 @@ extension AppModel {
         await parts.notes.setHabitMark(name, on: day, to: mark)
     }
 
-    func setHabitQuantity(_ name: String, on day: LocalDate, to amount: Int?) async {
+    @discardableResult
+    func setHabitQuantity(_ name: String, on day: LocalDate, to amount: Int?) async -> Bool {
         await parts.notes.setHabitQuantity(name, on: day, to: amount)
     }
     func moveHabits(_ names: [String]) { updateSettings { $0.habits.order = names } }
@@ -193,7 +197,8 @@ extension AppModel {
     func openBody(of name: String) async { await parts.texts.open(name) }
     func editBody(_ text: String, of name: String) { parts.texts.edit(text, of: name) }
     func closeBody(of name: String) { parts.texts.close(name) }
-    func flushBody(of name: String) async { await parts.texts.flush(name) }
+    @discardableResult
+    func flushBody(of name: String) async -> Bool { await parts.texts.flush(name) }
     func finishBody(of name: String) async { await parts.texts.finish(name) }
 
     // MARK: - Trash and conflicts

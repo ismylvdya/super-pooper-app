@@ -34,7 +34,7 @@ struct UndoTests {
         #expect(delete.needsConfirmation, "the dialog is still configured")
         #expect(!model.needsConfirmation(delete), "with a trash Delete happens at once")
         let before = model.tasks.sorted { $0.name < $1.name }
-        await model.performOfferingUndo(delete, on: "Renovation")
+        #expect(await model.performOfferingUndo(delete, on: "Renovation"))
         #expect(model.task(named: "Renovation") == nil && model.task(named: "Buy paint") == nil)
         let offer = try offer(events)
         #expect(offer.action == .delete && offer.name == "Renovation")
@@ -68,7 +68,7 @@ struct UndoTests {
     /// The Done list: Delete asks nothing, the banner offers Undo, and Undo puts the task back into the done folder as it was.
     @Test func deletingAFiledTaskOffersUndoBackIntoTheDoneFolder() async throws {
         let (model, events) = try makeModel([makeTask("Report")])
-        await model.performOfferingUndo(action(model, .done), on: "Report")
+        #expect(await model.performOfferingUndo(action(model, .done), on: "Report"))
         let filed = try #require(model.filedTasks.first { $0.name == "Report" })
         await model.performOfferingUndo(action(model, .delete), onFiled: filed.id)
         #expect(model.filedTasks.isEmpty)
@@ -85,10 +85,18 @@ struct UndoTests {
 
     @Test func undoingArchiveRestoresTheStatus() async throws {
         let (model, events) = try makeModel([makeTask("Report", status: .halfYear)])
-        await model.performOfferingUndo(action(model, .archive), on: "Report")
+        #expect(await model.performOfferingUndo(action(model, .archive), on: "Report"))
         #expect(model.task(named: "Report")?.status == .archived)
         await model.undo(try offer(events).id)
         #expect(model.task(named: "Report")?.status == .halfYear)
+    }
+
+    @Test func startingReportsWhetherTheNoteWasWritten() async throws {
+        let (model, _) = try makeModel([makeTask("Report")])
+        let start = action(model, .start)
+        #expect(await model.performOfferingUndo(start, on: "Report"))
+        #expect(model.task(named: "Report")?.isStarted == true)
+        #expect(await model.performOfferingUndo(start, on: "Missing") == false)
     }
 
     @Test func undoingAHabitsMarkClearsIt() async throws {

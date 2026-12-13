@@ -8,8 +8,8 @@ struct TaskActionHandler {
     let router: Router
     let openURL: OpenURLAction
     let requestConfirmation: (PendingAction) -> Void
-    /// The page showing the task closes itself after a delete.
-    var afterDelete: (() -> Void)?
+    /// A task page can also save its draft and decide whether to leave after a mutation.
+    var performMutation: ((ActionDefinition, String) async -> Void)?
     /// The day the pool shows (nil: today): Unworm takes the task off that day's worm.
     var shownDay: LocalDate?
     /// Where Open puts the task's page (a sheet's own stack); nil: the tab's stack.
@@ -50,7 +50,7 @@ struct TaskActionHandler {
             if let shownDay, shownDay != model.context().today, model.task(named: taskName)?.habit.quantityTracking != nil {
                 Task { await model.perform(action.id, on: taskName, day: shownDay) }
             } else {
-                Task { await model.performOfferingUndo(action, on: taskName) }
+                apply(action, to: taskName)
             }
         case .openInObsidian:
             Task {
@@ -60,13 +60,15 @@ struct TaskActionHandler {
             Task { await model.restoreFromTrash(named: taskName) }
         case .unworm:
             model.unworm([taskName], on: shownDay)
-        case .delete:
-            Task {
-                await model.performOfferingUndo(action, on: taskName)
-                if model.task(named: taskName) == nil { afterDelete?() }
-            }
         default:
-            Task { await model.performOfferingUndo(action, on: taskName) }
+            apply(action, to: taskName)
+        }
+    }
+
+    private func apply(_ action: ActionDefinition, to name: String) {
+        Task {
+            if let performMutation { await performMutation(action, name) }
+            else { await model.performOfferingUndo(action, on: name) }
         }
     }
 }

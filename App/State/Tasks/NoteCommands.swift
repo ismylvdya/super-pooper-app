@@ -39,12 +39,12 @@ final class NoteCommands {
 
     /// A mark from a menu (`nil`: Unmark) for `day` (habit page, notifications) or today. Done on a habit goes on to
     /// Twice for a twice-a-day habit already done (`HabitMarking.menuDone`).
-    func markFromMenu(_ name: String, as mark: HabitMark?, on day: LocalDate?) async {
-        guard let task = tasks.task(named: name) else { return }
+    func markFromMenu(_ name: String, as mark: HabitMark?, on day: LocalDate?) async -> Bool {
+        guard let task = tasks.task(named: name) else { return false }
         let today = self.day.context().today
         let chosen = mark == .done && task.isHabit
             ? HabitMarking.menuDone(current: task.mark(on: day ?? today), twiceADay: task.isTwiceADay) : mark
-        await writer.write(task, TaskMarking(today: today).changes(marking: task, as: chosen, on: day))
+        return await writer.write(task, TaskMarking(today: today).changes(marking: task, as: chosen, on: day))
     }
 
     /// Tap on a habit's day: none → Done (→ Twice) → none.
@@ -56,9 +56,9 @@ final class NoteCommands {
         await markHabit(name, on: day) { _ in mark }
     }
 
-    func setHabitQuantity(_ name: String, on date: LocalDate, to amount: Int?) async {
-        guard date <= day.context().today else { return }
-        await writer.edit(name) { habit in
+    func setHabitQuantity(_ name: String, on date: LocalDate, to amount: Int?) async -> Bool {
+        guard date <= day.context().today else { return false }
+        return await writer.edit(name) { habit in
             guard habit.isHabit, let quantity = habit.habit.quantityTracking,
                   amount.map(quantity.accepts) ?? true else { return [] }
             let entry = amount.map(HabitQuantityEntry.amount)

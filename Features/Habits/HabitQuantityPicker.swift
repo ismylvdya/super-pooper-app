@@ -10,6 +10,7 @@ final class HabitQuantityDraft {
     let values: [Int]
     var amount: Int
     private var submitted = false
+    private(set) var isSaving = false
 
     init(habit: TaskItem, day: LocalDate, range: HabitQuantity, model: AppModel) {
         habitName = habit.name
@@ -22,10 +23,17 @@ final class HabitQuantityDraft {
     }
 
     func commit() {
-        guard !submitted else { return }
-        submitted = true
         let selected = amount
-        Task { await model.setHabitQuantity(habitName, on: day, to: selected) }
+        Task { await save(selected) }
+    }
+
+    @discardableResult
+    func save(_ selected: Int) async -> Bool {
+        guard !submitted, !isSaving else { return false }
+        isSaving = true
+        defer { isSaving = false }
+        submitted = await model.setHabitQuantity(habitName, on: day, to: selected)
+        return submitted
     }
 }
 

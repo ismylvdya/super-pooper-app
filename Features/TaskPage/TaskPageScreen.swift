@@ -3,7 +3,7 @@ import SwiftUI
 /// Everything about one note, editable. A task shows its status, date, links and text;
 /// a habit shows its history, statistics, options, repeat rule and reminders.
 /// The page keeps the current name itself, so renaming works wherever it was opened
-/// (main stack, the Habits tab or the morning review sheet); after a delete it closes itself.
+/// (main stack, the Habits tab or the morning review sheet).
 struct TaskPageScreen: View {
     @Environment(AppModel.self) private var model
     @Environment(Router.self) private var router
@@ -18,6 +18,11 @@ struct TaskPageScreen: View {
     @State private var relatedEdit = false
     @State private var pendingAction: PendingAction?
     @State private var quantityDraft: HabitQuantityDraft?
+    @State private var quantitySaved = false
+    @State private var isPerformingAction = false
+    @State private var isOnscreen = false
+
+    private static let closingActions: Set<ActionID> = [.done, .start, .partial, .archive, .delete]
 
     private var currentName: String { renamedTo ?? taskName }
 
@@ -26,6 +31,12 @@ struct TaskPageScreen: View {
     }
 
     var body: some View {
+        ZStack { page }
+            .onAppear { isOnscreen = true }
+            .onDisappear { isOnscreen = false }
+    }
+
+    @ViewBuilder private var page: some View {
         if let task = model.task(named: currentName) {
             let editor = TaskEditor.note(task, model: model, onEdit: { pendingEdits += 1 },
                                          onFinish: { saved in
@@ -62,20 +73,21 @@ struct TaskPageScreen: View {
                             handler.handle($0, taskName: task.name)
                         }
                     }
+                    .disabled(isPerformingAction)
                 }
             }
-            .sheet(isPresented: Binding(presenting: $quantityDraft)) {
+            .sheet(isPresented: Binding(presenting: $quantityDraft), onDismiss: finishQuantity) {
                 if let quantityDraft {
                     VStack {
                         HabitQuantityPicker(draft: quantityDraft, commitsOnDisappear: false)
                         Button("action.done") {
-                            relatedEdit = true
-                            quantityDraft.commit()
-                            self.quantityDraft = nil
+                            saveQuantity(quantityDraft, for: task.name)
                         }
                         .buttonStyle(.borderedProminent)
+                        .disabled(isPerformingAction)
                     }
                     .presentationDetents([.medium])
+                    .interactiveDismissDisabled(isPerformingAction)
                 }
             }
             .actionConfirmation($pendingAction) {
@@ -98,8 +110,38 @@ struct TaskPageScreen: View {
         }
     }
 
+    private func performMutation(_ action: ActionDefinition, name: String) async {
+        guard Self.closingActions.contains(action.id) else {
+            await model.performOfferingUndo(action, on: name)
+            return
+        }
+        guard !isPerformingAction else { return }
+        isPerformingAction = true
+        defer { isPerformingAction = false; relatedEdit = false }
+        guard await model.flushBody(of: name), await model.performOfferingUndo(action, on: name) else { return }
+        if isOnscreen { dismiss() }
+    }
+
+    private func saveQuantity(_ draft: HabitQuantityDraft, for name: String) {
+        guard !isPerformingAction else { return }
+        isPerformingAction = true
+        let amount = draft.amount
+        Task {
+            defer { isPerformingAction = false }
+            guard await model.flushBody(of: name), await draft.save(amount) else { return }
+            quantitySaved = true
+            quantityDraft = nil
+        }
+    }
+
+    private func finishQuantity() {
+        guard quantitySaved else { return }
+        quantitySaved = false
+        if isOnscreen { dismiss() }
+    }
+
     private var handler: TaskActionHandler {
         TaskActionHandler(model: model, router: router, openURL: openURL, requestConfirmation: { pendingAction = $0 },
-                          afterDelete: { dismiss() })
+                          performMutation: performMutation)
     }
 }
