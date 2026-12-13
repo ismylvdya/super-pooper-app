@@ -43,7 +43,7 @@ struct TaskPageScreen: View {
             }
             .background {
                 BackButtonTint(background: awaitsSave ? tokens.uiColor(.systemBlue) : nil,
-                               diameter: tokens.bar(.barButton))
+                               diameter: tokens.bar(.barButton), onBack: { dismiss() })
                     .allowsHitTesting(false)
             }
             .onChange(of: task) { _, _ in relatedEdit = false }
