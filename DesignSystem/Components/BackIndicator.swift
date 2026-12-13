@@ -62,15 +62,34 @@ struct BackIndicator: UIViewControllerRepresentable {
         }
 
         private func fitted(_ image: UIImage, to reference: UIImage) -> UIImage {
-            let size = reference.size
-            guard size.width > 0, size.height > 0, image.size.width > 0, image.size.height > 0 else { return image }
-            let scale = min(1, size.width / image.size.width, size.height / image.size.height)
-            let width = image.size.width * scale
-            let height = image.size.height * scale
-            let rect = CGRect(x: (size.width - width) / 2, y: (size.height - height) / 2, width: width, height: height)
-            return UIGraphicsImageRenderer(size: size).image { _ in image.draw(in: rect) }
-                .withAlignmentRectInsets(reference.alignmentRectInsets)
-                .withRenderingMode(image.renderingMode)
+            let configuration = reference.symbolConfiguration ?? UIImage.SymbolConfiguration(weight: .semibold)
+            let symbol = image.applyingSymbolConfiguration(configuration) ?? image
+            let resolution = max(traitCollection.displayScale, reference.scale)
+            let referenceInk = InkBounds.of(reference, scale: resolution)
+            let symbolInk = InkBounds.of(symbol, scale: resolution)
+            guard !referenceInk.isEmpty, !symbolInk.isEmpty else { return symbol }
+
+            let scale = referenceInk.height / symbolInk.height
+            let origin = CGPoint(x: referenceInk.midX - symbolInk.midX * scale,
+                                 y: referenceInk.midY - symbolInk.midY * scale)
+            let drawing = CGRect(origin: origin, size: CGSize(width: symbol.size.width * scale, height: symbol.size.height * scale))
+            let ink = CGRect(x: origin.x + symbolInk.minX * scale, y: origin.y + symbolInk.minY * scale,
+                             width: symbolInk.width * scale, height: symbolInk.height * scale)
+            let canvas = CGRect(origin: .zero, size: reference.size).union(ink)
+
+            // The wider checkmark keeps the arrow's alignment rectangle in the navigation bar.
+            var alignment = reference.alignmentRectInsets
+            alignment.left -= canvas.minX
+            alignment.right += canvas.maxX - reference.size.width
+            alignment.top -= canvas.minY
+            alignment.bottom += canvas.maxY - reference.size.height
+            let format = UIGraphicsImageRendererFormat.preferred()
+            format.scale = resolution
+            return UIGraphicsImageRenderer(size: canvas.size, format: format).image { _ in
+                symbol.draw(in: drawing.offsetBy(dx: -canvas.minX, dy: -canvas.minY))
+            }
+            .withAlignmentRectInsets(alignment)
+            .withRenderingMode(image.renderingMode)
         }
 
         func restore() {
