@@ -1018,17 +1018,6 @@
         }
       }
     },
-    "color.past": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Done and past"
-          }
-        }
-      }
-    },
     "color.problem": {
       "extractionState": "manual",
       "localizations": {

@@ -39,6 +39,16 @@ struct AccentSettingsTests {
         }
     }
 
+    @Test func oldPastColorsDoNotOverrideTheBundledPalette() {
+        let bundled = TestConfig.tokens
+        let palette = bundled.overridingColors(["past": "#FF0000", "past.dark": "#00FF00"])
+        for style in [UIUserInterfaceStyle.light, .dark] {
+            let traits = UITraitCollection(userInterfaceStyle: style)
+            #expect(palette.uiColor(.past).resolvedColor(with: traits).hexString ==
+                    bundled.uiColor(.past).resolvedColor(with: traits).hexString)
+        }
+    }
+
     @Test func byDefaultTheSwitchIsOff() {
         #expect(!TestConfig.defaults.accent.tabBar)
     }
