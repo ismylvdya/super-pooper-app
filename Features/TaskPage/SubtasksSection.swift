@@ -24,10 +24,14 @@ struct SubtasksSection: View {
         if let draft = editor.draft {
             VStack(alignment: .leading, spacing: 0) {
                 SectionHeader(title: Text(header), info: "info.taskPage.subtasks")
-                if !draft.wrappedValue.subtasks.isEmpty {
+                let subtasks = draft.wrappedValue.subtasks
+                if !subtasks.isEmpty {
                     Plate { draftRows(draft) }
                 }
-                subtaskSettings(hasSubtasks: !draft.wrappedValue.subtasks.isEmpty)
+                subtaskSettings(hasSubtasks: subtasks.contains {
+                    !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                })
+                .padding(.top, subtasks.isEmpty ? 0 : tokens.space(.subtaskGroupGap))
             }
         } else {
             VStack(alignment: .leading, spacing: 0) {
@@ -43,6 +47,7 @@ struct SubtasksSection: View {
                         .padding(.horizontal, -ListTheme.app.rows.sideInset)
                 }
                 subtaskSettings(hasSubtasks: !rows.isEmpty)
+                    .padding(.top, rows.isEmpty ? 0 : tokens.space(.subtaskGroupGap))
             }
             .actionConfirmation($pendingAction) {
                 handler.run($0)
@@ -60,7 +65,6 @@ struct SubtasksSection: View {
                 }
             }
         }
-        .padding(.top, hasSubtasks ? tokens.space(.subtaskGroupGap) : 0)
     }
 
     @ViewBuilder private var addSubtaskRow: some View {
