@@ -1,5 +1,4 @@
 import SwiftUI
-import UIKit
 
 /// Everything about one note, editable. A task shows its status, date, links and text;
 /// a habit shows its history, statistics, options, repeat rule and reminders.
@@ -10,6 +9,8 @@ struct TaskPageScreen: View {
     @Environment(Router.self) private var router
     @Environment(\.openURL) private var openURL
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.tokens) private var tokens
+    @Environment(\.displayScale) private var scale
     let taskName: String
     @State private var renamedTo: String?
     @State private var titleHasEdits = false
@@ -53,7 +54,10 @@ struct TaskPageScreen: View {
                 }
             }
             .background {
-                BackIndicator(image: awaitsSave ? UIImage(systemName: "checkmark")?.withRenderingMode(.alwaysTemplate) : nil)
+                BackIndicator(image: awaitsSave
+                              ? TemplateGlyph.symbol("checkmark", extent: tokens.bar(.backGlyphHeight),
+                                                     along: .vertical, scale: scale, weight: .bold)
+                              : nil)
                     .allowsHitTesting(false)
             }
             .onChange(of: task) { _, _ in relatedEdit = false }

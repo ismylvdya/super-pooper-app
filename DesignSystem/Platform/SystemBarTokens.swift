@@ -42,6 +42,8 @@ enum SystemBarMetric: String, CaseIterable, Sendable {
     case newItemBubble, newItemBubbleInset, classicTabBar, newItemBubbleGap
     /// The height of an upright navigation bar, from the top of the safe area (a banner stands with its buttons).
     case navigationBar
+    /// The visible height of the stock Back arrow in the upright navigation bar.
+    case backGlyphHeight
     /// A system bar button upright (a banner is as tall and as round), and how far under a sheet's top its bar's buttons
     /// start.
     case uprightBarButton, sheetBarTop
