@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// What the chips and the date sheet do not set: a task's status, how it feels, and Show as project.
+/// What the chips and the date sheet do not set: a task's status and how it feels.
 struct TaskPropertiesSection: View {
     @Environment(AppModel.self) private var model
     let editor: TaskEditor
@@ -11,7 +11,6 @@ struct TaskPropertiesSection: View {
         PlateSection(header: "taskPage.properties", info: "info.taskPage.properties") {
             statusRow
             FeelPicker(editor: editor)
-            ShowAsProjectRow(editor: editor)
         }
     }
 

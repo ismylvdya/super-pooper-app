@@ -27,11 +27,7 @@ struct SubtasksSection: View {
                 if !draft.wrappedValue.subtasks.isEmpty {
                     Plate { draftRows(draft) }
                 }
-                Plate {
-                    addSubtaskRow
-                    if !draft.wrappedValue.subtasks.isEmpty { oneAtATime }
-                }
-                .padding(.top, draft.wrappedValue.subtasks.isEmpty ? 0 : tokens.space(.subtaskGroupGap))
+                subtaskSettings(hasSubtasks: !draft.wrappedValue.subtasks.isEmpty)
             }
         } else {
             VStack(alignment: .leading, spacing: 0) {
@@ -46,16 +42,25 @@ struct SubtasksSection: View {
                         .frame(height: height)
                         .padding(.horizontal, -ListTheme.app.rows.sideInset)
                 }
-                Plate {
-                    addSubtaskRow
-                    if !rows.isEmpty { oneAtATime }
-                }
-                .padding(.top, rows.isEmpty ? 0 : tokens.space(.subtaskGroupGap))
+                subtaskSettings(hasSubtasks: !rows.isEmpty)
             }
             .actionConfirmation($pendingAction) {
                 handler.run($0)
             }
         }
+    }
+
+    private func subtaskSettings(hasSubtasks: Bool) -> some View {
+        Plate {
+            addSubtaskRow
+            if hasSubtasks {
+                oneAtATime
+                if !editor.task.isHabit {
+                    ShowAsProjectRow(editor: editor)
+                }
+            }
+        }
+        .padding(.top, hasSubtasks ? tokens.space(.subtaskGroupGap) : 0)
     }
 
     @ViewBuilder private var addSubtaskRow: some View {
