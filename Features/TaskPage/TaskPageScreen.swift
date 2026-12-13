@@ -56,7 +56,7 @@ struct TaskPageScreen: View {
             .background {
                 BackIndicator(image: awaitsSave
                               ? TemplateGlyph.symbol("checkmark", extent: tokens.bar(.backGlyphHeight),
-                                                     along: .vertical, scale: scale, weight: .bold)
+                                                     along: .vertical, scale: scale, weight: .semibold)
                               : nil)
                     .allowsHitTesting(false)
             }
