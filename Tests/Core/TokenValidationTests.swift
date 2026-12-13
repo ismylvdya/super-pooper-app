@@ -28,8 +28,8 @@ struct TokenValidationTests {
 
     @Test(arguments: [
         (["color", "screenBackground", "system"], "systemGroupBackground"),
-        (["color", "task", "light"], "#007AFG"),
-        (["color", "task", "dark"], "0A84F"),
+        (["color", "habit", "light"], "#007AFG"),
+        (["color", "habit", "dark"], "0A84F"),
     ])
     func aBadColorValueIsAConfigError(path: [String], value: String) throws {
         let error = try #require(try configError(setting: path, to: value))
@@ -38,8 +38,8 @@ struct TokenValidationTests {
 
     /// A color needs a hex for the light theme or a system color: not neither, not both.
     @Test func aColorIsEitherSystemOrHex() throws {
-        let missing = try #require(try configError(setting: ["color", "task", "light"], to: nil))
-        #expect(missing.path == "color.task")
+        let missing = try #require(try configError(setting: ["color", "habit", "light"], to: nil))
+        #expect(missing.path == "color.habit")
         let both = try #require(try configError(setting: ["color", "primaryText", "light"], to: "#000000"))
         #expect(both.path == "color.primaryText")
     }

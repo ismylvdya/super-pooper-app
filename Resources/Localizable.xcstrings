@@ -1040,17 +1040,6 @@
         }
       }
     },
-    "color.task": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tasks"
-          }
-        }
-      }
-    },
     "color.widgetBottom": {
       "extractionState": "manual",
       "localizations": {
@@ -5678,17 +5667,6 @@
         }
       }
     },
-    "settings.tasks": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tasks"
-          }
-        }
-      }
-    },
     "settings.timeline": {
       "extractionState": "manual",
       "localizations": {
@@ -7695,17 +7673,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "General"
-          }
-        }
-      }
-    },
-    "settings.plainTasks.summary": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tasks only"
           }
         }
       }

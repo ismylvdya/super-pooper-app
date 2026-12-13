@@ -21,7 +21,7 @@ struct AppearanceSettingsSection: View {
         let end = now.addingTimeInterval(-TimelineWindow.hour)
         let event = CalendarEvent(eventIdentifier: "sample", title: L10n.string("settings.pastOpacity.sampleEvent"),
                                   start: end.addingTimeInterval(-TimelineWindow.hour), end: end, isAllDay: false,
-                                  calendarID: "", calendarTitle: "", colorHex: tokens.color(.task).hexValue)
+                                  calendarID: "", calendarTitle: "", colorHex: tokens.color(.past).hexValue)
         let slot = TimelineSlot(content: .event(event), start: event.start, end: event.end, isPast: true)
         return VStack(alignment: .leading, spacing: tokens.space(.poolRowGap)) {
             TaskRowView(item: item, isCompact: true).taskPlate(isDone: true)

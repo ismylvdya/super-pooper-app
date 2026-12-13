@@ -51,7 +51,7 @@ struct TaskChipRows: View {
         let context = model.context()
         let selected = QuickDue.selection(of: editor.task, context: context)
         ForEach(QuickDue.allCases, id: \.self) { chip in
-            ToggleChip(icon: chip.icon, title: LocalizedStringKey(chip.title(in: context)), tint: .task, isOn: selected == chip, fadesTitle: fades) {
+            ToggleChip(icon: chip.icon, title: LocalizedStringKey(chip.title(in: context)), tint: .systemBlue, isOn: selected == chip, fadesTitle: fades) {
                 Haptics.play(.select)
                 editor.edit { [.due(QuickDue.toggling(chip, task: $0, context: context))] }
             }
@@ -64,7 +64,7 @@ struct TaskChipRows: View {
         let shown = DateChip.shown(of: editor.task, context: model.context())
         let values = [shown.day.map { DateText.format($0, .dateTime.month(.abbreviated).day(), calendar: model.calendar) },
                       shown.time?.string].compactMap { $0 }
-        return ToggleChip(icon: dateChipIcon, values: values, tint: .task, isOn: !values.isEmpty, onLongPress: ringAtDefault) {
+        return ToggleChip(icon: dateChipIcon, values: values, tint: .systemBlue, isOn: !values.isEmpty, onLongPress: ringAtDefault) {
             Haptics.play(.select)
             isPickingDate = true
         }
