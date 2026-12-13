@@ -6,7 +6,6 @@ struct HeaderNameField: View {
     @Environment(Router.self) private var router
     @Environment(\.tokens) private var tokens
     let task: TaskItem
-    var onEdit: (Bool) -> Void = { _ in }
     let onRenamed: (String) -> Void
     @State private var session = UUID()
     @State private var draft: String?
@@ -42,7 +41,6 @@ struct HeaderNameField: View {
         if routeName == nil { routeName = task.name }
         draft = value
         let dirty = value.trimmingCharacters(in: .whitespacesAndNewlines) != (savedName ?? task.name)
-        onEdit(dirty || saving != nil)
         model.setTitleSave(session, save: dirty ? { await commit() } : nil)
     }
 
@@ -53,7 +51,6 @@ struct HeaderNameField: View {
         let submitted = draft.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !submitted.isEmpty, submitted != name else {
             self.draft = nil
-            onEdit(false)
             model.setTitleSave(session, save: nil)
             return
         }
@@ -65,7 +62,6 @@ struct HeaderNameField: View {
                 if self.draft == draft { self.draft = nil }
                 let stillDirty = self.draft.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) != submitted } ?? false
                 onRenamed(submitted)
-                onEdit(stillDirty)
                 if !stillDirty {
                     model.setTitleSave(session, save: nil)
                     if isVisible, router.path.last == .task(routeName ?? name) {

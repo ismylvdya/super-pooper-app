@@ -15,12 +15,11 @@ final class NoteTextEditor {
     /// The write of each note's text waiting for typing to stop, and the writes running.
     @ObservationIgnored private var debounce: [String: Task<Void, Never>] = [:]
     @ObservationIgnored private var failedDrafts: [String: NoteBody] = [:]
-    private var saves: [String: Save] = [:]
+    @ObservationIgnored private var saves: [String: Save] = [:]
 
     private struct Save {
         let id: UUID
         let text: String
-        let isWriting: Bool
         let task: Task<String?, Never>
     }
 
@@ -62,10 +61,6 @@ final class NoteTextEditor {
             guard !Task.isCancelled else { return }
             _ = await save(name)?.value
         }
-    }
-
-    func hasPendingChanges(in name: String) -> Bool {
-        bodies[name]?.hasUnsavedChanges == true || saves[name]?.isWriting == true
     }
 
     /// The page closes: what was typed and not written yet is written now.
@@ -142,7 +137,7 @@ final class NoteTextEditor {
             bodies[name]?.markSaved(written, replacing: text)
             return written
         }
-        saves[name] = Save(id: id, text: text, isWriting: body.hasUnsavedChanges || previous?.isWriting == true, task: save)
+        saves[name] = Save(id: id, text: text, task: save)
         return save
     }
 

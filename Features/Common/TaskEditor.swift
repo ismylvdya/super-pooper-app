@@ -10,8 +10,6 @@ struct TaskEditor {
     /// Changes decided from the note as it is when they are applied (a toggle tapped twice quickly flips twice).
     let edit: (@escaping (TaskItem) -> [TaskEdit]) -> Void
 
-    var didEdit: () -> Void = {}
-
     var isDraft: Bool { draft != nil }
 
     func apply(_ changes: [TaskEdit]) { edit { _ in changes } }
@@ -21,12 +19,10 @@ struct TaskEditor {
         edit { note in TaskMarking(today: today).changes(setting: status, on: note) }
     }
 
-    static func note(_ task: TaskItem, model: AppModel, onEdit: @escaping () -> Void,
-                     onFinish: @escaping (Bool) -> Void, onRelatedEdit: @escaping () -> Void) -> TaskEditor {
-        TaskEditor(task: task, draft: nil, edit: { changes in
-            onEdit()
-            Task { onFinish(await model.edit(task.name, changes)) }
-        }, didEdit: onRelatedEdit)
+    static func note(_ task: TaskItem, model: AppModel) -> TaskEditor {
+        TaskEditor(task: task, draft: nil) { changes in
+            Task { await model.edit(task.name, changes) }
+        }
     }
 
     static func draft(_ draft: Binding<NoteDraft>) -> TaskEditor {
