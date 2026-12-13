@@ -58,9 +58,9 @@ struct NoteBodyTests {
         let repository = try #require(model.parts.services.tasks as? InMemoryTaskStore)
         await model.openBody(of: name)
         model.editBody("Готовое описание", of: name)
-        #expect(model.noteBody(name)?.hasUnsavedChanges == true)
+        #expect(model.hasPendingBody(of: name))
         await model.finishBody(of: name)
-        #expect(model.noteBody(name)?.hasUnsavedChanges == false)
+        #expect(!model.hasPendingBody(of: name))
         await delay.gate.open()
         #expect(await repository.bodyWrites == ["Готовое описание"])
         #expect(events.sent.last == .descriptionSaved(name))
@@ -90,7 +90,7 @@ struct NoteBodyTests {
         await delay.gate.open()
         #expect(await repository.bodyWrites == ["Описано"])
         #expect(model.task(named: newName) != nil)
-        #expect(model.noteBody(name)?.hasUnsavedChanges == false)
+        #expect(!model.hasPendingBody(of: name))
     }
 
     /// Leaving the page before the pause is over writes the text at once; the page opened again reads it back.

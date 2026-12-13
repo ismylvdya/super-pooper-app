@@ -9,6 +9,7 @@ import os
 final class SyncService: SettingsObserver {
     private(set) var hasLoaded = false
     private(set) var isSyncing = false
+    private(set) var successfulSyncs = 0
     @ObservationIgnored private var titleSaves: [UUID: () async -> Void] = [:]
     @ObservationIgnored private let config: AppConfig
     @ObservationIgnored private let services: AppServices
@@ -202,6 +203,7 @@ final class SyncService: SettingsObserver {
         if !promoted.isEmpty { appEvents.send(.promoted(promoted)) }
         if day.announceProblems(problems), config.flags.problemBadge { appEvents.send(.problemsFound(problems)) }
         await texts.reopenUnavailable()
+        if services.vault.hasVault, !scanFailed, conflicts.isEmpty { successfulSyncs += 1 }
     }
 
     /// Today's sections and order as another device or a hand left them in the file (what iCloud kept, when two disagreed).

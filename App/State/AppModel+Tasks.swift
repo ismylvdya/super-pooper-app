@@ -189,7 +189,10 @@ extension AppModel {
 
     // MARK: - Text
 
+    var successfulSyncs: Int { parts.sync.successfulSyncs }
+
     func setTitleSave(_ id: UUID, save: (() async -> Void)?) { parts.sync.setTitleSave(id, save: save) }
+    func hasPendingBody(of name: String) -> Bool { parts.texts.hasPendingChanges(in: name) }
 
     func openBody(of name: String) async { await parts.texts.open(name) }
     func editBody(_ text: String, of name: String) { parts.texts.edit(text, of: name) }

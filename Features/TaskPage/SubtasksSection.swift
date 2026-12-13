@@ -52,7 +52,10 @@ struct SubtasksSection: View {
                 }
                 .padding(.top, rows.isEmpty ? 0 : tokens.space(.subtaskGroupGap))
             }
-            .actionConfirmation($pendingAction) { handler.run($0) }
+            .actionConfirmation($pendingAction) {
+                editor.didEdit()
+                handler.run($0)
+            }
         }
     }
 
@@ -81,6 +84,7 @@ struct SubtasksSection: View {
         if let draft = editor.draft {
             draft.wrappedValue.subtasks.append(name)
         } else {
+            editor.didEdit()
             Task { await model.addSubtask(name, to: editor.task.name) }
         }
     }
@@ -124,11 +128,13 @@ struct SubtasksSection: View {
     }
 
     private func moved(_ sections: [ListSection<DayItem>]) {
+        editor.didEdit()
         Task { await model.reorderTasks(sections.flatMap(\.items).map(\.id)) }
     }
 
     /// Carried over the right part: under the one above; out from under its parent: a subtask of this task again.
     private func nested(_ name: String, _ nest: ListNest<String>) {
+        editor.didEdit()
         Task { await model.nest(name, under: nest.parent ?? editor.task.name, index: nest.index) }
     }
 
@@ -144,6 +150,7 @@ struct SubtasksSection: View {
 
     private var engine: EngineActions {
         EngineActions(model: model, tokens: tokens, registry: registry, icons: icons) { action, name in
+            if !model.needsConfirmation(action) && action.id != .open && action.id != .openInObsidian { editor.didEdit() }
             handler.handle(action, taskName: name)
         }
     }
