@@ -243,7 +243,7 @@ actor TaskFileStore: TaskStore {
                     if updatesMarkdown { try await write(snapshot.document, basedOn: snapshot, root: root) }
                     try archiveMigratedSubhabits(migratedSubhabits, basedOn: snapshot, root: root)
                     if updatesMarkdown { snapshot = try await read(root: root) }
-                } catch TaskStoreError.concurrentEdit {
+                } catch TaskStoreError.staleWrite {
                     snapshot = try await read(root: root)
                 } catch TaskStoreError.versionConflict {
                     snapshot = try await read(root: root)

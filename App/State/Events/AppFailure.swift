@@ -28,7 +28,7 @@ enum AppFailure: Equatable, Sendable {
         case TaskStoreError.invalidName(let name): self = .invalidName(name)
         case TaskStoreError.fileMissing(let name): self = .noteMissing(name)
         case TaskStoreError.notConfirmed(let name), NoteWriteError.notConfirmed(let name): self = .writeNotConfirmed(name)
-        case TaskStoreError.concurrentEdit(let name): self = .concurrentEdit(name)
+        case TaskStoreError.concurrentEdit(let name), TaskStoreError.staleWrite(let name): self = .concurrentEdit(name)
         case TaskStoreError.versionConflict(let file): self = .versionConflict(file)
         case TaskStoreError.invalidResolution(let file): self = .invalidResolution(file)
         case TaskStoreError.notDownloaded(let file): self = .vaultFile(.notDownloaded(file: file))

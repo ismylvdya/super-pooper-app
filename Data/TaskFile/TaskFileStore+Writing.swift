@@ -1,6 +1,16 @@
 import Foundation
 
 extension TaskFileStore {
+    func writeWithRetry<T>(_ operation: (URL) async throws -> T) async throws -> T {
+        try await location.withRoot { root in
+            do {
+                return try await operation(root)
+            } catch TaskStoreError.staleWrite {
+                return try await operation(root)
+            }
+        }
+    }
+
     struct FileChange: Sendable {
         let url: URL
         let base: String?
@@ -15,12 +25,12 @@ extension TaskFileStore {
         // Trash can receive items from either Done or Archive.
         let archives: [(TaskSection, URL)] = [(.trash, trashURL(root: root)), (.done, doneURL(root: root)),
                                               (.archive, archiveURL(root: root))]
-        let changes = try archives.compactMap { section, url in
+        let changes = archives.compactMap { section, url in
             let original = snapshot.source[url]
-            return try markdownChange(url, from: snapshot.original.archiveText(in: section, format: format, preserving: original),
-                                      to: document.archiveText(in: section, format: format, preserving: original), snapshot: snapshot)
+            return markdownChange(url, from: snapshot.original.archiveText(in: section, format: format, preserving: original),
+                                  to: document.archiveText(in: section, format: format, preserving: original), snapshot: snapshot)
         }
-        let openChange = try markdownChange(active, from: snapshot.original.tasksText(format: format),
+        let openChange = markdownChange(active, from: snapshot.original.tasksText(format: format),
                                         to: document.tasksText(format: format), snapshot: snapshot)
         let open = [openChange].compactMap { $0 }
         let markdown = activeFirst ? open + changes : changes + open
@@ -43,18 +53,19 @@ extension TaskFileStore {
         return FileChange(url: url, base: snapshot.source[url], text: try habit.text(), mergeMarkdown: false)
     }
 
-    private func markdownChange(_ url: URL, from before: String, to after: String, snapshot: Snapshot) throws -> FileChange? {
+    private func markdownChange(_ url: URL, from before: String, to after: String, snapshot: Snapshot) -> FileChange? {
         let base = snapshot.source[url]
         if snapshot.requiresMigration || base == nil {
             guard base != after else { return nil }
             return FileChange(url: url, base: base, text: after, mergeMarkdown: false)
         }
         guard before != after, let base else { return nil }
-        // Apply the semantic edit to what the person wrote, preserving unrelated formatting.
-        guard let text = MarkdownMerge.combine(base: before, base, after) else {
-            throw TaskStoreError.concurrentEdit(url.lastPathComponent)
+        if let merged = MarkdownMerge.combine(base: before, base, after) {
+            return FileChange(url: url, base: base, text: merged, mergeMarkdown: true)
         }
-        return FileChange(url: url, base: base, text: text, mergeMarkdown: true)
+        let projected = MarkdownMerge.apply(after, to: base, parsed: before)
+        let verifies = TaskDocument(text: projected, format: format) == TaskDocument(text: after, format: format)
+        return FileChange(url: url, base: base, text: verifies ? projected : after, mergeMarkdown: true)
     }
 
     private func commit(_ changes: [FileChange]) async throws {
@@ -68,7 +79,7 @@ extension TaskFileStore {
                 if current == change.base || current == change.text { return change.text }
                 if change.mergeMarkdown, let base = change.base, let current,
                    let merged = MarkdownMerge.combine(base: base, current, change.text) { return merged }
-                throw TaskStoreError.concurrentEdit(url.lastPathComponent)
+                throw TaskStoreError.staleWrite(url.lastPathComponent)
             }
         }
     }

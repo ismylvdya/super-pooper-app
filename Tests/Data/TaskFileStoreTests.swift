@@ -150,6 +150,29 @@ struct TaskFileStoreTests {
         #expect(try String(contentsOf: file, encoding: .utf8) == changed)
     }
 
+    @Test func descriptionKeepsSavingAfterATrailingNewlineWasNormalized() async throws {
+        let repository = store()
+        try write("## Next actions\n- [ ] A\n")
+        let task = try #require(try await repository.load().tasks.first)
+        let first = try await repository.setText("First line\n", of: task, basedOn: "")
+        #expect(try await repository.text(of: task) == "First line")
+
+        _ = try await repository.setText("First line\nNext line", of: task, basedOn: first.savedText)
+        #expect(try await repository.text(of: task) == "First line\nNext line")
+    }
+
+    @Test func aConcurrentDescriptionChangeIsStillPreserved() async throws {
+        let repository = store()
+        try write("## Next actions\n- [ ] A\n    Original\n")
+        let task = try #require(try await repository.load().tasks.first)
+
+        _ = try await repository.setText("From Obsidian", of: task, basedOn: "Original")
+        await #expect(throws: TaskStoreError.concurrentEdit("A")) {
+            try await repository.setText("From iPhone", of: task, basedOn: "Original\n")
+        }
+        #expect(try await repository.text(of: task) == "From Obsidian")
+    }
+
     private let archiveLinks = "%% SuperPooper index %%\n## [[Done]]  \n## [[Archive]]  \n## [[Trash]]  \n%% End SuperPooper index %%\n"
 
     @Test func syncReplacesTheOldTreeAndKeepsOneFooter() async throws {

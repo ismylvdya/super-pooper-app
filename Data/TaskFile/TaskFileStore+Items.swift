@@ -3,7 +3,7 @@ import Foundation
 /// Writing items: a task is its line, a habit its JSON file and its lines in Done.
 extension TaskFileStore {
     func apply(_ changes: [TaskEdit], to task: TaskItem) async throws -> TaskWriteResult {
-        try await location.withRoot { root in
+        try await writeWithRetry { root in
             var snapshot = try await read(root: root)
             let id = task.id.value
             if var file = snapshot.habits[id] {
@@ -134,7 +134,7 @@ extension TaskFileStore {
     /// Items refer to each other by ids, so the others keep following it (`dependents` need nothing).
     func rename(_ task: TaskItem, to newName: String, dependents: [TaskItem]) async throws -> TaskItem {
         guard nameProblem(in: newName) == nil else { throw TaskStoreError.invalidName(newName) }
-        return try await location.withRoot { root in
+        return try await writeWithRetry { root in
             var snapshot = try await read(root: root)
             let id = task.id.value
             if snapshot.isTaken(newName, except: id) { throw TaskStoreError.nameTaken(newName) }
@@ -173,30 +173,36 @@ extension TaskFileStore {
     }
 
     func setText(_ text: String, of task: TaskItem, basedOn original: String?) async throws -> TaskWriteResult {
-        try await location.withRoot { root in
+        try await writeWithRetry { root in
             var snapshot = try await read(root: root)
             let id = task.id.value
             let entry = snapshot.document.entry(id: id)
             guard let latest = snapshot.habits[id]?.note ?? entry?.note.joined(separator: "\n") else {
                 throw TaskStoreError.fileMissing(task.name)
             }
+            let habit = snapshot.habits[id]
+            let stored = { (value: String) in habit == nil ? Self.lines(of: value).joined(separator: "\n") : value }
+            let proposed = stored(text)
+            let current = stored(latest)
+            let baseline = original.map(stored)
             let merged: String
-            if let original {
-                guard let combined = MarkdownMerge.combine(base: original, latest, text) else {
+            if let baseline {
+                guard let combined = MarkdownMerge.combine(base: baseline, current, proposed) else {
                     throw TaskStoreError.concurrentEdit(task.name)
                 }
                 merged = combined
             } else {
-                merged = text
+                merged = proposed
             }
-            if var file = snapshot.habits[id] {
+            if var file = habit {
                 file.note = merged
                 try await write(file, basedOn: snapshot, root: root)
             } else {
                 snapshot.document.update(id: id) { $0.note = Self.lines(of: merged) }
                 try await write(snapshot.document, basedOn: snapshot, root: root)
             }
-            return TaskWriteResult(task: task, hadConflict: original.map { $0 != latest } ?? false, savedText: merged)
+            return TaskWriteResult(task: task, hadConflict: baseline.map { $0 != current } ?? false,
+                                   savedText: merged == proposed ? text : merged)
         }
     }
 

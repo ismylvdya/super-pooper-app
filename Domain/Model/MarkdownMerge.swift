@@ -12,8 +12,35 @@ enum MarkdownMerge {
             guard !ours.contains(where: { overlaps($0, edit) }) else { return nil }
             combined.append(edit)
         }
+        return applying(combined, to: original)
+    }
+
+    /// Applies an edit to the exact source that produced the parsed baseline. An overlapping difference here
+    /// belongs to that source's formatting. Changes from another writer go through combine instead.
+    static func apply(_ revised: String, to source: String, parsed baseline: String) -> String {
+        let lines = baseline.components(separatedBy: "\n")
+        let edits = LineEdit.between(lines, and: revised.components(separatedBy: "\n"))
+        let formatting = LineEdit.between(lines, and: source.components(separatedBy: "\n")).flatMap { change in
+            guard change.range.count == change.replacement.count else { return [change] }
+            return zip(change.range, change.replacement).map { index, line in
+                LineEdit(range: index..<(index + 1), replacement: [line])
+            }
+        }
+        let retained = formatting.filter { format in
+            !edits.contains { edit in
+                if format.range.isEmpty && edit.range.isEmpty { return format.range == edit.range }
+                return format.range.overlaps(edit.range)
+                    || (format.range.isEmpty && edit.range.contains(format.range.lowerBound))
+                    || (edit.range.isEmpty && edit.range.lowerBound > format.range.lowerBound
+                        && format.range.contains(edit.range.lowerBound))
+            }
+        }
+        return applying(edits + retained, to: lines)
+    }
+
+    private static func applying(_ edits: [LineEdit], to original: [String]) -> String {
         var lines = original
-        for edit in combined.sorted(by: { ($0.range.lowerBound, $0.range.upperBound) > ($1.range.lowerBound, $1.range.upperBound) }) {
+        for edit in edits.sorted(by: { ($0.range.lowerBound, $0.range.upperBound) > ($1.range.lowerBound, $1.range.upperBound) }) {
             lines.replaceSubrange(edit.range, with: edit.replacement)
         }
         return lines.joined(separator: "\n")

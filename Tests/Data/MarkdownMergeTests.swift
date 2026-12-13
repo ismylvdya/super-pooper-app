@@ -17,6 +17,20 @@ struct MarkdownMergeTests {
         #expect(MarkdownMerge.combine(base: base, "## Next actions\n- [ ] Mac\n", "## Next actions\n- [ ] iPhone\n") == nil)
     }
 
+    @Test func sourceFormattingDoesNotConflictWithTheEditItWasParsedFrom() {
+        let first = "- [ ] A 📅 2026-10-22 ⚠️"
+        let before = first + "\n- [ ] B 📅 2026-10-22 ⚠️\n"
+        let source = "- [ ] A ⚠️ 📅 2026-10-22\n- [ ] B ⚠️ 📅 2026-10-22\n"
+        let after = first + "\n    Description\n- [ ] B 📅 2026-10-22 ⚠️\n"
+
+        #expect(MarkdownMerge.combine(base: before, source, after) == nil)
+        let projected = MarkdownMerge.apply(after, to: source, parsed: before)
+        #expect(projected == "- [ ] A ⚠️ 📅 2026-10-22\n    Description\n- [ ] B ⚠️ 📅 2026-10-22\n")
+
+        let external = source.replacingOccurrences(of: "- [ ] A", with: "- [ ] A renamed")
+        #expect(MarkdownMerge.combine(base: source, external, projected) == nil)
+    }
+
     @Test func fileCoordinationUsesBytesWrittenAfterTheInitialRead() async throws {
         let fileSystem = CoordinatedFileSystem()
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)

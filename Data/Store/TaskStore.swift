@@ -34,6 +34,7 @@ enum TaskStoreError: Error, Equatable, Sendable {
     /// The change was written, but what was read back does not show it: it does not count as made.
     case notConfirmed(String)
     case concurrentEdit(String)
+    case staleWrite(String)
     case versionConflict(String)
     case invalidResolution(String)
     /// iCloud did not bring the file down in time; nothing was read or written.
