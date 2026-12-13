@@ -72,8 +72,8 @@ struct SettingsMigrationTests {
 
     /// With the old accent gone from the settings, the tokens take an accent override like any other color.
     @Test func theTokensApplyEveryKnownColor() {
-        let tokens = TestConfig.tokens.overridingColors(["accent": "#FF0000", "unknown": "#00FF00", "task": "nothex"])
+        let tokens = TestConfig.tokens.overridingColors(["accent": "#FF0000", "unknown": "#00FF00", "habit": "nothex"])
         #expect(tokens.uiColor(.accent).hexString == "#FF0000")
-        #expect(tokens.uiColor(.task).hexString == TestConfig.tokens.uiColor(.task).hexString)
+        #expect(tokens.uiColor(.habit).hexString == TestConfig.tokens.uiColor(.habit).hexString)
     }
 }

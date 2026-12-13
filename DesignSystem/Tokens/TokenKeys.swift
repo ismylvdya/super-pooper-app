@@ -110,7 +110,7 @@ enum FontToken: String, CaseIterable, Sendable {
 enum ColorToken: String, ConfigName {
     /// The outline of a row picked in Select mode: between a section's title and the text.
     case selectionOutline
-    case systemBlue, accent, tabBar, tabBarPick, switchOn, task, habit, high, energy, pleasant, heart, alarmButton, alarmButtonText, overdue, energyOnFill, heartOnFill, eventIconGlyph, nowLine, problem
+    case systemBlue, accent, tabBar, tabBarPick, switchOn, habit, high, energy, pleasant, heart, alarmButton, alarmButtonText, overdue, energyOnFill, heartOnFill, eventIconGlyph, nowLine, problem
     case past, swipeNeutral, screenBackground, plateBackground, chipBackground, primaryText, secondaryText, tertiaryText
     case bannerBackground, infoText, destructive, timelineGrid
     case success, warning, error, shadow, widgetPlate, widgetTop, widgetBottom, listSeparator
@@ -123,7 +123,7 @@ enum ColorToken: String, ConfigName {
 
 /// The settings sections where the user picks colors (`editableColors`: which colors each offers, in order).
 enum ColorSettingsGroup: String, CaseIterable, Sendable {
-    case general, tasks, habits, widgets
+    case general, habits, widgets
 }
 
 /// Letters a drawing is measured by.

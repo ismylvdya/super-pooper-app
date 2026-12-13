@@ -5,7 +5,7 @@ import Foundation
 enum Icon: String, CaseIterable, Codable, Sendable {
     case menuChevrons, feelNeutral, close
     case settings, more, undo, redo, info, problem, sync
-    case tabBarSettings, plainTaskSettings, general, widgets, overdue, energy, pleasant, feel, chipOrder, timeZone, high, due, datePick, time
+    case tabBarSettings, general, widgets, overdue, energy, pleasant, feel, chipOrder, timeZone, high, due, datePick, time
     case previousTasks, nextTasks, previousEvent, nextEvent, event, reminder, habit
     /// A started task, before its name (an SVG of the app's, in the started color).
     case started

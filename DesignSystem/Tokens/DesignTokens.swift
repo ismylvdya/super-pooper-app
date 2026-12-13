@@ -105,11 +105,11 @@ struct DesignTokens: Decodable, Sendable {
     static func darkColorKey(_ token: ColorToken) -> String { token.rawValue + ".dark" }
 
     /// User color choices (settings) over the bundled palette: under a token's name its color, in both themes unless the
-    /// dark one has its own (`darkColorKey`). Unknown names and bad hex are ignored.
+    /// dark one has its own (`darkColorKey`). System blue stays native.
     func overridingColors(_ hexByName: [String: String]) -> DesignTokens {
         var overrides: [ColorToken: ColorSpec] = [:]
         let valid = hexByName.filter { UIColor(hex: $0.value) != nil }
-        for token in ColorToken.allCases {
+        for token in ColorToken.allCases where token != .systemBlue {
             let own = valid[token.rawValue]
             let dark = valid[Self.darkColorKey(token)]
             guard own != nil || dark != nil else { continue }

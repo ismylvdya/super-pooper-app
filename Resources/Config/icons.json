@@ -12,7 +12,6 @@
   "energy": "NeedEnergyFrog",
   "overdue": "clock.fill",
   "tabBarSettings": "dock.rectangle",
-  "plainTaskSettings": "checklist",
   "general": "gearshape",
   "widgets": "square.grid.2x2",
   "pleasant": "heart.fill",

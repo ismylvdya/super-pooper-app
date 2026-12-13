@@ -48,7 +48,6 @@ enum Route: Hashable {
     case habitSettings
     case clockSettings
     case tabBarSettings
-    case plainTaskSettings
     case generalSettings
     case notificationSettings
     case widgetSettings

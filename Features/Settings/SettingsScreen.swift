@@ -54,9 +54,6 @@ struct SettingsScreen: View {
             SettingsLink(route: .widgetSettings, icon: .widgets, title: "settings.widgets")
         }
         PlateSection(header: nil) {
-            SettingsLink(route: .plainTaskSettings, icon: .plainTaskSettings, title: "settings.plainTasks.summary")
-        }
-        PlateSection(header: nil) {
             // The tab bar's own symbol for Habits, whatever it is set to (Settings → Tab bar).
             SettingsLink(route: .habitSettings, icon: .habitSettings, title: "settings.habits.summary",
                          iconImage: TabIconImage.image(model.tabBarSymbols.symbol(of: .habits, isSelected: false), font: tokens.uiFont(.rowTitle),

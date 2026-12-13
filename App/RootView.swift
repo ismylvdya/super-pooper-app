@@ -206,7 +206,6 @@ struct RootView: View {
         case .taskSettings: TaskSettingsScreen()
         case .clockSettings: ClockSettingsScreen()
         case .tabBarSettings: TabBarSettingsScreen()
-        case .plainTaskSettings: PlainTaskSettingsScreen()
         case .generalSettings: GeneralSettingsScreen()
         case .notificationSettings: NotificationSettingsScreen()
         case .widgetSettings: WidgetSettingsScreen()
