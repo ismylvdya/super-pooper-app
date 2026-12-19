@@ -142,15 +142,21 @@ extension TaskFileStore: TaskTrash, TaskFamilyDeleting, DayMirroring, ExternalLi
             var snapshot = try await read(root: root)
             if note.id.hasPrefix(Self.habitPrefix) {
                 let id = String(note.id.dropFirst(Self.habitPrefix.count))
-                _ = snapshot.document.remove(in: .trash, where: { $0.id == id })
+                let family = snapshot.document.remove(in: .trash, where: { $0.id == id })?.entry
+                try permanentDeletions.record(family.map(deletedNames) ?? [TaskLineIDs.open(note.name)], in: root)
                 try await write(snapshot.document, basedOn: snapshot, root: root)
                 try fileSystem.remove(habitsTrash(root: root).appendingPathComponent(id + ".json"))
                 return
             }
             let id = String(note.id.dropFirst(Self.taskPrefix.count))
-            _ = snapshot.document.remove(where: { $0.id == id })
+            guard let family = snapshot.document.remove(in: .trash, where: { $0.id == id })?.entry else { return }
+            try permanentDeletions.record(deletedNames(family), in: root)
             try await write(snapshot.document, basedOn: snapshot, root: root)
         }
+    }
+
+    private func deletedNames(_ entry: TaskEntry) -> [String] {
+        [TaskLineIDs.open(entry.name)] + entry.children.flatMap(deletedNames)
     }
 
     // MARK: - The day's look

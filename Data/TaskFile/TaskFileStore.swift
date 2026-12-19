@@ -51,6 +51,8 @@ actor TaskFileStore: TaskStore {
     let boundary: @Sendable () -> LocalTime
     let makeID: @Sendable () -> String
     let lookMemory: DayLookMemory
+    let permanentDeletions: PermanentDeletionMemory
+    var pendingMarkdownWrite: (url: URL, base: String, written: String)?
 
     init(location: VaultLocating, fileSystem: NoteFileSystem, ubiquity: UbiquityService, format: TaskFileFormat,
          obsidian: ObsidianConventions, backups: BackupService, rules: RulesConfig,
@@ -71,6 +73,7 @@ actor TaskFileStore: TaskStore {
         self.boundary = boundary
         self.makeID = makeID
         self.lookMemory = lookMemory
+        permanentDeletions = PermanentDeletionMemory(store: JSONFileStore(directory: backups.directory.deletingLastPathComponent()))
     }
 
     // MARK: - The files
@@ -219,6 +222,7 @@ actor TaskFileStore: TaskStore {
 
     func load() async throws -> VaultScanResult {
         try await location.withRoot { root in
+            let remembered = pendingMarkdownWrite
             var snapshot: Snapshot
             do {
                 snapshot = try await read(root: root)
@@ -230,7 +234,16 @@ actor TaskFileStore: TaskStore {
                 return VaultScanResult(tasks: [], fileProblems: [.tasksFolderMissing(folder)], conflicted: [])
             }
             var conflicts = conflictedFiles(root: root, snapshot: snapshot)
+            if resolveMarkdownConflicts(conflicts, snapshot: snapshot, root: root) {
+                snapshot = try await read(root: root)
+                conflicts = conflictedFiles(root: root, snapshot: snapshot)
+            }
             if conflicts.isEmpty {
+                if let remembered, remembered.url == fileURL(root: root),
+                   let pending = pendingMarkdownWrite, pending.url == remembered.url, pending.written == remembered.written,
+                   snapshot.source[pending.url] != pending.written {
+                    pendingMarkdownWrite = nil
+                }
                 do {
                     try await migrateHabitSettings(snapshot, root: root)
                     if snapshot.habits.values.contains(where: { $0.parent != nil }) {

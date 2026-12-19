@@ -74,6 +74,87 @@ struct TaskFileStoreTests {
         #expect(try String(contentsOf: file, encoding: .utf8) == manual)
     }
 
+    @Test func cloudConflictKeepsANewLocalTaskMissingFromMarkdownAndTrash() async throws {
+        let cloud = FakeUbiquityService()
+        let repository = store(ubiquity: cloud)
+        try write("## Next actions\n- [ ] First\n")
+        _ = try await repository.load()
+        let markdown = try String(contentsOf: file, encoding: .utf8)
+        _ = try await repository.create(draft(), named: "Restore me")
+        let fuller = try String(contentsOf: file, encoding: .utf8)
+        try write(markdown)
+        cloud.conflict(format.file, versions: [fuller])
+
+        let scan = try await repository.load()
+        #expect(scan.conflicted.isEmpty)
+        #expect(Set(scan.tasks.map(\.name)) == ["First", "Restore me"])
+        #expect(try String(contentsOf: file, encoding: .utf8) == fuller)
+    }
+
+    @Test func cloudConflictDoesNotRestoreATaskAlreadyInTrash() async throws {
+        let cloud = FakeUbiquityService()
+        let repository = store(ubiquity: cloud)
+        try write("## Next actions\n- [ ] First\n- [ ] Deleted\n")
+        let initial = try await repository.load()
+        let deleted = try #require(initial.tasks.first { $0.name == "Deleted" })
+        let before = try String(contentsOf: file, encoding: .utf8)
+        _ = try await repository.delete(deleted)
+        cloud.conflict(format.file, versions: [before])
+
+        let scan = try await repository.load()
+        #expect(scan.conflicted == [format.file])
+        #expect(!scan.tasks.contains { $0.name == "Deleted" })
+    }
+
+    @Test func anOldCloudCopyCannotBringBackATaskPermanentlyDeletedFromTrash() async throws {
+        let cloud = FakeUbiquityService()
+        let repository = store(ubiquity: cloud)
+        let task = try await repository.create(draft(), named: "Permanently deleted")
+        let oldTasks = try String(contentsOf: file, encoding: .utf8)
+        let trash = try #require(try await repository.delete(task))
+        let trashFile = file.deletingLastPathComponent().appendingPathComponent(format.trashFile)
+        let oldTrash = try String(contentsOf: trashFile, encoding: .utf8)
+        try await repository.deletePermanently(trash)
+        let deletedTasks = try String(contentsOf: file, encoding: .utf8)
+        let deletedTrash = try String(contentsOf: trashFile, encoding: .utf8)
+        let reopened = store(ubiquity: cloud)
+
+        cloud.conflict(format.trashFile, versions: [oldTrash])
+        _ = try await reopened.load()
+        #expect(try String(contentsOf: trashFile, encoding: .utf8) == deletedTrash)
+
+        try Data(oldTrash.utf8).write(to: trashFile)
+        cloud.conflict(format.trashFile, versions: [deletedTrash])
+        _ = try await reopened.load()
+        #expect(try String(contentsOf: trashFile, encoding: .utf8) == deletedTrash)
+
+        cloud.conflict(format.file, versions: [oldTasks])
+        _ = try await reopened.load()
+        #expect(try String(contentsOf: file, encoding: .utf8) == deletedTasks)
+        #expect(try await reopened.notes().isEmpty)
+        let recreated = try await reopened.create(draft(), named: task.name)
+        #expect(recreated.name == task.name)
+    }
+
+    @Test func cloudConflictRebasesAKnownLocalEditOnTheMarkdownCopy() async throws {
+        let cloud = FakeUbiquityService()
+        let repository = store(ubiquity: cloud)
+        try write("## Next actions\n- [ ] First\n- [ ] Second\n")
+        let scan = try await repository.load()
+        let task = try #require(scan.tasks.first { $0.name == "First" })
+        let base = try String(contentsOf: file, encoding: .utf8)
+        _ = try await repository.setText("From iPhone", of: task, basedOn: "")
+        let local = try String(contentsOf: file, encoding: .utf8)
+        let markdown = base.replacingOccurrences(of: "- [ ] Second", with: "- [ ] Second\n- [ ] From Obsidian")
+        try write(markdown)
+        cloud.conflict(format.file, versions: [local])
+
+        let resolved = try await repository.load()
+        #expect(resolved.conflicted.isEmpty)
+        #expect(resolved.tasks.map(\.name) == ["First", "Second", "From Obsidian"])
+        #expect(try await repository.text(of: task) == "From iPhone")
+    }
+
     @Test func cloudConflictPreservesBothVersionsUntilReviewed() async throws {
         let cloud = FakeUbiquityService()
         let repository = store(ubiquity: cloud)

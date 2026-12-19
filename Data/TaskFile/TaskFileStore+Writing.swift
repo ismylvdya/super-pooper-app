@@ -7,6 +7,13 @@ extension TaskFileStore {
                 return try await operation(root)
             } catch TaskStoreError.staleWrite {
                 return try await operation(root)
+            } catch TaskStoreError.versionConflict(let name) {
+                let snapshot = try await read(root: root)
+                let conflicts = conflictedFiles(root: root, snapshot: snapshot)
+                guard resolveMarkdownConflicts(conflicts, snapshot: snapshot, root: root) else {
+                    throw TaskStoreError.versionConflict(name)
+                }
+                return try await operation(root)
             }
         }
     }
@@ -20,7 +27,7 @@ extension TaskFileStore {
 
     /// Copy/move operations put the destination first so a failed disk write leaves a duplicate, never a missing task.
     func write(_ document: TaskDocument, basedOn snapshot: Snapshot, root: URL, activeFirst: Bool = false,
-               habit: HabitFile? = nil) async throws {
+               habit: HabitFile? = nil, tracksLocalEdit: Bool = false) async throws {
         let active = fileURL(root: root)
         // Trash can receive items from either Done or Archive.
         let archives: [(TaskSection, URL)] = [(.trash, trashURL(root: root)), (.done, doneURL(root: root)),
@@ -39,7 +46,7 @@ extension TaskFileStore {
             _ = try backups.backup(originals, reason: "split-task-files-\(UUID().uuidString)")
         }
         let habitChange = try habit.map { try change(for: $0, basedOn: snapshot, root: root) }
-        try await commit([habitChange].compactMap { $0 } + markdown)
+        try await commit([habitChange].compactMap { $0 } + markdown, track: tracksLocalEdit ? active : nil)
     }
 
     func write(_ habit: HabitFile, basedOn snapshot: Snapshot, root: URL) async throws {
@@ -68,9 +75,9 @@ extension TaskFileStore {
         return FileChange(url: url, base: base, text: verifies ? projected : after, mergeMarkdown: true)
     }
 
-    private func commit(_ changes: [FileChange]) async throws {
+    private func commit(_ changes: [FileChange], track active: URL? = nil) async throws {
         let changes = changes.filter { $0.base != $0.text }
-        try await fileSystem.update(changes.map(\.url)) { [ubiquity] latest, urls in
+        let written = try await fileSystem.update(changes.map(\.url)) { [ubiquity] latest, urls in
             try zip(changes.indices, urls).map { index, url in
                 let change = changes[index]
                 let current = latest[index]
@@ -82,6 +89,17 @@ extension TaskFileStore {
                 throw TaskStoreError.staleWrite(url.lastPathComponent)
             }
         }
+        if let previous = pendingMarkdownWrite, active == nil, written[previous.url] != nil {
+            pendingMarkdownWrite = nil
+        }
+        guard let active, let change = written[active] else { return }
+        guard changes.count == 1, changes.first?.mergeMarkdown == true, let before = change.before else {
+            pendingMarkdownWrite = nil
+            return
+        }
+        let previous = pendingMarkdownWrite
+        let base = previous.flatMap { $0.url == active && $0.written == before ? $0.base : nil } ?? before
+        pendingMarkdownWrite = (active, base, change.after)
     }
 
     func migrateHabitSettings(_ snapshot: Snapshot, root: URL) async throws {

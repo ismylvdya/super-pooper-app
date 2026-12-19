@@ -109,7 +109,7 @@ extension TaskFileStore: TaskOrdering {
                     reorderSiblings(&snapshot.document.sections[section].groups[group].entries)
                 }
             }
-            try await write(snapshot.document, basedOn: snapshot, root: root)
+            try await write(snapshot.document, basedOn: snapshot, root: root, tracksLocalEdit: true)
             snapshot.indexNames()
             return items(of: snapshot)
         }
