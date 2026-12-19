@@ -5,9 +5,7 @@ struct ConflictDiffView: View {
     @Environment(\.displayScale) private var displayScale
     let comparison: ConflictComparison
     let calendar: Calendar
-    let keep: (String) -> Void
-    let startMerge: (String) -> Void
-    @State private var expanded: Set<Int> = []
+    let showActions: (NoteVersion) -> Void
 
     var body: some View {
         GeometryReader { geometry in
@@ -20,13 +18,8 @@ struct ConflictDiffView: View {
                     ScrollView(.vertical) {
                         LazyVStack(alignment: .leading, spacing: 0) {
                             if comparison.diff.hasChanges {
-                                ForEach(comparison.diff.blocks) { block in
-                                    if block.isContext { contextButton(block) }
-                                    if !block.isContext || expanded.contains(block.id) {
-                                        ForEach(block.rows, id: \.self) { index in
-                                            row(comparison.diff.rows[index], width: width)
-                                        }
-                                    }
+                                ForEach(comparison.diff.rows.indices, id: \.self) { index in
+                                    row(comparison.diff.rows[index], width: width)
                                 }
                             } else {
                                 Text(comparison.canResolve ? "conflicts.noChanges" : "conflicts.noReadableChanges")
@@ -67,16 +60,18 @@ struct ConflictDiffView: View {
                         }
                     }
                     Spacer(minLength: 0)
-                    if let text = version.text, comparison.canResolve {
-                        Menu {
-                            Button("conflicts.keep") { keep(text) }
-                                .accessibilityIdentifier("conflict.keep.\(index)")
-                            Button("conflicts.merge.start") { startMerge(text) }
-                        } label: {
-                            Label("conflicts.versionActions", systemImage: "ellipsis.circle")
-                                .labelStyle(.iconOnly)
-                        }
+                    Button {
+                        showActions(version)
+                    } label: {
+                        Label("conflicts.versionActions", systemImage: "ellipsis.circle")
+                            .labelStyle(.iconOnly)
+                            .frame(width: tokens.bar(.uprightBarButton), height: tokens.bar(.uprightBarButton))
+                            .contentShape(Rectangle())
                     }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(tokens.color(.systemBlue))
+                    .accessibilityIdentifier("conflict.versionActions.\(index)")
+                    .disabled(version.text == nil || !comparison.canResolve)
                 }
                 .padding(tokens.space(.chipHorizontal))
                 .frame(width: width, alignment: .topLeading)
@@ -112,27 +107,12 @@ struct ConflictDiffView: View {
             HStack(spacing: 0) {
                 ForEach(row.lines.indices, id: \.self) { index in
                     let line = row.lines[index]
-                    tint(line).opacity(line?.change == .context || line == nil ? 0 : tokens.ratio(.conflictDiffHighlight))
+                    tint(line).opacity(line == nil ? 0 : tokens.ratio(.conflictDiffHighlight))
                         .frame(width: width)
                         .overlay(alignment: .trailing) { columnDivider }
                 }
             }
         }
-    }
-
-    private func contextButton(_ block: ConflictDiff.Block) -> some View {
-        Button {
-            if expanded.remove(block.id) == nil { expanded.insert(block.id) }
-        } label: {
-            Label(L10n.format(expanded.contains(block.id) ? "conflicts.hideContext" : "conflicts.showContext", block.rows.count),
-                  systemImage: expanded.contains(block.id) ? "chevron.up" : "ellipsis")
-                .font(.caption)
-                .padding(tokens.space(.chipHorizontal))
-        }
-        .buttonStyle(.plain)
-        .foregroundStyle(tokens.color(.secondaryText))
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(tokens.color(.plateBackground))
     }
 
     private var columnDivider: some View {
@@ -150,9 +130,8 @@ struct ConflictDiffView: View {
         let digits = comparison.diff.lineNumberDigits
         guard let line else { return String(repeating: " ", count: digits + 2) }
         let prefix = switch line.change {
-        case .context: " "
         case .added: "+"
-        case .removed: "−"
+        case .modified: "~"
         }
         let number = String(line.number)
         let padding = String(repeating: " ", count: max(0, digits - number.count))
@@ -162,9 +141,8 @@ struct ConflictDiffView: View {
     private func accessibleLineLabel(_ line: ConflictDiff.Line?) -> String {
         guard let line else { return "" }
         let key = switch line.change {
-        case .context: "conflicts.diff.context"
         case .added: "conflicts.diff.added"
-        case .removed: "conflicts.diff.removed"
+        case .modified: "conflicts.diff.modified"
         }
         return L10n.format(key, line.number, line.text)
     }
@@ -172,7 +150,7 @@ struct ConflictDiffView: View {
     private func tint(_ line: ConflictDiff.Line?) -> Color {
         switch line?.change {
         case .added: tokens.color(.success)
-        case .removed: tokens.color(.destructive)
+        case .modified: tokens.color(.warning)
         default: tokens.color(.secondaryText)
         }
     }

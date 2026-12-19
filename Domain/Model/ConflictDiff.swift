@@ -1,34 +1,26 @@
 import Foundation
 
-/// Aligns every version to the same reference so line numbers and context agree across columns.
+/// Aligns changed lines of every version against the same reference.
 struct ConflictDiff: Sendable {
     struct Line: Equatable, Sendable {
-        enum Change: Equatable, Sendable { case context, removed, added }
+        enum Change: Equatable, Sendable { case added, modified }
 
         let number: Int
         let text: String
-        var change: Change = .context
+        let change: Change
     }
 
     struct Row: Sendable {
-        var lines: [Line?]
-        var isChanged: Bool { lines.contains { $0.map { $0.change != .context } ?? false } }
-    }
-
-    struct Block: Identifiable, Sendable {
-        let id: Int
-        let rows: Range<Int>
-        let isContext: Bool
+        let lines: [Line?]
     }
 
     let rows: [Row]
-    let blocks: [Block]
-    let hasChanges: Bool
+    var hasChanges: Bool { !rows.isEmpty || differsAtEndOfFile }
     let differsAtEndOfFile: Bool
     let lineNumberDigits: Int
 
     /// Empty or missing text is an empty column. A nil column is unavailable and does not produce deletions.
-    init(texts: [String?], context: Int = 3) {
+    init(texts: [String?]) {
         let versions = texts.map { $0.map(Self.split) }
         let reference = versions.firstIndex(where: { $0 != nil })
         let original = reference.flatMap { versions[$0] } ?? []
@@ -38,29 +30,30 @@ struct ConflictDiff: Sendable {
             return Alignment(base: original, revised: lines, isReference: index == reference)
         }
 
+        let readable = versions.indices.filter { versions[$0] != nil }
+        func changedRow(_ source: [SourceLine?]) -> Row? {
+            let values = Set(readable.map { source[$0]?.text })
+            guard values.count > 1 else { return nil }
+            let change: Line.Change = values.compactMap { $0 }.count > 1 ? .modified : .added
+            return Row(lines: source.map { $0.map { Line(number: $0.number, text: $0.text, change: change) } })
+        }
+
         var rows: [Row] = []
         for anchor in 0...original.count {
             let insertions = columns.map { $0?.insertions[anchor] ?? [] }
             for offset in 0..<(insertions.map(\.count).max() ?? 0) {
-                rows.append(Row(lines: insertions.map { $0.indices.contains(offset) ? $0[offset] : nil }))
+                if let row = changedRow(insertions.map({ $0.indices.contains(offset) ? $0[offset] : nil })) {
+                    rows.append(row)
+                }
             }
-            guard original.indices.contains(anchor), let reference else { continue }
-            var lines = columns.map { $0?.atReference[anchor] }
-            if columns.contains(where: { alignment in
-                guard let alignment else { return false }
-                return alignment.atReference[anchor]?.change != .context
-            }) {
-                lines[reference]?.change = .removed
+            if original.indices.contains(anchor), let row = changedRow(columns.map({ $0?.atReference[anchor] })) {
+                rows.append(row)
             }
-            rows.append(Row(lines: lines))
         }
 
         self.rows = rows
-        let changes = rows.indices.filter { rows[$0].isChanged }
         let endings = Set(texts.compactMap { $0.map { $0.last?.isNewline == true } })
         differsAtEndOfFile = endings.count > 1
-        hasChanges = !changes.isEmpty || differsAtEndOfFile
-        blocks = Self.partition(rows: rows.count, changed: changes, context: max(0, context))
     }
 
     private static func split(_ text: String) -> [String] {
@@ -70,32 +63,14 @@ struct ConflictDiff: Sendable {
         return lines
     }
 
-    private static func partition(rows: Int, changed: [Int], context: Int) -> [Block] {
-        guard !changed.isEmpty else { return [] }
-        var visible: [Range<Int>] = []
-        for index in changed {
-            let range = max(index - context, 0)..<min(index + context + 1, rows)
-            if let previous = visible.last, previous.upperBound >= range.lowerBound {
-                visible[visible.count - 1] = previous.lowerBound..<range.upperBound
-            } else {
-                visible.append(range)
-            }
-        }
-
-        var blocks: [Block] = []
-        var end = 0
-        for range in visible {
-            if end < range.lowerBound { blocks.append(Block(id: end, rows: end..<range.lowerBound, isContext: true)) }
-            blocks.append(Block(id: range.lowerBound, rows: range, isContext: false))
-            end = range.upperBound
-        }
-        if end < rows { blocks.append(Block(id: end, rows: end..<rows, isContext: true)) }
-        return blocks
+    private struct SourceLine {
+        let number: Int
+        let text: String
     }
 
     private struct Alignment {
-        var atReference: [Line?]
-        var insertions: [Int: [Line]] = [:]
+        var atReference: [SourceLine?]
+        var insertions: [Int: [SourceLine]] = [:]
 
         init(base: [String], revised: [String], isReference: Bool) {
             atReference = Array(repeating: nil, count: base.count)
@@ -104,13 +79,13 @@ struct ConflictDiff: Sendable {
             var other = 0
             for edit in edits {
                 while original < edit.range.lowerBound {
-                    atReference[original] = Line(number: other + 1, text: revised[other])
+                    atReference[original] = SourceLine(number: other + 1, text: revised[other])
                     original += 1
                     other += 1
                 }
 
                 for (offset, text) in edit.replacement.enumerated() {
-                    let line = Line(number: other + 1, text: text, change: .added)
+                    let line = SourceLine(number: other + 1, text: text)
                     if offset < edit.range.count {
                         atReference[edit.range.lowerBound + offset] = line
                     } else {
@@ -121,7 +96,7 @@ struct ConflictDiff: Sendable {
                 original = edit.range.upperBound
             }
             while original < base.count {
-                atReference[original] = Line(number: other + 1, text: revised[other])
+                atReference[original] = SourceLine(number: other + 1, text: revised[other])
                 original += 1
                 other += 1
             }

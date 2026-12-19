@@ -2,24 +2,18 @@ import Testing
 @testable import SuperPooperApp
 
 struct ConflictDiffTests {
-    @Test func multipleVersionsStayAlignedAgainstTheCurrentFile() {
+    @Test func multipleVersionsShowOnlyChangedRowsWithTheirOriginalNumbers() {
         let diff = ConflictDiff(texts: ["First\nOld\nLast\n", "First\nNew\nExtra\nLast\n", "First\nLast\n"])
-        #expect(diff.rows.map { $0.lines.map { $0?.text } } == [
-            ["First", "First", "First"], ["Old", "New", nil], [nil, "Extra", nil], ["Last", "Last", "Last"]
-        ])
-        #expect(diff.rows[1].lines.map { $0?.change } == [.removed, .added, nil])
-        #expect(diff.rows[3].lines.map { $0?.number } == [3, 4, 2])
+        #expect(diff.rows.map { $0.lines.map { $0?.text } } == [["Old", "New", nil], [nil, "Extra", nil]])
+        #expect(diff.rows[0].lines.map { $0?.change } == [.modified, .modified, nil])
+        #expect(diff.rows[1].lines.map { $0?.change } == [nil, .added, nil])
+        #expect(diff.rows.map { $0.lines.map { $0?.number } } == [[2, 2, nil], [nil, 3, nil]])
     }
 
-    @Test func contextOverlapsJoinIntoOneBlockAndLongGapsAreCollapsed() {
-        let base = (1...18).map(String.init)
-        var changed = base
-        changed[4] = "A"
-        changed[6] = "B"
-        changed[14] = "C"
-        let diff = ConflictDiff(texts: [base.joined(separator: "\n"), changed.joined(separator: "\n")], context: 1)
-        #expect(diff.blocks.map(\.rows) == [0..<3, 3..<8, 8..<13, 13..<16, 16..<18])
-        #expect(diff.blocks.map(\.isContext) == [true, false, true, false, true])
+    @Test func aLineOnlyInTheCurrentVersionIsGreenWithAnEmptyOppositeCell() {
+        let diff = ConflictDiff(texts: ["First\nOnly on the left\nLast\n", "First\nLast\n"])
+        #expect(diff.rows.count == 1)
+        #expect(diff.rows.first?.lines.map { $0?.change } == [.added, nil])
     }
 
     @Test func aMissingFileIsEmptyAndAnUnavailableCopyIsUnknown() {
@@ -29,14 +23,15 @@ struct ConflictDiffTests {
 
         let unavailable = ConflictDiff(texts: ["A\nB\n", nil])
         #expect(!unavailable.hasChanges)
-        #expect(unavailable.rows.allSatisfy { $0.lines[0]?.change == .context })
+        #expect(unavailable.rows.isEmpty)
     }
 
     @Test func identicalVersionsShowNoChangesAndFinalNewlineDifferencesRemainVisible() {
         let identical = ConflictDiff(texts: ["A\n", "A\n"])
         #expect(!identical.hasChanges)
-        #expect(identical.blocks.isEmpty)
+        #expect(identical.rows.isEmpty)
         let newline = ConflictDiff(texts: ["A", "A\n"])
         #expect(newline.hasChanges && newline.differsAtEndOfFile)
+        #expect(newline.rows.isEmpty)
     }
 }

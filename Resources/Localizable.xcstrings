@@ -1228,47 +1228,13 @@
         }
       }
     },
-    "conflicts.diff.context": {
+    "conflicts.diff.modified": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Line %lld. %@"
-          }
-        }
-      }
-    },
-    "conflicts.diff.removed": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Removed, line %lld. %@"
-          }
-        }
-      }
-    },
-    "conflicts.hideContext": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Hide %lld unchanged line"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Hide %lld unchanged lines"
-                }
-              }
-            }
+            "value": "Changed, line %lld. %@"
           }
         }
       }
@@ -1368,29 +1334,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Try again"
-          }
-        }
-      }
-    },
-    "conflicts.showContext": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Show %lld unchanged line"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Show %lld unchanged lines"
-                }
-              }
-            }
           }
         }
       }

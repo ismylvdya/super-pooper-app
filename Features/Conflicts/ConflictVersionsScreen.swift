@@ -13,7 +13,9 @@ struct ConflictVersionsScreen: View {
     let noteName: String
     @State private var review: Review = .loading
     @State private var reload = 0
-    @State private var resolution: String?
+    @State private var selectedVersion: NoteVersion?
+    @State private var showsVersionActions = false
+    @State private var confirmsMerge = false
     @State private var draft: String?
     @State private var isEditing = false
     @State private var isSaving = false
@@ -36,11 +38,24 @@ struct ConflictVersionsScreen: View {
                 }
             }
             .task(id: reload) { await loadComparison() }
-            .alert("conflicts.keep.title", isPresented: Binding(presenting: $resolution),
-                   presenting: resolution) { text in
-                Button("conflicts.save") { save(text) }
+            .confirmationDialog("conflicts.versionActions", isPresented: $showsVersionActions, titleVisibility: .visible,
+                                presenting: selectedVersion) { version in
+                if let text = version.text {
+                    Button("conflicts.keep") { save(text) }
+                        .accessibilityIdentifier("conflict.keep")
+                    Button("conflicts.merge.start") {
+                        draft = text
+                        isEditing = true
+                    }
+                }
                 Button("common.cancel", role: .cancel) {}
             } message: { _ in
+                Text("conflicts.keep.message")
+            }
+            .alert("conflicts.keep.title", isPresented: $confirmsMerge) {
+                Button("conflicts.save") { if let draft { save(draft) } }
+                Button("common.cancel", role: .cancel) {}
+            } message: {
                 Text("conflicts.keep.message")
             }
     }
@@ -71,11 +86,10 @@ struct ConflictVersionsScreen: View {
                         }
                         .padding(tokens.space(.chipHorizontal))
                     }
-                    ConflictDiffView(comparison: comparison, calendar: model.calendar,
-                                     keep: { resolution = $0 }, startMerge: {
-                        draft = $0
-                        isEditing = true
-                    })
+                    ConflictDiffView(comparison: comparison, calendar: model.calendar) { version in
+                        selectedVersion = version
+                        showsVersionActions = true
+                    }
                 }
             }
         }
@@ -101,7 +115,7 @@ struct ConflictVersionsScreen: View {
                     draft = nil
                 }
                 Spacer()
-                Button("conflicts.merge.save") { resolution = draft }
+                Button("conflicts.merge.save") { confirmsMerge = true }
                     .buttonStyle(.borderedProminent)
                     .disabled(!canSave)
             }
