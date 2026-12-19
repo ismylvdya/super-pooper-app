@@ -71,7 +71,6 @@ struct ConflictDiffView: View {
                     .buttonStyle(.plain)
                     .foregroundStyle(tokens.color(.systemBlue))
                     .accessibilityIdentifier("conflict.versionActions.\(index)")
-                    .disabled(version.text == nil || !comparison.canResolve)
                 }
                 .padding(tokens.space(.chipHorizontal))
                 .frame(width: width, alignment: .topLeading)

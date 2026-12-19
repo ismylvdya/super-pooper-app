@@ -14,7 +14,6 @@ struct ConflictVersionsScreen: View {
     @State private var review: Review = .loading
     @State private var reload = 0
     @State private var selectedVersion: NoteVersion?
-    @State private var showsVersionActions = false
     @State private var confirmsMerge = false
     @State private var draft: String?
     @State private var isEditing = false
@@ -38,19 +37,8 @@ struct ConflictVersionsScreen: View {
                 }
             }
             .task(id: reload) { await loadComparison() }
-            .confirmationDialog("conflicts.versionActions", isPresented: $showsVersionActions, titleVisibility: .visible,
-                                presenting: selectedVersion) { version in
-                if let text = version.text {
-                    Button("conflicts.keep") { save(text) }
-                        .accessibilityIdentifier("conflict.keep")
-                    Button("conflicts.merge.start") {
-                        draft = text
-                        isEditing = true
-                    }
-                }
-                Button("common.cancel", role: .cancel) {}
-            } message: { _ in
-                Text("conflicts.keep.message")
+            .sheet(item: $selectedVersion) { version in
+                versionActions(version)
             }
             .alert("conflicts.keep.title", isPresented: $confirmsMerge) {
                 Button("conflicts.save") { if let draft { save(draft) } }
@@ -86,9 +74,8 @@ struct ConflictVersionsScreen: View {
                         }
                         .padding(tokens.space(.chipHorizontal))
                     }
-                    ConflictDiffView(comparison: comparison, calendar: model.calendar) { version in
-                        selectedVersion = version
-                        showsVersionActions = true
+                    ConflictDiffView(comparison: comparison, calendar: model.calendar) {
+                        selectedVersion = $0
                     }
                 }
             }
@@ -96,11 +83,54 @@ struct ConflictVersionsScreen: View {
     }
 
     private var retryButton: some View {
-        Button("conflicts.retry") {
-            review = .loading
-            reload += 1
+        Button("conflicts.retry", action: reloadVersions)
+            .buttonStyle(.bordered)
+    }
+
+    private func reloadVersions() {
+        selectedVersion = nil
+        review = .loading
+        reload += 1
+    }
+
+    private func versionActions(_ version: NoteVersion) -> some View {
+        NavigationStack {
+            List {
+                if isSaving {
+                    ProgressView()
+                } else if case .ready(let comparison) = review, comparison.canResolve, let text = version.text {
+                    Section {
+                        Button("conflicts.keep") { save(text) }
+                            .accessibilityIdentifier("conflict.keep")
+                        Button("conflicts.merge.start") {
+                            selectedVersion = nil
+                            draft = text
+                            isEditing = true
+                        }
+                    } footer: {
+                        Text("conflicts.keep.message")
+                    }
+                } else if version.contents == .missing {
+                    Text("conflicts.missingVersion")
+                } else {
+                    Section {
+                        Button("conflicts.retry", action: reloadVersions)
+                    } footer: {
+                        Text("conflicts.unavailableHint")
+                    }
+                }
+            }
+            .navigationTitle("conflicts.versionActions")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("common.cancel") { selectedVersion = nil }
+                        .disabled(isSaving)
+                }
+            }
         }
-        .buttonStyle(.bordered)
+        .presentationDetents([.medium, .large])
+        .interactiveDismissDisabled(isSaving)
     }
 
     private func mergeEditor(canSave: Bool) -> some View {
@@ -139,7 +169,9 @@ struct ConflictVersionsScreen: View {
         guard case .ready(let comparison) = review, comparison.canResolve else { return }
         isSaving = true
         Task {
-            if await model.resolveConflict(text, of: noteName, basedOn: comparison.versions) {
+            let saved = await model.resolveConflict(text, of: noteName, basedOn: comparison.versions)
+            selectedVersion = nil
+            if saved {
                 router.popToRoot()
             } else {
                 isEditing = false
