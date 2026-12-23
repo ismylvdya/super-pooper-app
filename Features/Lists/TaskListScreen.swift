@@ -118,7 +118,8 @@ struct TaskListScreen: View {
             return EngineActions(model: model, tokens: tokens, registry: registry, icons: icons) { action, _ in handler.handle(action, filed: filed) }
                 .menu(.filedTask, for: row.item, isToday: false)
         }
-        return engine.menu(listID == "done" ? .filedTask : .context(of: row.item.task), for: row.item, isToday: false)
+        return engine.menu(listID == "done" ? .filedTask : .context(of: row.item.task), for: row.item,
+                           isToday: false, excluding: [.start])
     }
 
     private func swipes(_ row: ListedRow) -> ListSwipes {
