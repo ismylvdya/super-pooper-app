@@ -19,7 +19,7 @@ struct TaskPageScreen: View {
     @State private var isPerformingAction = false
     @State private var isOnscreen = false
 
-    private static let closingActions: Set<ActionID> = [.done, .start, .partial, .archive, .delete]
+    private static let closingActions: Set<ActionID> = [.done, .start, .partial, .archive, .delete, .returnFromDone]
 
     private var currentName: String { renamedTo ?? taskName }
 
@@ -51,7 +51,7 @@ struct TaskPageScreen: View {
                     }
                 }
                 ToolbarItem(placement: .topBarTrailing) {
-                    ActionMenuButton(menu: .page(of: task), item: task.isHabit ? DayItem(habit: task, on: model.context().today) : DayItem(listed: task), accessibilityID: "taskPage.more") {
+                    ActionMenuButton(menu: task.status == .done ? .filedTask : .page(of: task), item: task.isHabit ? DayItem(habit: task, on: model.context().today) : DayItem(listed: task), accessibilityID: "taskPage.more") {
                         if $0.id == .done, let range = task.habit.quantityTracking {
                             quantityDraft = HabitQuantityDraft(habit: task, day: model.context().today, range: range, model: model)
                         } else {
@@ -78,16 +78,8 @@ struct TaskPageScreen: View {
             .actionConfirmation($pendingAction) {
                 handler.run($0.action, taskName: $0.taskName)
             }
-        } else if model.trashedNote(named: currentName) != nil {
-            // The note was deleted while its page was open, or the page was opened by its link: it waits in the trash.
-            EmptyStateView(icon: .trash, title: "taskPage.trashed.title", message: "taskPage.trashed.message")
-                .toolbar {
-                    ToolbarItem(placement: .topBarTrailing) {
-                        ActionMenuButton(menu: .trashedPage, accessibilityID: "taskPage.more") {
-                            handler.handle($0, taskName: currentName)
-                        }
-                    }
-                }
+        } else if let note = model.trashedNote(named: currentName) {
+            StoredNotePage(source: .trash(note.id))
         } else {
             EmptyStateView(icon: .problem, title: "taskPage.missing.title", message: "taskPage.missing.message")
                 .task { await model.refreshTrash() }

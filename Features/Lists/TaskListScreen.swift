@@ -27,7 +27,9 @@ struct TaskListScreen: View {
                         onDropIn: { newItemDropped($0, contents: contents) },
                         features: listID == "done" ? .filedNotes : .all.subtracting([.crossList, .crossSection, .renameSections]),
                         lockedSections: [Self.filed],
-                        onTap: { if $0.filed == nil { router.open(.task($0.item.id)) } },
+                        onTap: { row in
+                            router.open(row.filed.map { .filedTask($0.id) } ?? .task(row.item.id))
+                        },
                         onRefresh: {
                             await model.sync()
                             await model.openList(listID)
@@ -52,11 +54,17 @@ struct TaskListScreen: View {
     /// The search of this list: its own tasks.
     private var search: Route { .search(.list(listID)) }
 
-    /// The levels, each a section (titled when the list holds more than one), a subtask under its parent; the filed ones
-    /// after them.
+    /// Open lists group by planning level. Done combines completed parents and filed tasks in date order.
     private func sections(_ contents: TaskListContents) -> [ListSection<ListedRow>] {
+        if listID == "done" {
+            let filedIDs = Set(contents.filed.map(\.id))
+            let rows = contents.completed.map { task in
+                ListedRow(item: DayItem(listed: task), filed: filedIDs.contains(task.id) ? task : nil)
+            }
+            return [ListSection(id: Self.filed, title: "", items: rows)]
+        }
         let shown = Set(contents.groups.flatMap(\.tasks).map(\.name.noteName))
-        var sections = contents.groups.map { group in
+        return contents.groups.map { group in
             ListSection(id: Self.key(group.status), title: contents.namesLevels ? StatusText.title(group.status) : "",
                         items: SubtaskNesting.nested(group.tasks.map(DayItem.init(listed:))).map { item in
                             var item = item
@@ -64,11 +72,6 @@ struct TaskListScreen: View {
                             return ListedRow(item: item)
                         })
         }
-        if !contents.filed.isEmpty {
-            sections.append(ListSection(id: Self.filed, title: L10n.string("lists.filed"),
-                                        items: contents.filed.map { ListedRow(item: DayItem(listed: $0), filed: $0) }))
-        }
-        return sections
     }
 
     private static func key(_ status: TaskStatus) -> String { String(describing: status) }
@@ -111,7 +114,7 @@ struct TaskListScreen: View {
             return EngineActions(model: model, tokens: tokens, registry: registry, icons: icons) { action, _ in handler.handle(action, filed: filed) }
                 .menu(.filedTask, for: row.item, isToday: false)
         }
-        return engine.menu(.context(of: row.item.task), for: row.item, isToday: false)
+        return engine.menu(listID == "done" ? .filedTask : .context(of: row.item.task), for: row.item, isToday: false)
     }
 
     private func swipes(_ row: ListedRow) -> ListSwipes {
@@ -126,8 +129,8 @@ struct TaskListScreen: View {
     /// the list; a task of a later level with the button that brings it to Next actions; a filed one with its day.
     @ViewBuilder private func row(_ row: ListedRow) -> some View {
         let task = row.item.task
-        if row.filed != nil {
-            let indicators = RowChip.listChips(for: row.item, order: [.description], icons: icons, tokens: tokens)
+        if listID == "done" {
+            let indicators = chips(row.item)
             ListRowContent(title: task.name, chips: indicators + (task.completedDate.map { day in
                 [ListChip(kind: "day", content: .text(DateText.format(day, Date.FormatStyle(date: .abbreviated, time: .omitted), calendar: model.calendar)),
                           color: ThemeColor(tokens.uiColor(.secondaryText)))]
@@ -153,7 +156,7 @@ struct TaskListScreen: View {
 
     /// The row's chips, in the pool's order.
     private func chips(_ item: DayItem) -> [ListChip] {
-        RowChip.listChips(for: item, order: chipOrder, icons: icons, tokens: tokens)
+        RowChip.listChips(for: item, order: chipOrder, context: model.context(), icons: icons, tokens: tokens)
     }
 
     /// The "+" let go: under the row above (over the right part), or at its spot of its level.

@@ -12,12 +12,15 @@ struct NewItemScreen: View {
     @Environment(AppModel.self) private var model
     @Environment(Router.self) private var router
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.icons) private var icons
     @Environment(\.scenePhase) private var scenePhase
     let seed: NewItemSeed
     /// The tab whose stack shows the page.
     var tab: AppTab?
     @State private var focus = PageFieldFocus()
     @State private var page: NewItemPage?
+    @State private var didCancel = false
+    @State private var routeIndex: Int?
 
     var body: some View {
         let current = page ?? model.newItemPage(seed)
@@ -43,11 +46,17 @@ struct NewItemScreen: View {
         .background { FocusAfterAppearance(focus: focus).frame(width: 0, height: 0) }
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                MoreMenu(accessibilityID: "taskPage.more", isAvailable: false) { EmptyView() }
+                PageMoreMenu(search: { router.open(.search(.tasks)) }, accessibilityID: "taskPage.more", includeHistory: false) {
+                    Button(action: cancel) { Label("common.cancel", systemImage: icons[.close]) }
+                        .accessibilityIdentifier("taskPage.more.cancel")
+                }
             }
         }
         .navigationBarBackButtonHidden(current.nameProblem(model.nameProblem(in:)) != nil)
-        .onAppear { if page == nil { page = current } }
+        .onAppear {
+            if routeIndex == nil { routeIndex = router.path.lastIndex(of: .newItem(seed)) }
+            if page == nil { page = current }
+        }
         .onDisappear(perform: leave)
         .onChange(of: scenePhase) { _, phase in if phase == .background { keep() } }
     }
@@ -73,7 +82,7 @@ struct NewItemScreen: View {
     /// The app left the screen (another app, the phone locked): the note is made now, and the page becomes its page, to
     /// go on with it. The system may close an app it does not show, and a draft only in memory would be gone.
     private func keep() {
-        guard let page else { return }
+        guard !didCancel, tab == nil || tab == router.tab, router.path.last == .newItem(seed), let page else { return }
         // Leaving the page later has nothing left to make twice.
         self.page = nil
         let stack = tab ?? router.tab
@@ -90,9 +99,15 @@ struct NewItemScreen: View {
     /// draft goes once its note is created.
     private func leave() {
         if let tab, router.tab != tab { return }
-        guard let page else { return }
-        Task {
-            if await model.create(from: page, unnamed: L10n.string("note.unnamed")) { self.page = nil }
-        }
+        if let routeIndex, router.path.indices.contains(routeIndex), router.path[routeIndex] == .newItem(seed) { return }
+        guard !didCancel, let page else { return }
+        self.page = nil
+        Task { await model.create(from: page, unnamed: L10n.string("note.unnamed")) }
+    }
+
+    private func cancel() {
+        didCancel = true
+        page = nil
+        dismiss()
     }
 }

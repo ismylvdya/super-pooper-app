@@ -2,7 +2,7 @@ import ListEngineChumbulev
 import SwiftUI
 
 /// One row of the review, as the list engine draws it: the name (grey once done), the chips that only show something
-/// (a habit, overdue, a problem) right of it, the parent's name over it, the started icon before it, and under it the
+/// (a habit, a problem, a description) right of it, the parent's name over it, the started icon before it, and under it the
 /// chips that change the task: High, the due date, energy, pleasant, the status (`ListActionChip`).
 @MainActor
 struct ReviewRow {
@@ -24,7 +24,7 @@ struct ReviewRow {
 
     /// The chips that only show something, in the pool's order (`RowChipKind.isIndicator`).
     private func indicators(_ item: DayItem) -> [ListChip] {
-        RowChip.listChips(for: item, order: chipOrder.filter(\.isIndicator), icons: icons, tokens: tokens)
+        RowChip.listChips(for: item, order: chipOrder.filter(\.isIndicator), context: model.context(), icons: icons, tokens: tokens)
     }
 
     private func chips(_ item: DayItem) -> [ListActionChip] {
@@ -43,6 +43,7 @@ struct ReviewRow {
     /// The new value is decided from the note as it is when the edit runs (two quick taps go there and back).
     private func toggle(_ look: ChipLook, isOn: Bool, task: TaskItem, changes: @escaping (TaskItem) -> [TaskEdit]) -> ListActionChip {
         ListActionChip(id: "\(look)", icon: .app(icons[look.icon]), color: ThemeColor(tokens.uiColor(look.tint ?? .secondaryText)),
+                       activeFill: look == .high ? ThemeColor(tokens.highPriorityFill) : nil,
                        isOn: isOn, action: .tap {
             Haptics.play(.select)
             Task { await model.edit(task.name, changes) }
@@ -68,9 +69,10 @@ struct ReviewRow {
         choices.append(ListChoice(id: "exact", title: L10n.string("review.due.exact"), isOn: task.ownDue != nil && selected == nil) {
             pickDue(task.name)
         })
-        let blue = tokens.uiColor(.systemBlue)
-        return ListActionChip(id: "due", icon: .app(icons[.due]), color: ThemeColor(blue),
-                              activeFill: ThemeColor(blue.withAlphaComponent(tokens.opacity(.toggleChipFill))),
+        let look = RowChip.dateLook(for: task, context: context)
+        let tint = tokens.uiColor(look == .pastDate ? .pastDateIcon : .systemBlue)
+        return ListActionChip(id: "due", icon: .app(icons[.due]), color: ThemeColor(tint),
+                              activeFill: ThemeColor(tint.withAlphaComponent(tokens.opacity(.toggleChipFill))),
                               isOn: task.ownDue != nil, accessibilityLabel: L10n.string("taskPage.due.date"),
                               accessibilityValue: task.ownDue.map { DueText.format($0, context: context) },
                               onHold: { clearDate(of: task.name) },

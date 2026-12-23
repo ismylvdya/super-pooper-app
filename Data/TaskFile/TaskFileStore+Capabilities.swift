@@ -66,7 +66,8 @@ extension TaskFileStore: TaskTrash, TaskFamilyDeleting, DayMirroring, ExternalLi
                 for entry in section.groups.flatMap(\.entries) {
                     guard let id = entry.id, !entry.writesID else { continue }
                     notes.append(TrashedNote(id: Self.taskPrefix + id, name: entry.name, trashedAt: entry.deleted?.startDate(in: calendar),
-                                             hasDescription: entry.note.contains { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }))
+                                             hasDescription: entry.note.contains { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty },
+                                             task: item(entry, in: .trash, parent: nil, index: 0, snapshot: snapshot)))
                 }
             }
             let folder = habitsTrash(root: root)
@@ -75,7 +76,8 @@ extension TaskFileStore: TaskTrash, TaskFamilyDeleting, DayMirroring, ExternalLi
                     guard let data = try fileSystem.read(url).text.data(using: .utf8),
                           let file = try? JSONDecoder().decode(HabitFile.self, from: data) else { continue }
                     notes.append(TrashedNote(id: Self.habitPrefix + file.id, name: file.name, trashedAt: fileSystem.modificationDate(of: url),
-                                             hasDescription: !file.note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty))
+                                             hasDescription: !file.note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                                             task: file.item(parentName: file.parent.flatMap { snapshot.names[$0] }, marks: [:])))
                 }
             }
             return notes.sorted { ($0.trashedAt ?? .distantPast) > ($1.trashedAt ?? .distantPast) }

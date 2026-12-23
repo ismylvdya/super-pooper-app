@@ -1,6 +1,7 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "color.high": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "High Priority Text Color" } } } },
     "color.descriptionIcon": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Description" } } } },
     "color.dateIcon": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Date" } } } },
     "chipOrder.description": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Description" } } } },
@@ -76,7 +77,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Remove Notification"
+            "value": "Remove this notification"
           }
         }
       }
@@ -208,7 +209,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Restore from archive"
+            "value": "Return from archive"
           }
         }
       }
@@ -219,7 +220,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Restore from trash"
+            "value": "Return from trash"
           }
         }
       }
@@ -263,7 +264,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Return"
+            "value": "Undone"
           }
         }
       }
@@ -6579,7 +6580,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Restore"
+            "value": "Return from trash"
           }
         }
       }
@@ -7306,28 +7307,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Sound"
-          }
-        }
-      }
-    },
-    "chipOrder.overdue": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Overdue"
-          }
-        }
-      }
-    },
-    "color.overdue": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Overdue"
           }
         }
       }

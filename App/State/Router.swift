@@ -41,6 +41,8 @@ extension Router {
 
 enum Route: Hashable {
     case task(String)
+    case filedTask(TaskID)
+    case trashedTask(String)
     /// The new-item page a "+" opens.
     case newItem(NewItemSeed)
     case search(SearchScope)

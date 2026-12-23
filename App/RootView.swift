@@ -100,6 +100,7 @@ struct RootView: View {
         }
         .environment(\.physicalBottom, physicalBottom)
         .environment(\.timelineBell, model.settings.timeline.bellStyle)
+        .environment(\.rowDateContext, model.context())
         .environment(\.chipOrder, RowChipKind.ordered(model.settings.pool.chipOrder))
         // Every list drawn by the list engine takes its look from the app's theme (`list-theme.json`).
         .appListTheme()
@@ -196,6 +197,8 @@ struct RootView: View {
     @ViewBuilder private func destination(_ route: Route, in tab: AppTab) -> some View {
         switch route {
         case .task(let name): TaskPageScreen(taskName: name)
+        case .filedTask(let id): StoredNotePage(source: .done(id))
+        case .trashedTask(let id): StoredNotePage(source: .trash(id))
         case .newItem(let seed): NewItemScreen(seed: seed, tab: tab)
         case .lists: ListsScreen()
         case .search(let scope): SearchPage(scope: scope)

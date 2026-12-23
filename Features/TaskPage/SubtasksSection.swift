@@ -115,7 +115,7 @@ struct SubtasksSection: View {
         let isDone = item.task.isDone(on: model.context().today)
         let isLater = model.waitingSteps.contains(item.id)
         let started = item.task.isStarted && !isDone
-        var chips = RowChip.listChips(for: item, order: [.date, .description], icons: icons, tokens: tokens)
+        var chips = RowChip.listChips(for: item, order: [.date, .description], context: model.context(), icons: icons, tokens: tokens)
         if isLater {
             chips.append(ListChip(kind: "later", content: .text(L10n.string("taskPage.steps.later")),
                                   color: ThemeColor(tokens.uiColor(.secondaryText))))

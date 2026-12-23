@@ -24,7 +24,7 @@ struct HeaderNameField: View {
                        onReturn: submit)
             .onSubmit(submit)
             .onChange(of: isEditing) { _, editing in
-                if !editing { Task { await commit() } }
+                if !editing, !isSubmitting { Task { await commit() } }
             }
             .onAppear {
                 isVisible = true
@@ -41,13 +41,14 @@ struct HeaderNameField: View {
     }
 
     private func submit() {
-        guard !isSubmitting, draft?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty != true else { return }
-        isSubmitting = true
-        Task {
-            defer { isSubmitting = false }
-            await commit()
-            if draft == nil, isVisible { onReturn() }
+        guard !isSubmitting else { return }
+        if let draft {
+            let name = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !name.isEmpty, model.nameProblem(in: name) == nil else { return }
         }
+        isSubmitting = true
+        model.setTitleSave(session, save: nil)
+        onReturn()
     }
 
     private func edited(_ value: String) {

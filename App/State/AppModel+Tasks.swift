@@ -194,6 +194,8 @@ extension AppModel {
     func setTitleSave(_ id: UUID, save: (() async -> Void)?) { parts.sync.setTitleSave(id, save: save) }
     func hasPendingBody(of name: String) -> Bool { parts.texts.hasPendingChanges(in: name) }
 
+    func filedText(_ task: TaskItem) async throws -> String { try await parts.services.tasks.text(of: task) }
+
     func openBody(of name: String) async { await parts.texts.open(name) }
     func editBody(_ text: String, of name: String) { parts.texts.edit(text, of: name) }
     func closeBody(of name: String) { parts.texts.close(name) }

@@ -27,11 +27,35 @@ struct RowChipTests {
     /// The morning review shows right of the name only the chips that cannot be changed there: a habit or a repeatable
     /// task, overdue, a problem; the feel stays among its chips below (D-185).
     @Test func theReviewShowsOnlyIndicatorsBesideTheName() {
-        #expect(RowChipKind.allCases.filter(\.isIndicator) == [.problem, .overdue, .habit, .description])
+        #expect(RowChipKind.allCases.filter(\.isIndicator) == [.problem, .habit, .description])
         let task = makeTask("Stretch") { $0.status = .habit; $0.feel = .pleasant }
         let item = DayItem(task: task, state: .open, problems: [.recurrenceWithoutStart])
         let shown = RowChip.chips(for: item, order: RowChipKind.allCases.filter(\.isIndicator)).map(\.kind)
         #expect(shown == [.problem, .habit])
+    }
+
+    @Test func datedRowsUseOneCalendarWithAnOverdueTint() {
+        let context = TestCalendar.context()
+        let order = RowChipKind.ordered(["overdue", "date"])
+        #expect(order.first == .date)
+        #expect(RowChipKind.date.looks == [.date])
+
+        func show(_ day: LocalDate?, inherited: Bool = false) -> [RowChip] {
+            let task = makeTask("Read") {
+                $0.due = day.map { TaskDue(day: $0) }
+                $0.inheritsDueDate = inherited
+            }
+            return RowChip.chips(for: DayItem(listed: task), order: order, context: context)
+        }
+
+        let overdue = show(context.today.adding(days: -1))
+        #expect(overdue.map(\.kind) == [.date])
+        #expect(overdue.map(\.look.icon) == [.due])
+        #expect(overdue.first?.look.tint == .pastDateIcon)
+        #expect(show(context.today).first?.look.tint == .dateIcon)
+        #expect(show(context.today.adding(days: 1)).first?.look.tint == .dateIcon)
+        #expect(show(context.today, inherited: true).isEmpty)
+        #expect(show(nil).isEmpty)
     }
 
     @Test func descriptionIconReflectsTheLoadedNote() {

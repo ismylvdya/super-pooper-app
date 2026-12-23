@@ -59,7 +59,10 @@ struct SearchPage: View {
         case .tasks: NoteSearchResults(sections: SearchSections.notes(model.tasks, matching: text))
         case .habits: NoteSearchResults(sections: SearchSections.habits(model.habits, matching: text))
         case .archive: NoteSearchResults(sections: SearchSections.archive(model.archivedTasks + model.archivedHabits, matching: text))
-        case .list(let id): NoteSearchResults(sections: SearchSections.list(model.listContents(id, query: text), levelTitle: StatusText.title))
+        case .list(let id):
+            let contents = model.listContents(id, query: text)
+            NoteSearchResults(sections: id == "done" ? SearchSections.completed(contents) :
+                                SearchSections.list(contents, levelTitle: StatusText.title))
         case .settings: SettingsScreen(searchQuery: text)
         case .trash: TrashScreen(searchQuery: text)
         }

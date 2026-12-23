@@ -49,6 +49,11 @@ struct TaskListContents: Sendable {
 
     var count: Int { groups.reduce(0) { $0 + $1.tasks.count } + filed.count }
     var isEmpty: Bool { count == 0 }
+
+    var completed: [TaskItem] {
+        (groups.filter { $0.status == .done }.flatMap(\.tasks) + filed)
+            .sorted { ($0.completedDate?.isoString ?? "") > ($1.completedDate?.isoString ?? "") }
+    }
 }
 
 extension [TaskItem] {

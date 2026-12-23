@@ -16,7 +16,7 @@ struct ArchiveScreen: View {
     var body: some View {
         ReorderableList(sections: .constant(sections), look: "lists", actions: menu, swipes: swipes, features: .filedNotes,
                         onTap: { router.open(.task($0.id)) }) { item in
-            ListRowContent(title: item.task.name, chips: RowChip.listChips(for: item, order: chipOrder, icons: icons, tokens: tokens),
+            ListRowContent(title: item.task.name, chips: RowChip.listChips(for: item, order: chipOrder, context: model.context(), icons: icons, tokens: tokens),
                            icon: item.task.isStarted ? .app(icons[.started]) : nil,
                               iconColor: ThemeColor(tokens.uiColor(.systemBlue)), iconGap: ListTheme.taskIconGap(started: item.task.isStarted),
                               titleColor: item.task.isHabit ? ThemeColor(tokens.habitNameColor(item.task)) : nil)

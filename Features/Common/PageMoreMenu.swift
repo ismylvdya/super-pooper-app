@@ -8,18 +8,23 @@ struct PageMoreMenu<Extra: View>: View {
     @Environment(\.icons) private var icons
     let search: () -> Void
     var accessibilityID = "page.more"
+    var includeHistory = true
     @ViewBuilder let extra: () -> Extra
 
     var body: some View {
         MoreMenu(accessibilityID: accessibilityID) {
-            Button(action: search) { Label("search.title", systemImage: icons[.search]) }
-                .accessibilityIdentifier("\(accessibilityID).search")
-            extra()
             Section {
-                AvailabilityMenuButton(title: "common.undo", icon: .undo, isEnabled: model.canUndo) { await model.undoLast() }
-                    .accessibilityIdentifier("\(accessibilityID).undo")
-                AvailabilityMenuButton(title: "common.redo", icon: .redo, isEnabled: model.canRedo) { await model.redoLast() }
-                    .accessibilityIdentifier("\(accessibilityID).redo")
+                Button(action: search) { Label("search.title", systemImage: icons[.search]) }
+                    .accessibilityIdentifier("\(accessibilityID).search")
+            }
+            extra()
+            if includeHistory {
+                Section {
+                    AvailabilityMenuButton(title: "common.undo", icon: .undo, isEnabled: model.canUndo) { await model.undoLast() }
+                        .accessibilityIdentifier("\(accessibilityID).undo")
+                    AvailabilityMenuButton(title: "common.redo", icon: .redo, isEnabled: model.canRedo) { await model.redoLast() }
+                        .accessibilityIdentifier("\(accessibilityID).redo")
+                }
             }
         }
     }

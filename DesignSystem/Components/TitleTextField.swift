@@ -19,8 +19,8 @@ struct TitleTextField: View {
             .onChange(of: text) { _, value in
                 guard value.contains("\n") else { return }
                 text = value.replacingOccurrences(of: "\n", with: "")
-                isFocused.wrappedValue = false
                 onReturn()
+                isFocused.wrappedValue = false
             }
             .accessibilityIdentifier("taskPage.name")
     }

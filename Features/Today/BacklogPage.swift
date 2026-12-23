@@ -80,7 +80,7 @@ struct BacklogPage: View {
 
     private func row(_ item: DayItem) -> ListRowContent {
         let started = item.task.isStarted
-        return ListRowContent(title: item.task.name, chips: RowChip.listChips(for: item, order: chipOrder, icons: icons, tokens: tokens), icon: started ? .app(icons[.started]) : nil, iconColor: started ? ThemeColor(tokens.uiColor(.systemBlue)) : nil, iconGap: ListTheme.taskIconGap(started: started), overline: item.project)
+        return ListRowContent(title: item.task.name, chips: RowChip.listChips(for: item, order: chipOrder, context: model.context(), icons: icons, tokens: tokens), icon: started ? .app(icons[.started]) : nil, iconColor: started ? ThemeColor(tokens.uiColor(.systemBlue)) : nil, iconGap: ListTheme.taskIconGap(started: started), overline: item.project)
     }
 
     /// The "+" let go: under the row above (the right part), or at its spot of the list.

@@ -109,7 +109,7 @@ enum FontToken: String, CaseIterable, Sendable {
 enum ColorToken: String, ConfigName {
     /// The outline of a row picked in Select mode: between a section's title and the text.
     case selectionOutline
-    case systemBlue, accent, tabBar, tabBarPick, switchOn, habit, high, energy, pleasant, heart, alarmButton, alarmButtonText, overdue, dateIcon, descriptionIcon, eventIconGlyph, nowLine, problem
+    case systemBlue, accent, tabBar, tabBarPick, switchOn, habit, high, energy, pleasant, heart, alarmButton, alarmButtonText, pastDateIcon, dateIcon, descriptionIcon, eventIconGlyph, nowLine, problem
     case past, swipeNeutral, screenBackground, plateBackground, chipBackground, primaryText, secondaryText, tertiaryText
     case bannerBackground, infoText, destructive, timelineGrid
     case success, warning, error, shadow, widgetPlate, widgetTop, widgetBottom, listSeparator

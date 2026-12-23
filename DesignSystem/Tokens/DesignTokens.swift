@@ -13,6 +13,7 @@ struct DesignTokens: Decodable, Sendable {
     let glyph: TokenTable<GlyphToken, String>
     let systemBar: SystemBarTokens
     private(set) var color: TokenTable<ColorToken, ColorSpec>
+    private(set) var bundledPriorityTint: ColorSpec?
     /// The colors each settings section lets the user pick.
     let editableColors: TokenTable<ColorSettingsGroup, [ColorToken]>
     /// The reader's text size where the tokens are used (`designTokens(_:)`); nil: the phone's own.
@@ -109,7 +110,7 @@ struct DesignTokens: Decodable, Sendable {
     func overridingColors(_ hexByName: [String: String]) -> DesignTokens {
         var overrides: [ColorToken: ColorSpec] = [:]
         let valid = hexByName.filter { UIColor(hex: $0.value) != nil }
-        for token in ColorToken.allCases where token != .systemBlue && token != .past && token != .high {
+        for token in ColorToken.allCases where token != .systemBlue && token != .past && token != .pastDateIcon {
             let own = valid[token.rawValue]
             let dark = valid[Self.darkColorKey(token)]
             guard own != nil || dark != nil else { continue }
@@ -118,6 +119,7 @@ struct DesignTokens: Decodable, Sendable {
             overrides[token] = ColorSpec(light: own ?? light, dark: dark ?? own ?? base.dark)
         }
         var tokens = self
+        tokens.bundledPriorityTint = bundledPriorityTint ?? color[.high]
         tokens.color = color.replacing(overrides)
         return tokens
     }

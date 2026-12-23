@@ -162,7 +162,7 @@
     {
       "id": "restoreFromArchive",
       "title": "action.restoreFromArchive",
-      "icon": "arrow.uturn.up.circle",
+      "icon": "arrow.uturn.backward",
       "destructive": false,
       "haptic": "light",
       "undo": "edits"
@@ -323,8 +323,7 @@
     },
     "archiveRow": {
       "actions": [
-        "restoreThisWeek",
-        "restoreHalfYear",
+        "restoreFromArchive",
         "delete"
       ]
     },
@@ -337,7 +336,7 @@
     },
     "habitArchiveRow": {
       "actions": [
-        "restoreHabit",
+        "restoreFromArchive",
         "delete"
       ]
     },

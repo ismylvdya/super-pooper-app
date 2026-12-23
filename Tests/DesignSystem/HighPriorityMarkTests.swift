@@ -13,6 +13,17 @@ struct HighPriorityMarkTests {
         #expect(TestConfig.tokens.opacity(.toggleChipFill) > 0 && TestConfig.tokens.opacity(.toggleChipFill) < 1, "soft, not solid")
     }
 
+    @Test func changingThePriorityTextKeepsTheSameFillInBothThemes() {
+        let defaults = TestConfig.tokens
+        let custom = defaults.overridingColors(["high": "#18AA50"])
+        let light = UITraitCollection(userInterfaceStyle: .light)
+        let dark = UITraitCollection(userInterfaceStyle: .dark)
+        #expect(defaults.highPriorityFill.resolvedColor(with: light) == custom.highPriorityFill.resolvedColor(with: light))
+        #expect(defaults.highPriorityFill.resolvedColor(with: dark) == custom.highPriorityFill.resolvedColor(with: dark))
+        #expect(custom.highPriorityFill.resolvedColor(with: light) != custom.highPriorityFill.resolvedColor(with: dark))
+        #expect(defaults.uiColor(.high).resolvedColor(with: dark) != custom.uiColor(.high).resolvedColor(with: dark))
+    }
+
     @Test func aPlainTaskKeepsItsPlate() {
         #expect(TestConfig.tokens.plateTint(for: plain) == nil)
     }

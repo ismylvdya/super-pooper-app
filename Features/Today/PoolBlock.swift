@@ -95,7 +95,7 @@ struct PoolBlock: View {
     }
 
     private func chips(_ item: DayItem) -> [ListChip] {
-        RowChip.listChips(for: item, order: chipOrder, icons: icons, tokens: tokens)
+        RowChip.listChips(for: item, order: chipOrder, context: model.context(), icons: icons, tokens: tokens)
     }
 
     /// The "+" let go: under the row above, or at its spot of its section.

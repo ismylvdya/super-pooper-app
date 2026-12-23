@@ -39,6 +39,10 @@ enum SearchSections {
         sections(contents.groups.map { (.text(levelTitle($0.status)), $0.tasks) } + [(.key("lists.filed"), contents.filed)])
     }
 
+    static func completed(_ contents: TaskListContents) -> [SearchSection] {
+        sections([(.key("status.done"), contents.completed)])
+    }
+
     private static func sections(_ groups: [(SearchSection.Title, [TaskItem])]) -> [SearchSection] {
         groups.filter { !$0.1.isEmpty }.map { SearchSection(title: $0.0, notes: $0.1) }
     }

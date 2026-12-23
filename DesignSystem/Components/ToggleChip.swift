@@ -92,5 +92,8 @@ struct ToggleChip: View {
 
     private var foreground: Color { isOn ? tokens.color(tint) : tokens.color(.secondaryText) }
 
-    private var fill: Color { isOn ? tokens.color(tint).opacity(tokens.opacity(.toggleChipFill)) : tokens.color(.plateBackground) }
+    private var fill: Color {
+        guard isOn else { return tokens.color(.plateBackground) }
+        return tint == .high ? Color(uiColor: tokens.highPriorityFill) : tokens.color(tint).opacity(tokens.opacity(.toggleChipFill))
+    }
 }

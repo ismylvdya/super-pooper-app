@@ -45,7 +45,9 @@ struct NoteSearchResults: View {
     @ViewBuilder private func row(_ row: SearchRow) -> some View {
         switch row {
         case .note(let task, let parent):
-            ListRowContent(title: task.name, chips: [detail(StatusText.title(task.status))], icon: mark(of: task),
+            let indicators = RowChip.listChips(for: item(task), order: [.date, .description], context: model.context(),
+                                               icons: icons, tokens: tokens)
+            ListRowContent(title: task.name, chips: indicators + [detail(StatusText.title(task.status))], icon: mark(of: task),
                            iconColor: task.isStarted ? ThemeColor(tokens.uiColor(.systemBlue)) : task.isHabit ? ThemeColor(tokens.habitSymbolColor(task)) : nil, iconGap: ListTheme.taskIconGap(started: task.isStarted), overline: parent)
         case .event(let event):
             ListRowContent(title: event.title,
@@ -68,7 +70,8 @@ struct NoteSearchResults: View {
 
     private func open(_ row: SearchRow) {
         switch row {
-        case .note(let task, _): router.open(.task(task.name))
+        case .note(let task, _):
+            router.open(isFiled(task) ? .filedTask(task.id) : .task(task.name))
         case .event(let event):
             if let url = model.config.rules.eventLinks.calendarURL(at: event.start) { openURL(url) }
         }
@@ -77,7 +80,9 @@ struct NoteSearchResults: View {
     private func menu(_ row: SearchRow) -> [ListAction] {
         switch row {
         case .note(let task, _):
-            return engine.menu(.context(of: task), for: item(task), isToday: false)
+            if isFiled(task) { return filedEngine(task).menu(.filedTask, for: item(task), isToday: false) }
+            let menu: ActionMenu = task.isArchived ? .archiveRow : task.status == .done ? .filedTask : .context(of: task)
+            return engine.menu(menu, for: item(task), isToday: false)
         case .event(let event):
             let delete = registry.definition(.deleteEvent)
             return [ListAction(title: L10n.string(event.isRecurring ? "action.deleteEventOccurrence" : delete.title), icon: .app(delete.icon), tone: .destructive) { eventToDelete = event }]
@@ -86,7 +91,17 @@ struct NoteSearchResults: View {
 
     private func swipes(_ row: SearchRow) -> ListSwipes {
         guard case .note(let task, _) = row, task.kind == .task else { return ListSwipes() }
-        return engine.swipes(.task, for: item(task), isToday: false)
+        return (isFiled(task) ? filedEngine(task) : engine).swipes(.task, for: item(task), isToday: false)
+    }
+
+    private func isFiled(_ task: TaskItem) -> Bool {
+        task.status == .done && model.filedTasks.contains { $0.id == task.id }
+    }
+
+    private func filedEngine(_ task: TaskItem) -> EngineActions {
+        EngineActions(model: model, tokens: tokens, registry: registry, icons: icons) { action, _ in
+            handler.handle(action, filed: task)
+        }
     }
 
     private var empty: some View {
@@ -123,7 +138,7 @@ enum SearchRow: Identifiable, Hashable {
 
     var id: String {
         switch self {
-        case .note(let task, _): "note:" + task.name
+        case .note(let task, _): "note:" + task.id.value
         case .event(let event): "event:" + event.id
         }
     }

@@ -9,6 +9,7 @@ struct TaskRowView: View {
     @Environment(\.icons) private var icons
     @Environment(\.titleReserve) private var reserve
     @Environment(\.plateTrailingInset) private var plateInset
+    @Environment(\.rowDateContext) private var rowDateContext
     @Environment(\.chipOrder) private var chipOrder
     @Environment(\.taskRowIndicators) private var indicators
     let item: DayItem
@@ -90,7 +91,7 @@ struct TaskRowView: View {
     }
 
     private var chips: [RowChip] {
-        RowChip.chips(for: item, order: chipOrder)
+        RowChip.chips(for: item, order: chipOrder, context: rowDateContext)
     }
 
     private var isDone: Bool { showsDoneState && item.isDone }

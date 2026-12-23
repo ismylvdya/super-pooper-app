@@ -16,6 +16,7 @@ struct TrashScreen: View {
         let notes = model.trashedNotes.filter { SearchMatcher.matches($0.name, searchQuery ?? "") }
         ReorderableList(sections: .constant([ListSection(id: "trash", title: "", items: notes)]), look: "lists",
                         actions: menu, swipes: swipes, features: .filedNotes,
+                        onTap: { router.open(.trashedTask($0.id)) },
                         footer: AnyView(PlateHint(text: Text(model.trashedNotes.isEmpty ? "trash.empty" : "trash.hint"))
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(.horizontal, ListTheme.app.rows.sideInset))) { note in
@@ -73,8 +74,11 @@ private struct TrashRow: View {
     @Environment(\.icons) private var icons
 
     var body: some View {
-        let description = note.hasDescription ? [RowChip(kind: .description, look: .description)] : []
-        let indicators = RowChip.listChips(description, icons: icons, tokens: tokens)
+        let indicators = note.task.map {
+            RowChip.listChips(for: DayItem(listed: $0), order: [.date, .description], context: model.context(),
+                              icons: icons, tokens: tokens)
+        } ?? RowChip.listChips(note.hasDescription ? [RowChip(kind: .description, look: .description)] : [],
+                              icons: icons, tokens: tokens)
         let date = note.trashedAt.map { value in
             ListChip(kind: "day", content: .text(DateText.format(value, Date.FormatStyle(date: .abbreviated, time: .shortened),
                                                                calendar: model.calendar)),
