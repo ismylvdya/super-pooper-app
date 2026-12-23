@@ -122,7 +122,7 @@ struct StoredNotePage: View {
             Button(role: .destructive) {
                 deletingTrash = true
             } label: {
-                Label("trash.delete", systemImage: icons[.trash])
+                ActionLabel(action: actions.definition(.delete), title: "trash.delete")
             }
         }
     }
