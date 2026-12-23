@@ -80,9 +80,9 @@ struct NoteSearchResults: View {
     private func menu(_ row: SearchRow) -> [ListAction] {
         switch row {
         case .note(let task, _):
-            if isFiled(task) { return filedEngine(task).menu(.filedTask, for: item(task), isToday: false, excluding: [.start]) }
+            let filed = isFiled(task)
             let menu: ActionMenu = task.isArchived ? .archiveRow : task.status == .done ? .filedTask : .context(of: task)
-            return engine.menu(menu, for: item(task), isToday: false)
+            return (filed ? filedEngine(task) : engine).menu(menu, for: item(task), isToday: false, excluding: [.start])
         case .event(let event):
             let delete = registry.definition(.deleteEvent)
             return [ListAction(title: L10n.string(event.isRecurring ? "action.deleteEventOccurrence" : delete.title), icon: .app(delete.icon), tone: .destructive) { eventToDelete = event }]
