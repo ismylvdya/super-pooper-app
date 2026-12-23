@@ -33,9 +33,7 @@ struct EngineActions {
             let opensQuantity = action.id == .setAmount || (menu == .habitsRow && action.id == .done)
             if opensQuantity, let range = item.task.habit.quantityTracking {
                 child = {
-                    let draft = HabitQuantityDraft(habit: item.task, day: day, range: range, model: model)
-                    return ListAction.Child(content: AnyView(HabitQuantityPicker(draft: draft, commitsOnDisappear: false)),
-                                            commit: draft.commit)
+                    HabitQuantityPicker.menu(habit: item.task, day: day, range: range, model: model)
                 }
             } else {
                 child = nil
