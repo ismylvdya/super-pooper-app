@@ -8,10 +8,8 @@ struct TaskPageScreen: View {
     @Environment(AppModel.self) private var model
     @Environment(Router.self) private var router
     @Environment(\.openURL) private var openURL
-    @Environment(\.tokens) private var tokens
     @Environment(\.dismiss) private var dismiss
     let taskName: String
-    @State private var pageWidth: CGFloat = 0
     @State private var renamedTo: String?
     @State private var pendingAction: PendingAction?
     @State private var quantityDraft: HabitQuantityDraft?
@@ -32,24 +30,18 @@ struct TaskPageScreen: View {
     @ViewBuilder private var page: some View {
         if let task = model.task(named: currentName) {
             let editor = TaskEditor.note(task, model: model)
+            let parent = task.projects.first.flatMap(model.task(named:))
             PageScaffold(title: task.name, titleView: AnyView(HeaderNameField(task: task, onReturn: { dismiss() }) {
                 renamedTo = $0
-            })) {
+            }), barTitleView: parent.map { AnyView(ParentTaskPill(name: $0.name)) }) {
                 if task.isHabit {
                     HabitSections(editor: editor)
                 } else {
                     TaskSections(editor: editor)
                 }
             }
-            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { pageWidth = $0 }
+            .searchOnTitleHold(usesUIKitRecognizer: false) { router.open(.search(.tasks)) }
             .toolbar {
-                if let parent = task.projects.first.flatMap(model.task(named:)) {
-                    ToolbarItem(placement: .principal) {
-                        ParentTaskPill(name: parent.name)
-                            .frame(width: pageWidth > 0 ? tokens.bannerPlacement.centerWidth(in: pageWidth) : nil,
-                                   height: tokens.bannerPlacement.height)
-                    }
-                }
                 ToolbarItem(placement: .topBarTrailing) {
                     ActionMenuButton(menu: task.status == .done ? .filedTask : .page(of: task), item: task.isHabit ? DayItem(habit: task, on: model.context().today) : DayItem(listed: task), accessibilityID: "taskPage.more") {
                         if $0.id == .done, let range = task.habit.quantityTracking {

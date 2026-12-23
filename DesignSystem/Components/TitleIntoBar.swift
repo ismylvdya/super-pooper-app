@@ -3,20 +3,21 @@ import SwiftUI
 extension View {
     /// On the scroll view (or list) whose content starts with a `LargePageTitle` `titleHeight` high: once the large
     /// title scrolls away, `title` shows in the navigation bar.
-    func titleScrollsIntoBar(_ title: String, titleHeight: CGFloat) -> some View {
-        modifier(TitleIntoBar(title: title, titleHeight: titleHeight))
+    func titleScrollsIntoBar(_ title: String, titleHeight: CGFloat, replacement: AnyView? = nil) -> some View {
+        modifier(TitleIntoBar(title: title, titleHeight: titleHeight, replacement: replacement))
     }
 }
 
 private struct TitleIntoBar: ViewModifier {
     let title: String
     let titleHeight: CGFloat
+    let replacement: AnyView?
     @State private var isLargeTitleVisible = true
 
     func body(content: Content) -> some View {
         content
             .modifier(LargeTitleTracking(isVisible: $isLargeTitleVisible, titleHeight: titleHeight))
-            .modifier(BarTitle(title: title, isHidden: isLargeTitleVisible))
+            .modifier(BarTitle(title: title, isHidden: isLargeTitleVisible, replacement: replacement))
     }
 }
 
@@ -44,21 +45,35 @@ private struct LargeTitleTracking: ViewModifier {
 private struct BarTitle: ViewModifier {
     @Environment(\.tokens) private var tokens
     @Environment(\.physicalBottom) private var physicalBottom
+    @Environment(\.titleHold) private var titleHold
     let title: String
     let isHidden: Bool
+    let replacement: AnyView?
+    @State private var pageWidth: CGFloat = 0
 
     func body(content: Content) -> some View {
         content
             .navigationBarTitleDisplayMode(.inline)
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { pageWidth = $0 }
             .toolbar {
                 // Lying sideways the system centres it in the bar, off the page's middle: see below.
                 ToolbarItem(placement: .principal) {
-                    text.foregroundStyle(isHidden || physicalBottom != nil ? Color.clear : tokens.color(.primaryText))
+                    if let replacement {
+                        replacement.frame(width: centerWidth, height: tokens.bannerPlacement.height)
+                    } else if let titleHold, !titleHold.usesUIKitRecognizer {
+                        inlineTitle
+                            .frame(width: centerWidth, height: tokens.bannerPlacement.height)
+                            .contentShape(Rectangle())
+                            .onLongPressGesture(perform: titleHold.run)
+                            .accessibilityAction(named: Text("search.title")) { titleHold.run() }
+                    } else {
+                        inlineTitle
+                    }
                 }
             }
             // On the page's own middle, as the large title it follows.
             .overlay(alignment: .top) {
-                if physicalBottom != nil, !isHidden {
+                if replacement == nil, physicalBottom != nil, !isHidden {
                     text
                         .foregroundStyle(tokens.color(.primaryText))
                         .frame(height: tokens.bar(.navigationBar))
@@ -67,6 +82,14 @@ private struct BarTitle: ViewModifier {
                         .accessibilityHidden(true)
                 }
             }
+    }
+
+    private var centerWidth: CGFloat? {
+        pageWidth > 0 ? tokens.bannerPlacement.centerWidth(in: pageWidth) : nil
+    }
+
+    private var inlineTitle: some View {
+        text.foregroundStyle(isHidden || physicalBottom != nil ? Color.clear : tokens.color(.primaryText))
     }
 
     private var text: some View {

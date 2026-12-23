@@ -31,6 +31,7 @@ struct StoredNotePage: View {
         case .done(let id):
             if let task = model.filedTasks.first(where: { $0.id == id }) {
                 detail(name: task.name, task: task, status: StatusText.title(.done))
+                    .searchOnTitleHold(usesUIKitRecognizer: false) { router.open(.search(.list("done"))) }
                     .toolbar {
                         ToolbarItem(placement: .topBarTrailing) {
                             ActionMenuButton(menu: .filedTask, item: DayItem(listed: task),
@@ -50,6 +51,7 @@ struct StoredNotePage: View {
         case .trash(let id):
             if let note = model.trashedNotes.first(where: { $0.id == id }) {
                 detail(name: note.name, task: note.task, status: L10n.string("trash.title"))
+                    .searchOnTitleHold(usesUIKitRecognizer: false) { router.open(.search(.trash)) }
                     .toolbar {
                         ToolbarItem(placement: .topBarTrailing) {
                             PageMoreMenu(search: { router.open(.search(.trash)) }, accessibilityID: "taskPage.more", includeHistory: false) {

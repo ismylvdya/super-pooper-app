@@ -43,6 +43,7 @@ struct NewItemScreen: View {
             Text(current.kind == .task ? "task.new.hint" : "habits.new.hint")
                 .secondaryText(.hint)
         }
+        .searchOnTitleHold(usesUIKitRecognizer: false) { router.open(.search(.tasks)) }
         .background { FocusAfterAppearance(focus: focus).frame(width: 0, height: 0) }
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
