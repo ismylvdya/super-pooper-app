@@ -18,6 +18,7 @@ struct HabitFile: Codable, Equatable, Sendable {
     var isHighPriority = false
     var feel: TaskFeel = .neutral
     var stepsOneByOne: Bool?
+    var showsAsProject: Bool?
     /// The id of the habit it is a subtask of, and its place there.
     var parent: String?
     var order: Int?
@@ -48,6 +49,7 @@ struct HabitFile: Codable, Equatable, Sendable {
         isHighPriority = item.isHighPriority
         feel = item.feel
         stepsOneByOne = item.stepsOneByOne ? true : nil
+        showsAsProject = item.showsAsProject ? true : nil
         order = item.subtaskOrder
         created = nil
     }
@@ -62,6 +64,7 @@ struct HabitFile: Codable, Equatable, Sendable {
         item.subtaskOrder = order
         item.feel = feel
         item.stepsOneByOne = stepsOneByOne ?? false
+        item.showsAsProject = showsAsProject ?? false
         item.reminderTimes = reminderTimes
         item.alarms = alarms ?? []
         item.timeZone = timeZone

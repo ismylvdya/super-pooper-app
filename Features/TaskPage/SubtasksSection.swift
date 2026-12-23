@@ -61,9 +61,7 @@ struct SubtasksSection: View {
             addSubtaskRow
             if hasSubtasks {
                 oneAtATime
-                if !editor.task.isHabit {
-                    ShowAsProjectRow(editor: editor)
-                }
+                ShowAsProjectRow(editor: editor)
             }
         }
     }

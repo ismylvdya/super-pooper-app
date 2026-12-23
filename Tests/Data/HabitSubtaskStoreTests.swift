@@ -51,6 +51,25 @@ struct HabitSubtaskStoreTests {
         #expect(try await store.load().tasks.first { $0.name == "Shoes" }?.due == TaskDue(day: today.adding(days: 1)))
     }
 
+    @Test(arguments: [false, true])
+    func aRecurringProjectKeepsItsSettingAfterReload(repeatable: Bool) async throws {
+        let store = store()
+        let initial = try await store.create(
+            NoteDraft(status: .habit, changes: [.recurrence(RecurrenceDraft(start: today).rule), .repeatable(repeatable)]),
+            named: "Run")
+        #expect(!initial.showsAsProject)
+        _ = try await store.create(.subtask(of: initial), named: "Shoes")
+        _ = try await store.apply([.showsAsProject(true)], to: initial)
+        let tasks = try await store.load().tasks
+        let parent = try #require(tasks.first { $0.id == initial.id })
+        #expect(parent.showsAsProject && parent.habit.repeatable == repeatable)
+        #expect(ProjectList.projects(in: tasks).map(\.name) == ["Run"])
+        #expect(tasks.first { $0.name == "Shoes" }?.projects == ["Run"])
+        _ = try await store.apply([.showsAsProject(false)], to: parent)
+        let cleared = try await store.load().tasks
+        #expect(!cleared.contains { $0.showsAsProject })
+    }
+
     /// An older file's subtask of a habit was a habit itself: it becomes a task once, beside its habit naming it, and the
     /// mirror puts it under the habit's line.
     @Test func anOlderSubhabitBecomesATask() async throws {
