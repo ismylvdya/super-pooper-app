@@ -57,6 +57,13 @@ struct PageStrip: Equatable {
         return leadingRoom(of: index) - origin(of: index)
     }
 
+    func viewportMargins(for index: Int) -> EdgeInsets {
+        let start = origin(of: index) + offset(showing: index)
+        let end = start + width(of: index)
+        return EdgeInsets(top: 0, leading: max(0, edgeInset + start), bottom: 0,
+                          trailing: max(0, width + edgeInset - end))
+    }
+
     /// The part of the stack the leading neighbour keeps while `index` is shown: its peek and the gap.
     private func leadingRoom(of index: Int) -> CGFloat {
         if index < listCount { return index > hiddenLists ? listPeek + gap(after: index - 1) : 0 }

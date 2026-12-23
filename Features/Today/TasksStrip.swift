@@ -62,7 +62,7 @@ struct TasksStrip: View {
         return TodayBlock(id: id, plan: plan, handler: handler, bottomInset: reachesBottom ? bottomInset : 0,
                           barEdges: barEdges(reachesBottom: reachesBottom),
                           poolTopInset: isPool ? uprightTopInset : 0, poolDrivesNavigationBar: drivesNavigationBar)
-            .daySlide(pager.daySlide, fade: fade)
+            .daySlide(pager.daySlide, fade: fade, extendsToViewport: isPool && !isLandscape)
             .padding(.top, isPool ? 0 : uprightTopInset)
     }
 
@@ -90,20 +90,24 @@ struct TasksStrip: View {
 private extension View {
     /// The block follows the day swipe inside its own area; at rest nothing is clipped, so lifted plates
     /// still reach over the margins.
-    func daySlide(_ offset: CGFloat, fade: Double) -> some View {
-        modifier(DaySlide(offset: offset, fade: fade))
+    func daySlide(_ offset: CGFloat, fade: Double, extendsToViewport: Bool) -> some View {
+        modifier(DaySlide(offset: offset, fade: fade, extendsToViewport: extendsToViewport))
     }
 }
 
 private struct DaySlide: ViewModifier {
     @Environment(\.liftRoom) private var liftRoom
+    @Environment(\.pageViewportMargins) private var viewportMargins
     let offset: CGFloat
     let fade: Double
+    let extendsToViewport: Bool
 
     func body(content: Content) -> some View {
-        content
+        let margins = extendsToViewport ? viewportMargins : nil
+        let overhang = max(liftRoom.sides, margins?.leading ?? 0, margins?.trailing ?? 0)
+        return content
             .offset(x: offset)
             .opacity(fade)
-            .clipShape(Rectangle().inset(by: offset == 0 ? -liftRoom.sides : 0))
+            .clipShape(Rectangle().inset(by: offset == 0 ? -overhang : 0))
     }
 }

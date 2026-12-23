@@ -17,6 +17,8 @@ struct PoolBlock: View {
     @Environment(\.icons) private var icons
     @Environment(\.actions) private var registry
     @Environment(\.chipOrder) private var chipOrder
+    @Environment(\.pageViewportMargins) private var pageViewportMargins
+    @Environment(\.physicalBottom) private var physicalBottom
     @Environment(TasksCarry.self) private var carry: TasksCarry?
     @Environment(TaskDragState.self) private var drag: TaskDragState?
     let plan: DayPlan
@@ -33,6 +35,7 @@ struct PoolBlock: View {
                         onTap: { handler.run(registry.definition(.open), taskName: $0.id) },
                         onRefresh: { await model.sync() },
                         minimumTopInset: topInset, drivesNavigationBar: drivesNavigationBar,
+                        horizontalViewportMargins: physicalBottom == nil ? pageViewportMargins : nil,
                         footer: isLaterDay && !plan.pool.isEmpty ? AnyView(hint("pool.laterDay")) : nil) { row($0) }
             .engineNewItem(dropIn, owner: Self.newItemOwner) {
                 router.takesNewItemOnTasks

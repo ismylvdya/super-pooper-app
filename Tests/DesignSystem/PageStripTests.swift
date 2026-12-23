@@ -17,6 +17,14 @@ struct PageStripTests {
         #expect(shown + strip.width(of: 0) + 16 + strip.width(of: 1) == 343)
     }
 
+    @Test func extendingTheScrollViewPreservesThePoolWidthAndTheTimelinePeek() {
+        let strip = PageStrip(count: 2, width: 343, spacing: 16, peeks: [10, 52], edgeInset: 16)
+        let margins = strip.viewportMargins(for: 0)
+        #expect(margins.leading == 16)
+        #expect(margins.trailing == 16 + 16 + 52)
+        #expect(strip.width(of: 0) + margins.leading + margins.trailing == 375)
+    }
+
     /// Beside the pool nothing of the last list is in sight even when the pages stand closer than the screen's margin;
     /// the list itself still keeps the pool's peek.
     @Test func thePoolHidesTheListBesideIt() {

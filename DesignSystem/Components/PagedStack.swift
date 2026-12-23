@@ -5,6 +5,10 @@ enum PagedStackEdge: Hashable {
     case unopenedLeadingPage
 }
 
+extension EnvironmentValues {
+    @Entry var pageViewportMargins: EdgeInsets? = nil
+}
+
 struct CarryEdgeInsets {
     let screen: CGRect
     let width: CGFloat
@@ -58,6 +62,7 @@ struct PagedStack<Page: Hashable, Content: View>: View {
             ZStack(alignment: .topLeading) {
                 ForEach(Array(pages.enumerated()), id: \.element) { index, item in
                     content(item)
+                        .environment(\.pageViewportMargins, halves ? nil : strip.viewportMargins(for: index))
                         .frame(width: strip.width(of: index), height: geometry.size.height)
                         // A list not opened yet is not drawn, though a pull moves the pages: only the pull's icon shows,
                         // and the list comes in as it opens.
