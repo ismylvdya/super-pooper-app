@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import SuperPooperApp
 
-/// A started task (TaskNotes `in-progress`) is this week's everywhere: in today, in the This week list, not promoted;
+/// A started task (TaskNotes `in-progress`) is this week's everywhere: in today and in the This week list;
 /// Start and Not started are offered according to the task’s state.
 struct StartedTaskTests {
     private let availability = ActionAvailability(capabilities: StoreCapabilities(opensExternally: true, hasTrash: true))
@@ -15,7 +15,6 @@ struct StartedTaskTests {
     @Test func startedCountsAsThisWeek() {
         let started = makeTask("Report") { $0.isStarted = true }
         #expect(started.status.isThisWeek)
-        #expect(!started.canPromote)
         #expect(TaskListFilter(statuses: [.thisWeek]).matches(started))
         #expect(!TaskListFilter(statuses: [.halfYear]).matches(started))
         let groups = TaskListFilter(statuses: TaskStatus.open).groups(of: [started, makeTask("Plan")], query: "")

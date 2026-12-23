@@ -63,8 +63,6 @@ struct TaskItem: Identifiable, Hashable, Codable, Sendable {
     var isArchived: Bool { status == .archived }
     /// Where an archived note goes back to: a task to Soon, a habit among the habits.
     var statusOutOfArchive: TaskStatus { isHabit ? .habit : .thisWeek }
-    /// A task of a later planning level (or done, or archived) can be brought to this week.
-    var canPromote: Bool { !isHabit && !status.isThisWeek }
     /// Habits that are not archived, and only those switched on for Today, take part in the day.
     var isInTodayHabits: Bool { isHabit && !isArchived && habit.showInToday }
     /// Times of day a habit is planned at: its reminders, or the time of an older-style `due`.

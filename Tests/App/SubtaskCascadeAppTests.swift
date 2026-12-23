@@ -44,7 +44,7 @@ struct SubtaskCascadeAppTests {
         let done = [makeTask("Trip", status: .done) { $0.completedDate = LocalDate("2026-10-20") },
                     subtask("Pack", of: "Trip", status: .done)]
         let model = try #require(PreviewModel.make(tasks: done, delay: NoDelay())).model
-        await model.moveToThisWeek("Trip")
+        await model.setStatus(.thisWeek, of: "Trip")
         #expect(model.task(named: "Trip")?.status == .thisWeek)
         #expect(model.task(named: "Pack")?.status == .done)
     }

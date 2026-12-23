@@ -16,14 +16,14 @@ struct EngineActions {
     /// A row's menu: the frequent actions, then the rarer ones after a divider; what the row already is, greyed.
     func menu(_ menu: ActionMenu, for item: DayItem, isToday: Bool = true,
               poolDay: LocalDate? = nil, shownDay: LocalDate? = nil,
-              excluding: Set<ActionID> = []) -> [ListAction] {
+              excluding: Set<ActionID> = [], following: [ActionID: ListAction] = [:]) -> [ListAction] {
         let entries = model.menuEntries(menu, for: item, isToday: isToday, poolDay: poolDay, shownDay: shownDay)
             .filter { !excluding.contains($0.action.id) }
         let day = shownDay ?? poolDay ?? model.context().today
         let frequent = entries.filter { !$0.isMore }
         let more = entries.filter(\.isMore)
         let marks = registry.menus[menu].habitMarks
-        return (frequent + more).enumerated().map { index, entry in
+        return (frequent + more).enumerated().flatMap { index, entry -> [ListAction] in
             let action = entry.action
             let mark = marks ? HabitMarkIcon.icon(for: action.id) : nil
             let name = mark.map { icons[$0] } ?? action.icon
@@ -38,12 +38,14 @@ struct EngineActions {
             } else {
                 child = nil
             }
-            return ListAction(title: L10n.string(action.title), icon: icon, tone: tone(action),
-                              color: ThemeColor(AppMenuStyle.tint(action, tokens: tokens)),
-                              dividerBefore: index == frequent.count && !frequent.isEmpty, isEnabled: !entry.isCurrent,
-                              iconOpacity: opacity, child: child) {
+            let row = ListAction(title: L10n.string(action.title), icon: icon, tone: tone(action),
+                                 color: ThemeColor(AppMenuStyle.tint(action, tokens: tokens)),
+                                 dividerBefore: index == frequent.count && !frequent.isEmpty, isEnabled: !entry.isCurrent,
+                                 iconOpacity: opacity, child: child) {
                 perform(action, item.id)
             }
+            if let next = following[action.id] { return [row, next] }
+            return [row]
         }
     }
 

@@ -21,7 +21,7 @@ struct AppStatusChangeTests {
 
     @Test func aDoneTaskBroughtToThisWeekIsOpenAgain() async throws {
         let model = try model(withDone: "Report")
-        await model.moveToThisWeek("Report")
+        await model.setStatus(.thisWeek, of: "Report")
         let promoted = try #require(model.task(named: "Report"))
         #expect(promoted.status == .thisWeek)
         #expect(promoted.completedDate == nil)
