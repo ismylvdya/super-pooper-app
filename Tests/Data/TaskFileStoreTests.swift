@@ -531,6 +531,27 @@ struct TaskFileStoreTests {
         #expect(try await store.notes().isEmpty)
     }
 
+    @Test func eraseTrashRemovesTrashedTasksAndHabitsButKeepsOtherNotes() async throws {
+        let repository = store()
+        let task = try await repository.create(draft(), named: "Trashed task")
+        let habit = try await repository.create(NoteDraft(status: .habit), named: "Trashed habit")
+        _ = try await repository.create(draft(), named: "Active")
+        _ = try await repository.delete(task)
+        _ = try await repository.delete(habit)
+        let activeBefore = try String(contentsOf: file, encoding: .utf8)
+
+        try await repository.erase()
+        try await repository.erase()
+
+        #expect(try await repository.notes().isEmpty)
+        #expect(try await repository.load().tasks.map(\.name) == ["Active"])
+        #expect(try String(contentsOf: file, encoding: .utf8) == activeBefore)
+        let trashFile = file.deletingLastPathComponent().appendingPathComponent(format.trashFile)
+        let trash = try String(contentsOf: trashFile, encoding: .utf8)
+        #expect(!trash.contains(task.name))
+        #expect(!trash.contains(habit.name))
+    }
+
     @Test func aTickOnAHabitsLineInObsidianIsItsMark() async throws {
         let store = store()
         let habit = try await store.create(NoteDraft(status: .habit), named: "Run")

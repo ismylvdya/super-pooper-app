@@ -42,6 +42,15 @@ final class TrashController {
         await refresh()
     }
 
+    func erase() async {
+        do {
+            try await trash?.erase()
+        } catch {
+            appEvents.send(.failure(AppFailure(error)))
+        }
+        await refresh()
+    }
+
     func deletePermanently(_ note: TrashedNote) async {
         do {
             try await trash?.deletePermanently(note)

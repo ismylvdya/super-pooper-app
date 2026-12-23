@@ -19,4 +19,5 @@ protocol TaskTrash: Sendable {
     /// Moves the note back into the tasks folder (the name is made unique) and returns its new name.
     func restore(_ note: TrashedNote) async throws -> String
     func deletePermanently(_ note: TrashedNote) async throws
+    func erase() async throws
 }

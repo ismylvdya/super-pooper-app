@@ -159,6 +159,39 @@ extension TaskFileStore: TaskTrash, TaskFamilyDeleting, DayMirroring, ExternalLi
         }
     }
 
+    func erase() async throws {
+        try await writeWithRetry { root in
+            let snapshot = try await read(root: root)
+            var document = snapshot.document
+            let folder = habitsTrash(root: root)
+            var habitFiles: [(URL, HabitFile)] = []
+            if fileSystem.fileExists(folder) {
+                for url in try fileSystem.contents(of: folder) where url.pathExtension == "json" {
+                    let text = try fileSystem.read(url).text
+                    if let file = try? JSONDecoder().decode(HabitFile.self, from: Data(text.utf8)) {
+                        habitFiles.append((url, file))
+                    }
+                }
+            }
+            var names = habitFiles.map { TaskLineIDs.open($0.1.name) }
+            for section in document.sections.indices where document.sections[section].kind == .trash {
+                for group in document.sections[section].groups.indices {
+                    names += document.sections[section].groups[group].entries.flatMap(deletedNames)
+                    document.sections[section].groups[group].entries.removeAll()
+                }
+            }
+            if !names.isEmpty {
+                try permanentDeletions.record(Array(Set(names)), in: root)
+            }
+            if document != snapshot.document {
+                try await write(document, basedOn: snapshot, root: root)
+            }
+            for (url, _) in habitFiles where fileSystem.fileExists(url) {
+                try fileSystem.remove(url)
+            }
+        }
+    }
+
     private func deletedNames(_ entry: TaskEntry) -> [String] {
         [TaskLineIDs.open(entry.name)] + entry.children.flatMap(deletedNames)
     }

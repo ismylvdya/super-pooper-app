@@ -208,6 +208,7 @@ extension AppModel {
     /// The store has a trash (otherwise deleting is for good and there is no trash screen).
     var hasTrash: Bool { parts.capabilities.hasTrash }
     var trashCount: Int? { trashedNotes.isEmpty ? nil : trashedNotes.count }
+    func eraseTrash() async { await parts.trash.erase() }
     func refreshTrash() async { await parts.trash.refresh() }
     func trashedText(_ note: TrashedNote) async -> String { await parts.trash.text(of: note) }
     func restore(_ note: TrashedNote) async { await parts.trash.restore(note) }

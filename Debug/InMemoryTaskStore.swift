@@ -120,6 +120,7 @@ actor InMemoryTaskStore: TaskStore, TaskTrash, TaskOrdering, VersionConflictReso
         return task.name
     }
     func deletePermanently(_ note: TrashedNote) async throws { trashed[note.id] = nil }
+    func erase() async throws { trashed.removeAll() }
     /// The note moves to the done folder, as in the vault: the id says so.
     func fileAway(_ task: TaskItem) async throws -> TaskItem {
         tasks.removeAll { $0.id == task.id }
