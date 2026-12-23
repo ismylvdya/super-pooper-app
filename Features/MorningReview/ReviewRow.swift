@@ -43,7 +43,7 @@ struct ReviewRow {
     /// The new value is decided from the note as it is when the edit runs (two quick taps go there and back).
     private func toggle(_ look: ChipLook, isOn: Bool, task: TaskItem, changes: @escaping (TaskItem) -> [TaskEdit]) -> ListActionChip {
         ListActionChip(id: "\(look)", icon: .app(icons[look.icon]), color: ThemeColor(tokens.uiColor(look.tint ?? .secondaryText)),
-                       activeFill: look == .high ? ThemeColor(tokens.highPriorityFill) : nil,
+                       activeTintOpacity: look == .high ? tokens.opacity(.toggleChipFill) : nil,
                        isOn: isOn, action: .tap {
             Haptics.play(.select)
             Task { await model.edit(task.name, changes) }
