@@ -122,12 +122,6 @@ final class NoteCommands {
         await derived.publish()
     }
 
-    /// The weekly review on the phone: a task of a later planning level joins this week.
-    func moveToThisWeek(_ name: String) async {
-        guard let task = tasks.task(named: name), task.canPromote else { return }
-        if await setStatus(.thisWeek, of: name) { appEvents.send(.promoted([name])) }
-    }
-
     // MARK: - New notes and subtasks
 
     /// What is wrong with a name a note is about to get; nil for a name it can take.

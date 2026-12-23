@@ -234,17 +234,26 @@ final class NewTaskUITests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["taskPage.name.problem"].waitForNonExistence(timeout: 5))
     }
 
-    /// A list of a later planning level in the Lists tab brings its task to Soon ("Add to Soon").
-    func testSomedayListAddsATaskToSoon() {
+    func testSomedayRowMovesThroughTheStatusSubmenu() {
         launch("superpooper://lists/someday")
-        let add = app.buttons["lists.toThisWeek.Выучить испанский"]
-        for _ in 0..<4 where !add.waitForExistence(timeout: 3) { app.swipeUp() }
-        XCTAssertEqual(add.label, "Add to Soon")
-        add.tap()
-        let banner = app.descendants(matching: .any)
-            .matching(NSPredicate(format: "identifier == 'banner' AND label CONTAINS 'Moved to Soon' AND label CONTAINS 'Выучить испанский'")).firstMatch
-        XCTAssertTrue(banner.waitForExistence(timeout: 25))
-        XCTAssertTrue(add.waitForNonExistence(timeout: 5), "a this-week task has no + any more")
+        app.dismissBanners()
+        let row = app.staticTexts["Входящая мысль"].firstMatch
+        app.scrollIntoView(row)
+        XCTAssertFalse(app.buttons["lists.toThisWeek.Входящая мысль"].exists)
+        row.press(forDuration: 1.2)
+
+        let move = app.buttons["Move to"]
+        XCTAssertTrue(move.waitForExistence(timeout: 5))
+        move.tap()
+        let someday = app.buttons["Someday"]
+        XCTAssertTrue(someday.waitForExistence(timeout: 5))
+        XCTAssertTrue(someday.isSelected)
+
+        let next = app.buttons["Next actions"]
+        XCTAssertFalse(next.isSelected)
+        XCTAssertTrue(app.buttons["Soon"].exists)
+        next.tap()
+        XCTAssertTrue(row.waitForNonExistence(timeout: 10))
     }
 
     func testTapInHabitsMarksToday() {

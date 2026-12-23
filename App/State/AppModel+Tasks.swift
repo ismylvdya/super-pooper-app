@@ -145,7 +145,6 @@ extension AppModel {
 
     @discardableResult
     func setStatus(_ status: TaskStatus, of name: String) async -> Bool { await parts.notes.setStatus(status, of: name) }
-    func moveToThisWeek(_ name: String) async { await parts.notes.moveToThisWeek(name) }
 
     /// Tap on a habit's day: none → Done (→ Twice) → none.
     func cycleHabit(_ name: String, on day: LocalDate) async { await parts.notes.cycleHabit(name, on: day) }

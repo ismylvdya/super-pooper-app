@@ -1,11 +1,12 @@
 import ListEngineChumbulev
+import MenuEngineChumbulev
 import SwiftUI
 
 /// One list of the Lists page, a list of the list engine: its tasks by planning level, a section each, searchable from the
 /// bar's "…" or a hold of its title (`SearchPage`). A tap opens a task, a long press opens its menu, and a left swipe
 /// deletes it. Carried, a row moves anywhere; over the list's right part it becomes the subtask
-/// of the row above, over its left part it leaves its family. The Next actions button (a calendar) on a task of a later level brings it there. The tab
-/// bar's "+" carried over the list opens its place there (a subtask's over the right part) and opens the new task's page
+/// of the row above, over its left part it leaves its family. The tab bar's "+" carried over the list opens its place
+/// there (a subtask's over the right part) and opens the new task's page
 /// for that spot. The filed tasks, newest first, stand at the end as they are. Pulled down, it syncs.
 struct TaskListScreen: View {
     @Environment(AppModel.self) private var model
@@ -15,6 +16,7 @@ struct TaskListScreen: View {
     @Environment(\.actions) private var registry
     @Environment(\.openURL) private var openURL
     @Environment(\.chipOrder) private var chipOrder
+    @Environment(\.displayScale) private var displayScale
     let listID: String
     @State private var pendingAction: PendingAction?
     @State private var dropIn = ListDropIn()
@@ -118,8 +120,27 @@ struct TaskListScreen: View {
             return EngineActions(model: model, tokens: tokens, registry: registry, icons: icons) { action, _ in handler.handle(action, filed: filed) }
                 .menu(.filedTask, for: row.item, isToday: false)
         }
-        return engine.menu(listID == "done" ? .filedTask : .context(of: row.item.task), for: row.item,
-                           isToday: false, excluding: [.start])
+        let task = row.item.task
+        let following: [ActionID: ListAction] = offersStatusMoves ? [.done: moveToAction(for: task)] : [:]
+        return engine.menu(listID == "done" ? .filedTask : .context(of: task), for: row.item,
+                           isToday: false, excluding: [.start], following: following)
+    }
+
+    private var offersStatusMoves: Bool {
+        guard let filter = model.config.lists.list(listID)?.filter, filter.feel == nil,
+              filter.statuses.count == 1, let status = filter.statuses.first else { return false }
+        return TaskStatus.open.contains(status)
+    }
+
+    private func moveToAction(for task: TaskItem) -> ListAction {
+        let choices = StatusMenuChoices(model: model, tokens: tokens, icons: icons, scale: displayScale)
+        return ListAction(title: L10n.string("action.moveTo"), icon: .symbol("arrow.turn.up.right"), child: {
+            let actions = choices.actions(current: task.status) { status in
+                guard status != task.status else { return }
+                Task { await model.setStatus(status, of: task.name) }
+            }
+            return .init(actions: actions, selectionMode: .single)
+        }) {}
     }
 
     private func swipes(_ row: ListedRow) -> ListSwipes {
@@ -131,7 +152,7 @@ struct TaskListScreen: View {
     }
 
     /// As the pool's row: the name with its chips, the started icon before it, the parent over it when the parent is not in
-    /// the list; a task of a later level with the button that brings it to Next actions; a filed one with its day.
+    /// the list, and the completion date for a filed task.
     @ViewBuilder private func row(_ row: ListedRow) -> some View {
         let task = row.item.task
         if listID == "done" {
@@ -142,20 +163,9 @@ struct TaskListScreen: View {
             } ?? []))
         } else {
             let started = task.isStarted
-            HStack(spacing: tokens.space(.iconTextGap)) {
-                ListRowContent(title: task.name, chips: chips(row.item),
-                               icon: started ? .app(icons[.started]) : nil, iconColor: started ? ThemeColor(tokens.uiColor(.systemBlue)) : nil, iconGap: ListTheme.taskIconGap(started: started),
-                               overline: row.item.project)
-                if task.canPromote {
-                    Button {
-                        Haptics.play(.move)
-                        Task { await model.moveToThisWeek(task.name) }
-                    } label: { Image(systemName: icons[.listThisWeek]) }
-                        .buttonStyle(.borderless)
-                        .accessibilityLabel(Text("lists.toThisWeek"))
-                        .accessibilityIdentifier("lists.toThisWeek.\(task.name)")
-                }
-            }
+            ListRowContent(title: task.name, chips: chips(row.item),
+                           icon: started ? .app(icons[.started]) : nil, iconColor: started ? ThemeColor(tokens.uiColor(.systemBlue)) : nil, iconGap: ListTheme.taskIconGap(started: started),
+                           overline: row.item.project)
         }
     }
 
