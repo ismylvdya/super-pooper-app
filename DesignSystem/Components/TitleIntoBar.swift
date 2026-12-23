@@ -6,6 +6,21 @@ extension View {
     func titleScrollsIntoBar(_ title: String, titleHeight: CGFloat, replacement: AnyView? = nil) -> some View {
         modifier(TitleIntoBar(title: title, titleHeight: titleHeight, replacement: replacement))
     }
+
+    func pageBarTitle(_ title: String, largeTitleIsVisible: Bool, replacement: AnyView? = nil) -> some View {
+        modifier(BarTitle(title: title, isHidden: largeTitleIsVisible, replacement: replacement))
+    }
+}
+
+extension DesignTokens {
+    func showsLargeTitle(height: CGFloat, scrolledBy offset: CGFloat) -> Bool {
+        height == 0 || offset < height * (1 - ratio(.largeTitleVisible))
+    }
+
+    func updateLargeTitleVisibility(_ isVisible: Binding<Bool>, to newValue: Bool) {
+        guard isVisible.wrappedValue != newValue else { return }
+        withAnimation(.easeInOut(duration: duration(.titleColorAnimation))) { isVisible.wrappedValue = newValue }
+    }
 }
 
 private struct TitleIntoBar: ViewModifier {
@@ -17,7 +32,7 @@ private struct TitleIntoBar: ViewModifier {
     func body(content: Content) -> some View {
         content
             .modifier(LargeTitleTracking(isVisible: $isLargeTitleVisible, titleHeight: titleHeight))
-            .modifier(BarTitle(title: title, isHidden: isLargeTitleVisible, replacement: replacement))
+            .pageBarTitle(title, largeTitleIsVisible: isLargeTitleVisible, replacement: replacement)
     }
 }
 
@@ -31,11 +46,9 @@ private struct LargeTitleTracking: ViewModifier {
 
     func body(content: Content) -> some View {
         content.onScrollGeometryChange(for: Bool.self) { geometry in
-            // Not measured yet: the page has just opened with its title on screen.
-            titleHeight == 0 || geometry.contentOffset.y + geometry.contentInsets.top < titleHeight * (1 - tokens.ratio(.largeTitleVisible))
+            tokens.showsLargeTitle(height: titleHeight, scrolledBy: geometry.contentOffset.y + geometry.contentInsets.top)
         } action: { _, visible in
-            guard visible != isVisible else { return }
-            withAnimation(.easeInOut(duration: tokens.duration(.titleColorAnimation))) { isVisible = visible }
+            tokens.updateLargeTitleVisibility($isVisible, to: visible)
         }
     }
 }

@@ -14,16 +14,16 @@ struct ArchiveScreen: View {
     @State private var pendingAction: PendingAction?
 
     var body: some View {
-        ReorderableList(sections: .constant(sections), look: "lists", actions: menu, swipes: swipes, features: .filedNotes,
-                        onTap: { router.open(.task($0.id)) }) { item in
-            ListRowContent(title: item.task.name, chips: RowChip.listChips(for: item, order: chipOrder, context: model.context(), icons: icons, tokens: tokens),
-                           icon: item.task.isStarted ? .app(icons[.started]) : nil,
-                              iconColor: ThemeColor(tokens.uiColor(.systemBlue)), iconGap: ListTheme.taskIconGap(started: item.task.isStarted),
-                              titleColor: item.task.isHabit ? ThemeColor(tokens.habitNameColor(item.task)) : nil)
+        EnginePageScaffold(title: L10n.string("archive.title")) { header, onScroll in
+            ReorderableList(sections: .constant(sections), look: "lists", actions: menu, swipes: swipes, features: .filedNotes,
+                            onTap: { router.open(.task($0.id)) }, onScroll: onScroll, header: header) { item in
+                ListRowContent(title: item.task.name, chips: RowChip.listChips(for: item, order: chipOrder, context: model.context(), icons: icons, tokens: tokens),
+                               icon: item.task.isStarted ? .app(icons[.started]) : nil,
+                                  iconColor: ThemeColor(tokens.uiColor(.systemBlue)), iconGap: ListTheme.taskIconGap(started: item.task.isStarted),
+                                  titleColor: item.task.isHabit ? ThemeColor(tokens.habitNameColor(item.task)) : nil)
+            }
+            .ignoresSafeArea()
         }
-        .ignoresSafeArea()
-        .navigationTitle(Text("archive.title"))
-        .navigationBarTitleDisplayMode(.large)
         .searchOnTitleHold { router.open(.search(.archive)) }
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
@@ -37,7 +37,12 @@ struct ArchiveScreen: View {
     }
 
     private var sections: [ListSection<DayItem>] {
-        [("tasks", "archive.tasks", model.archivedTasks), ("habits", "archive.habits", model.archivedHabits)]
+        let tasks = model.archivedTasks
+        let habits = model.archivedHabits
+        if tasks.isEmpty && habits.isEmpty {
+            return [ListSection(id: "tasks", title: "", items: [])]
+        }
+        return [("tasks", "archive.tasks", tasks), ("habits", "archive.habits", habits)]
             .filter { !$0.2.isEmpty }
             .map { ListSection(id: $0.0, title: L10n.string($0.1), items: $0.2.map(DayItem.init(listed:))) }
     }

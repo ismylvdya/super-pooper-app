@@ -17,17 +17,17 @@ struct HabitsScreen: View {
 
     var body: some View {
         let today = model.context().today
-        ReorderableList(sections: Binding(get: { sections(today: today) }, set: moved), look: "lists",
-                        actions: { engine(today: today).menu(.habitDay, for: $0) },
-                        features: [.carry, .menu, .haptics, .autoscroll, .dim, .scrollIndicator, .wrapTitles], onTap: { router.open(.task($0.id)) },
-                        onRefresh: { await model.sync() },
-                        footer: model.habits.isEmpty ? AnyView(empty) : nil) { item in
-            row(item.task, today: today)
+        EnginePageScaffold(title: L10n.string("tab.habits"), isNested: false) { header, onScroll in
+            ReorderableList(sections: Binding(get: { sections(today: today) }, set: moved), look: "lists",
+                            actions: { engine(today: today).menu(.habitDay, for: $0) },
+                            features: [.carry, .menu, .haptics, .autoscroll, .dim, .scrollIndicator, .wrapTitles], onTap: { router.open(.task($0.id)) },
+                            onRefresh: { await model.sync() },
+                            onScroll: onScroll, header: header, footer: model.habits.isEmpty ? AnyView(empty) : nil) { item in
+                row(item.task, today: today)
+            }
+            .ignoresSafeArea()
         }
-        .ignoresSafeArea()
         .actionConfirmation($pendingAction) { handler.run($0) }
-        .navigationTitle(Text("tab.habits"))
-        .navigationBarTitleDisplayMode(.inline)
         .searchOnTitleHold { router.open(.search(.habits)) }
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
@@ -41,6 +41,9 @@ struct HabitsScreen: View {
 
     private func sections(today: LocalDate) -> [ListSection<DayItem>] {
         let groups = HabitGroups(model.habits)
+        if groups.tracked.isEmpty && groups.repeatable.isEmpty {
+            return [ListSection(id: Self.tracked, title: "", items: [])]
+        }
         return [(Self.tracked, "", groups.tracked), (Self.repeatable, L10n.string("habits.repeatable"), groups.repeatable)]
             .filter { !$0.2.isEmpty }
             .map { ListSection(id: $0.0, title: $0.1, items: $0.2.map { DayItem(habit: $0, on: today) }) }

@@ -22,23 +22,23 @@ struct TaskListScreen: View {
     var body: some View {
         let list = model.config.lists.list(listID)
         let contents = model.listContents(listID, query: "")
-        ReorderableList(sections: Binding(get: { sections(contents) }, set: { moved($0) }), look: "lists",
-                        actions: menu, traits: traits, swipes: swipes, onNest: nested, dropIn: dropIn,
-                        onDropIn: { newItemDropped($0, contents: contents) },
-                        features: listID == "done" ? .filedNotes : .all.subtracting([.crossList, .crossSection, .renameSections]),
-                        lockedSections: [Self.filed],
-                        onTap: { row in
-                            router.open(row.filed.map { .filedTask($0.id) } ?? .task(row.item.id))
-                        },
-                        onRefresh: {
-                            await model.sync()
-                            await model.openList(listID)
-                        }) { row($0) }
-            .ignoresSafeArea()
+        EnginePageScaffold(title: L10n.string(list?.title ?? "lists.title")) { header, onScroll in
+            ReorderableList(sections: Binding(get: { sections(contents) }, set: { moved($0) }), look: "lists",
+                            actions: menu, traits: traits, swipes: swipes, onNest: nested, dropIn: dropIn,
+                            onDropIn: { newItemDropped($0, contents: contents) },
+                            features: listID == "done" ? .filedNotes : .all.subtracting([.crossList, .crossSection, .renameSections]),
+                            lockedSections: [Self.filed],
+                            onTap: { row in
+                                router.open(row.filed.map { .filedTask($0.id) } ?? .task(row.item.id))
+                            },
+                            onRefresh: {
+                                await model.sync()
+                                await model.openList(listID)
+                            }, onScroll: onScroll, header: header) { row($0) }
+                .ignoresSafeArea()
+        }
             .engineNewItem(dropIn, owner: "list.\(listID)") { router.path.last == .list(listID) }
             .overlay { if contents.isEmpty { Text("lists.empty").foregroundStyle(tokens.color(.secondaryText)) } }
-            .navigationTitle(Text(LocalizedStringKey(list?.title ?? "lists.title")))
-            .navigationBarTitleDisplayMode(.inline)
             .searchOnTitleHold { router.open(search) }
             .toolbar {
                 ToolbarItemGroup(placement: .topBarTrailing) {
@@ -62,6 +62,10 @@ struct TaskListScreen: View {
                 ListedRow(item: DayItem(listed: task), filed: filedIDs.contains(task.id) ? task : nil)
             }
             return [ListSection(id: Self.filed, title: "", items: rows)]
+        }
+        if contents.groups.isEmpty {
+            let status = model.config.lists.list(listID)?.filter.statuses.first ?? .thisWeek
+            return [ListSection(id: Self.key(status), title: "", items: [])]
         }
         let shown = Set(contents.groups.flatMap(\.tasks).map(\.name.noteName))
         return contents.groups.map { group in

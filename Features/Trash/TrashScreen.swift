@@ -14,25 +14,20 @@ struct TrashScreen: View {
 
     var body: some View {
         let notes = model.trashedNotes.filter { SearchMatcher.matches($0.name, searchQuery ?? "") }
-        ReorderableList(sections: .constant([ListSection(id: "trash", title: "", items: notes)]), look: "lists",
-                        actions: menu, swipes: swipes, features: .filedNotes,
-                        onTap: { router.open(.trashedTask($0.id)) },
-                        footer: AnyView(PlateHint(text: Text(model.trashedNotes.isEmpty ? "trash.empty" : "trash.hint"))
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(.horizontal, ListTheme.app.rows.sideInset))) { note in
-            TrashRow(note: note)
-        }
-        .ignoresSafeArea()
-        .applying(if: searchQuery == nil) { page in
-            page
-                .navigationTitle(Text("trash.title"))
-                .navigationBarTitleDisplayMode(.large)
+        Group {
+            if searchQuery == nil {
+                EnginePageScaffold(title: L10n.string("trash.title")) { header, onScroll in
+                    list(notes, header: header, onScroll: onScroll)
+                }
                 .searchOnTitleHold { router.open(.search(.trash)) }
                 .toolbar {
                     ToolbarItem(placement: .topBarTrailing) {
                         PageMoreMenu(search: { router.open(.search(.trash)) }, accessibilityID: "trash.more")
                     }
                 }
+            } else {
+                list(notes)
+            }
         }
         .task { await model.refreshTrash() }
         .alert("trash.delete.title", isPresented: Binding(presenting: $toDelete),
@@ -42,6 +37,19 @@ struct TrashScreen: View {
         } message: { note in
             Text(L10n.format("trash.delete.message", note.name))
         }
+    }
+
+    private func list(_ notes: [TrashedNote], header: AnyView? = nil, onScroll: ((CGFloat) -> Void)? = nil) -> some View {
+        ReorderableList(sections: .constant([ListSection(id: "trash", title: "", items: notes)]), look: "lists",
+                        actions: menu, swipes: swipes, features: .filedNotes,
+                        onTap: { router.open(.trashedTask($0.id)) },
+                        onScroll: onScroll, header: header,
+                        footer: AnyView(PlateHint(text: Text(model.trashedNotes.isEmpty ? "trash.empty" : "trash.hint"))
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.horizontal, ListTheme.app.rows.sideInset))) { note in
+            TrashRow(note: note)
+        }
+        .ignoresSafeArea()
     }
 
     private func menu(_ note: TrashedNote) -> [ListAction] {
