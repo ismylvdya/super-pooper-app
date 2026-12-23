@@ -68,9 +68,9 @@ struct HabitHistorySection: View {
         }
     }
 
-    private func dayMenu(on day: LocalDate, anchor: AnyView, inset: CGFloat) -> AnyView {
+    private func dayMenu(on day: LocalDate, anchor: AnyView, inset: CGFloat, image: @escaping () -> UIImage?) -> AnyView {
         let title = DateText.format(day, .dateTime.day().month(.abbreviated).year(), calendar: model.calendar)
-        return AnyView(anchor.listContextMenu(title: title, circularLiftInset: inset, tap: {
+        return AnyView(anchor.listContextMenu(title: title, circularLiftInset: inset, liftImage: image, tap: {
             if let range = habit.habit.quantityTracking {
                 return HabitQuantityPicker.menu(habit: habit, day: day, range: range, model: model)
             }

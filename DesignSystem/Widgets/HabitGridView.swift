@@ -3,11 +3,12 @@ import SwiftUI
 /// Weeks in a habit's history, oldest first. The app can make each day's circle interactive.
 struct HabitGridView: View {
     @Environment(\.tokens) private var tokens
+    @Environment(\.self) private var environment
     let grid: HabitGrid
     let color: Color
     let metrics: HabitDotMetrics
     var fadesTop = false
-    var dayInteraction: ((LocalDate, AnyView, CGFloat) -> AnyView)?
+    var dayInteraction: ((LocalDate, AnyView, CGFloat, @escaping () -> UIImage?) -> AnyView)?
 
     var body: some View {
         VStack(spacing: metrics.spacing) {
@@ -31,7 +32,12 @@ struct HabitGridView: View {
                 .contentShape(Circle().inset(by: inset))
                 .accessibilityLabel(Text(verbatim: day.date.isoString))
                 .accessibilityAddTraits(.isButton)
-            dayInteraction(day.date, AnyView(anchor), inset)
+            dayInteraction(day.date, AnyView(anchor), inset) {
+                let renderer = ImageRenderer(content: view.frame(width: outline, height: outline)
+                    .environment(\.self, environment))
+                renderer.scale = environment.displayScale
+                return renderer.uiImage
+            }
         } else {
             view
         }
