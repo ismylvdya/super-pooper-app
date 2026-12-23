@@ -12,14 +12,12 @@ struct HabitsScreen: View {
     @Environment(\.tokens) private var tokens
     @Environment(\.icons) private var icons
     @Environment(\.actions) private var registry
-    @Environment(\.openURL) private var openURL
-    @State private var pendingAction: PendingAction?
 
     var body: some View {
         let today = model.context().today
         EnginePageScaffold(title: L10n.string("tab.habits"), isNested: false) { header, onScroll in
             ReorderableList(sections: Binding(get: { sections(today: today) }, set: moved), look: "lists",
-                            actions: { engine(today: today).menu(.habitDay, for: $0, afterDivider: [.skipToday]) },
+                            actions: { engine(today: today).menu(.habitsRow, for: $0) },
                             features: [.carry, .menu, .haptics, .autoscroll, .dim, .scrollIndicator, .wrapTitles], onTap: { router.open(.task($0.id)) },
                             onRefresh: { await model.sync() },
                             onScroll: onScroll, header: header, footer: model.habits.isEmpty ? AnyView(empty) : nil) { item in
@@ -27,7 +25,6 @@ struct HabitsScreen: View {
             }
             .ignoresSafeArea()
         }
-        .actionConfirmation($pendingAction) { handler.run($0) }
         .searchOnTitleHold { router.open(.search(.habits)) }
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
@@ -77,20 +74,9 @@ struct HabitsScreen: View {
             .padding(.horizontal, ListTheme.app.rows.sideInset)
     }
 
-    /// Today's marks set the mark; the menu's other lines run as in the pool, offering undo.
     private func engine(today: LocalDate) -> EngineActions {
         EngineActions(model: model, tokens: tokens, registry: registry, icons: icons) { action, name in
-            Task {
-                if action.id.setsHabitMark {
-                    await model.setHabitMark(name, on: today, to: action.id.habitMark)
-                } else {
-                    await model.performOfferingUndo(action, on: name)
-                }
-            }
+            Task { await model.setHabitMark(name, on: today, to: action.id.habitMark) }
         }
-    }
-
-    private var handler: TaskActionHandler {
-        TaskActionHandler(model: model, router: router, openURL: openURL) { pendingAction = $0 }
     }
 }

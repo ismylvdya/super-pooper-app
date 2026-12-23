@@ -17,7 +17,6 @@ struct HabitHistorySection: View {
     /// (laid out for a guessed width first, the newest week would end up below the plate on a narrow phone).
     @State private var width: CGFloat?
     @State private var position = ScrollPosition(edge: .bottom)
-    @State private var pickerDay: LocalDate?
 
     var body: some View {
         let context = model.context()
@@ -46,16 +45,7 @@ struct HabitHistorySection: View {
         VStack(spacing: 0) {
                 WeekdayHeader(metrics: metrics).padding(.top, tokens.space(.plateInner))
                 ScrollView {
-                    HabitGridView(grid: grid, color: tokens.habitColor(habit), metrics: metrics, onTap: { day in
-                        if habit.habit.quantityTracking != nil {
-                            pickerDay = day
-                        } else {
-                            Haptics.play(.mark)
-                            Task { await model.cycleHabit(habit.name, on: day) }
-                        }
-                    }, pickerDay: $pickerDay, picker: { day in
-                        AnyView(quantityPicker(on: day))
-                    }, customMenu: dayMenu)
+                    HabitGridView(grid: grid, color: tokens.habitColor(habit), metrics: metrics, dayInteraction: dayMenu)
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, tokens.size(.fadeHeight) / 2)
                 }
@@ -78,24 +68,19 @@ struct HabitHistorySection: View {
         }
     }
 
-    @ViewBuilder private func quantityPicker(on day: LocalDate) -> some View {
-        if let range = habit.habit.quantityTracking {
-            HabitQuantityPicker(habit: habit, day: day, range: range, model: model)
-        }
-    }
-
-    private func dayMenu(on day: LocalDate, anchor: AnyView) -> AnyView {
+    private func dayMenu(on day: LocalDate, anchor: AnyView, inset: CGFloat) -> AnyView {
         let title = DateText.format(day, .dateTime.day().month(.abbreviated).year(), calendar: model.calendar)
-        return AnyView(anchor.listContextMenu(title: title) {
+        return AnyView(anchor.listContextMenu(title: title, circularLiftInset: inset, tap: {
+            if let range = habit.habit.quantityTracking {
+                return HabitQuantityPicker.menu(habit: habit, day: day, range: range, model: model)
+            }
+            Haptics.play(.mark)
+            Task { await model.cycleHabit(habit.name, on: day) }
+            return nil
+        }) {
             EngineActions(model: model, tokens: tokens, registry: registry, icons: icons) { action, name in
-                Task {
-                    if action.id.setsHabitMark {
-                        await model.setHabitMark(name, on: day, to: action.id.habitMark)
-                    } else {
-                        await model.performOfferingUndo(action, on: name)
-                    }
-                }
-            }.menu(.habitDay, for: DayItem(habit: habit, on: day), isToday: day == model.context().today, shownDay: day)
+                Task { await model.setHabitMark(name, on: day, to: action.id.habitMark) }
+            }.menu(.habitsRow, for: DayItem(habit: habit, on: day), shownDay: day)
         })
     }
 }

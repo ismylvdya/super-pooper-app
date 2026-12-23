@@ -30,6 +30,15 @@ struct ActionAvailability: Sendable {
         }
     }
 
+    /// The Habits tab offers every mark it can set, including the one already selected.
+    func habitRowEntries(_ actions: [ActionID], for item: DayItem) -> [Entry] {
+        let allowsTwice = item.task.isTwiceADay
+        let currentMark: HabitMark? = item.state.mark == .twice && !allowsTwice ? .done : item.state.mark
+        return actions.filter { $0.setsHabitMark && ($0 != .twice || allowsTwice) }.map { action in
+            Entry(action: action, isCurrent: action.habitMark == currentMark)
+        }
+    }
+
     func isAvailable(_ action: ActionID, for item: DayItem?, allowsQuantityCompletion: Bool = false) -> Bool {
         if action == .openInObsidian { return capabilities.opensExternally }
         guard let item else { return action != .setAmount }

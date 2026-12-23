@@ -366,6 +366,15 @@
         "skipToday"
       ]
     },
+    "habitsRow": {
+      "habitMarks": true,
+      "actions": [
+        "unmark",
+        "partial",
+        "done",
+        "twice"
+      ]
+    },
     "reminderContext": {
       "actions": [
         "done"
