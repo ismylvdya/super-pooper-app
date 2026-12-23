@@ -125,6 +125,25 @@ final class TodayUITests: XCTestCase {
         notStarted.tap()
     }
 
+    func testAnOpenTaskSearchResultHasDeleteButNoStart() {
+        launch()
+        dismissBanners()
+        app.buttons["today.more"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        let searchAction = app.buttons["today.more.search"]
+        XCTAssertTrue(searchAction.waitForExistence(timeout: 5))
+        searchAction.tap()
+        let search = app.textFields["search.field"]
+        XCTAssertTrue(search.waitForExistence(timeout: 5))
+        search.tap()
+        let name = "Распечатать вопросы"
+        search.typeText(name)
+        let result = app.buttons["title:\(name)"]
+        XCTAssertTrue(result.waitForExistence(timeout: 5))
+        result.press(forDuration: 1.2)
+        XCTAssertTrue(app.buttons["Delete"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Start"].exists)
+    }
+
     /// Done items leave the pool.
     private func expectLeftThePool(_ row: XCUIElement) {
         let moved = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false OR hittable == false"), object: row)
