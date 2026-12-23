@@ -9,13 +9,15 @@ struct ArchiveScreen: View {
     @Environment(\.openURL) private var openURL
     @Environment(\.tokens) private var tokens
     @Environment(\.icons) private var icons
+    @Environment(\.chipOrder) private var chipOrder
     @Environment(\.actions) private var registry
     @State private var pendingAction: PendingAction?
 
     var body: some View {
-        ReorderableList(sections: .constant(sections), look: "lists", swipes: swipes, features: [.swipes, .haptics, .scrollIndicator, .wrapTitles],
+        ReorderableList(sections: .constant(sections), look: "lists", actions: menu, swipes: swipes, features: .filedNotes,
                         onTap: { router.open(.task($0.id)) }) { item in
-            ListRowContent(title: item.task.name, icon: item.task.isStarted ? .app(icons[.started]) : nil,
+            ListRowContent(title: item.task.name, chips: RowChip.listChips(for: item, order: chipOrder, icons: icons, tokens: tokens),
+                           icon: item.task.isStarted ? .app(icons[.started]) : nil,
                               iconColor: ThemeColor(tokens.uiColor(.systemBlue)), iconGap: ListTheme.taskIconGap(started: item.task.isStarted),
                               titleColor: item.task.isHabit ? ThemeColor(tokens.habitNameColor(item.task)) : nil)
         }
@@ -38,6 +40,10 @@ struct ArchiveScreen: View {
         [("tasks", "archive.tasks", model.archivedTasks), ("habits", "archive.habits", model.archivedHabits)]
             .filter { !$0.2.isEmpty }
             .map { ListSection(id: $0.0, title: L10n.string($0.1), items: $0.2.map(DayItem.init(listed:))) }
+    }
+
+    private func menu(_ item: DayItem) -> [ListAction] {
+        engine.menu(item.task.isHabit ? .habitArchiveRow : .archiveRow, for: item, isToday: false)
     }
 
     private func swipes(_ item: DayItem) -> ListSwipes {

@@ -27,7 +27,7 @@ struct TasksStrip: View {
         PagedStack(pages: pages, spacing: max(edgeInset, metrics.spacing(of: layout)), peekShares: pages.map(peek), edgeInset: edgeInset,
                    home: TasksPageStrip.homeIndex(layout: layout, opened: pager.openedBacklog),
                    listCount: pager.openedBacklog, listPeek: tokens.space(.backlogPeek), hiddenLists: pager.openedBacklog - pager.reachedBacklog, halves: layout.isHalves, page: pager.page,
-                   drag: pager.pageDrag, pull: pager.sidePull, edgeLabel: edgeLabel, onTurn: onTurn,
+                   drag: pager.pageDrag, pull: pager.sidePull, edgeLabel: edgeLabel, onTurn: onTurn, interactivePeeks: [.block(.timeline)],
                    opensLeadingPage: pager.canPullOpen(backlogCount: model.backlogLists.count),
                    carryEdgeInsets: carryEdgeInsets, onEdgeFrames: onEdgeFrames) { page in
             switch page {

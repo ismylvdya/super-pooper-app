@@ -100,15 +100,6 @@ final class AppModel {
         return parts.dayCommands.newSection(titled: title, with: names, after: after, on: day)
     }
 
-    /// The morning review opens by itself once a day, on the first launch with a ready vault after onboarding, unless
-    /// the app was opened for something else. True when it is to open now (it then counts as shown).
-    func claimMorningReview(openedForSomethingElse: Bool) -> Bool {
-        guard config.flags.morningReviewAutoOpen, settings.onboarding.completed, vaultState == .ready, !dayState.reviewShown,
-              !openedForSomethingElse else { return false }
-        parts.day.markReviewShown()
-        return true
-    }
-
     // MARK: - Settings
 
     func updateSettings(_ change: (inout AppSettings) -> Void) { parts.settings.update(change) }

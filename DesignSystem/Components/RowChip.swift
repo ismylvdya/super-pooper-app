@@ -2,7 +2,7 @@ import SwiftUI
 
 /// The kinds of property chips at the right of a task row; the user sets their order (Settings → Pool).
 enum RowChipKind: String, CaseIterable, Hashable, Sendable {
-    case problem, overdue, feel, habit, date
+    case problem, overdue, feel, habit, date, description
 
     /// The saved order (raw names); kinds it lacks follow in the built-in order, unknown names are skipped.
     static func ordered(_ names: [String]) -> [RowChipKind] {
@@ -18,6 +18,7 @@ enum RowChipKind: String, CaseIterable, Hashable, Sendable {
         case .feel: [.needEnergy, .pleasant]
         case .habit: [.habit]
         case .date: [.date]
+        case .description: [.description]
         }
     }
 
@@ -47,6 +48,7 @@ struct RowChip: Identifiable {
         case .overdue: return task.isOverdue ? .overdue : nil
         case .habit: return task.isHabit ? .habit : nil
         case .date: return task.ownDue != nil ? .date : nil
+        case .description: return task.hasDescription == true ? .description : nil
         case .feel:
             switch task.feel {
             case .needEnergy: return .needEnergy
@@ -58,7 +60,7 @@ struct RowChip: Identifiable {
 }
 
 extension EnvironmentValues {
-    @Entry var taskRowIndicators: ([RowChip], Bool, IconSet, DesignTokens) -> AnyView = { _, _, _, _ in AnyView(EmptyView()) }
+    @Entry var taskRowIndicators: ([RowChip], IconSet, DesignTokens) -> AnyView = { _, _, _ in AnyView(EmptyView()) }
 }
 
 private struct ChipOrderKey: EnvironmentKey {

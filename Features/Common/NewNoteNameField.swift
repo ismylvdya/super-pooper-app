@@ -9,13 +9,14 @@ struct NewNoteNameField: View {
     let placeholder: LocalizedStringKey
     @Binding var name: String
     let problem: NoteNameProblem?
+    let focus: PageFieldFocus
     let onReturn: () -> Void
 
     var body: some View {
         VStack(spacing: tokens.space(.titleDetailGap)) {
             AutofocusTitleField(text: $name, font: tokens.uiFont(.pageTitle),
                                 color: tokens.uiColor(problem == nil ? .primaryText : .problem),
-                                onReturn: onReturn, focusDelay: tokens.duration(.keyboardAfterPush))
+                                onReturn: onReturn, focus: focus)
                 .overlay {
                     if name.isEmpty {
                         Text(placeholder)

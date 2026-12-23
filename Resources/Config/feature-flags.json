@@ -1,7 +1,6 @@
 {
   "autoPromote": false,
   "fileDoneTasks": true,
-  "morningReviewAutoOpen": true,
   "notifications": true,
   "habitNotificationActions": true,
   "reminders": true,

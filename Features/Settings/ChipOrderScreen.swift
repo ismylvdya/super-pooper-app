@@ -1,8 +1,7 @@
 import ListEngineChumbulev
 import SwiftUI
 
-/// The order of the property chips in task rows: drag to change it; saved in the settings. Reset brings back the
-/// order from `defaults.json`. A list of the list engine, rows carried only.
+/// The order of the property icons in task rows, set by dragging.
 struct ChipOrderScreen: View {
     @Environment(AppModel.self) private var model
     @Environment(\.tokens) private var tokens
@@ -12,10 +11,9 @@ struct ChipOrderScreen: View {
         ReorderableList(sections: Binding(get: { .single(kinds.map { OrderedRow(id: $0.rawValue) }) },
                                           set: { sections in model.updateSettings { $0.pool.chipOrder = sections.flatMap(\.items).map(\.id) } }),
                         look: "lists", features: .orderOnly,
-                        footer: AnyView(OrderFooter(hint: "chipOrder.footer", reset: "chipOrder.reset",
-                                                    canReset: kinds != RowChipKind.ordered(defaultOrder)) {
-                            model.updateSettings { $0.pool.chipOrder = defaultOrder }
-                        })) { row in
+                        footer: AnyView(PlateHint(text: Text("chipOrder.footer"))
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.horizontal, ListTheme.app.rows.sideInset))) { row in
             if let kind = RowChipKind(rawValue: row.id) {
                 HStack(spacing: tokens.space(.iconTextGap)) {
                     HStack(spacing: tokens.space(.chipGap)) {
@@ -31,9 +29,5 @@ struct ChipOrderScreen: View {
         .ignoresSafeArea()
         .navigationTitle(Text("chipOrder.title"))
         .navigationBarTitleDisplayMode(.inline)
-    }
-
-    private var defaultOrder: [String] {
-        model.config.defaultSettings.values.pool.chipOrder
     }
 }

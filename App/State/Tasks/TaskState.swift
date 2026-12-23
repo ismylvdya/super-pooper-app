@@ -34,6 +34,12 @@ final class TaskState {
         SubtaskOrder.sorted(tasks.filter { $0.projects.contains { $0.isSameNoteName(as: parent) } })
     }
 
+    func setDescriptionPresence(_ present: Bool, for id: TaskID) {
+        guard var current = tasks.first(where: { $0.id == id }), current.hasDescription != present else { return }
+        current.hasDescription = present
+        written(current)
+    }
+
     func replace(_ task: TaskItem) {
         if let index = tasks.firstIndex(where: { $0.id == task.id }) {
             // A line written keeps its place among the lines (only a read of the file says it).

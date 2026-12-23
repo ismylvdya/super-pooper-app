@@ -16,6 +16,7 @@ struct NewItemScreen: View {
     let seed: NewItemSeed
     /// The tab whose stack shows the page.
     var tab: AppTab?
+    @State private var focus = PageFieldFocus()
     @State private var page: NewItemPage?
 
     var body: some View {
@@ -25,6 +26,7 @@ struct NewItemScreen: View {
                             titleView: AnyView(NewNoteNameField(placeholder: LocalizedStringKey(Self.titleKey(current.kind)),
                                                                 name: Binding(get: { page?.name ?? "" }, set: { page?.name = $0 }),
                                                                 problem: current.nameProblem(model.nameProblem(in:)),
+                                                                focus: focus,
                                                                 onReturn: saveOnReturn))) {
             // A "+" dropped in the pool or on the timeline makes a task: only a tapped "+" offers the kinds.
             if seed.placement == nil {
@@ -37,6 +39,12 @@ struct NewItemScreen: View {
             }
             Text(current.kind == .task ? "task.new.hint" : "habits.new.hint")
                 .secondaryText(.hint)
+        }
+        .background { FocusAfterAppearance(focus: focus).frame(width: 0, height: 0) }
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                MoreMenu(accessibilityID: "taskPage.more", isAvailable: false) { EmptyView() }
+            }
         }
         .navigationBarBackButtonHidden(current.nameProblem(model.nameProblem(in:)) != nil)
         .onAppear { if page == nil { page = current } }

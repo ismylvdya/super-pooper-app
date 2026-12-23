@@ -13,10 +13,14 @@ struct BannerPlacement: Equatable, Sendable {
     let height: CGFloat
     let radius: CGFloat
 
-    init(bar: CGFloat, button: CGFloat, sideInset: CGFloat) {
+    func centerWidth(in width: CGFloat) -> CGFloat {
+        max(width - 2 * side, 0)
+    }
+
+    init(bar: CGFloat, button: CGFloat, sideInset: CGFloat, gap: CGFloat) {
         top = (bar - button) / 2
         sidewaysTop = sideInset
-        side = sideInset + button + sideInset
+        side = sideInset + button + gap
         height = button
         radius = button / 2
     }

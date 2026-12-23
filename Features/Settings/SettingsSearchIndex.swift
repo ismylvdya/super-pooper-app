@@ -31,7 +31,7 @@ enum SettingsSearchIndex {
                        "settings.timeline.taskFont", "settings.timeline.bellSize",
                        "settings.timeline.bellOpacity", "settings.timeline.showEvents", "settings.timeline.showReminders",
                        "settings.timeline.showTasks", "settings.timeline.showHabits"]),
-        Section(title: "settings.pool", route: .taskSettings, rows: ["settings.pool.selectionOutline", "settings.pool.subtaskLineCorner", "settings.pool.subtaskLineRoundsMiddle", "settings.pool.visible", "settings.pool.highColor"]),
+        Section(title: "settings.pool", route: .taskSettings, rows: ["settings.pool.selectionOutline", "settings.pool.subtaskLineCorner", "settings.pool.subtaskLineRoundsMiddle", "settings.pool.visible"]),
         Section(title: "settings.lists", route: .generalSettings, rows: ["settings.listsIcon", "status.thisWeek", "status.halfYear", "status.someday"]),
         Section(title: "settings.appearance", route: .taskSettings, rows: ["settings.pastOpacity"]),
         Section(title: "settings.colors", route: .taskSettings, rows: []),

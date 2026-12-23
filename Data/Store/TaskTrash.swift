@@ -7,6 +7,7 @@ struct TrashedNote: Identifiable, Hashable, Sendable {
     let name: String
     /// When it was moved there.
     let trashedAt: Date?
+    var hasDescription = false
 }
 
 /// The store's trash, for the trash screen: list, read, restore among the tasks, delete for good. Optional: a store

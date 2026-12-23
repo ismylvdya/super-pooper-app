@@ -1,6 +1,9 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "color.descriptionIcon": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Description" } } } },
+    "color.dateIcon": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Date" } } } },
+    "chipOrder.description": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Description" } } } },
     "a11y.dismiss": {
       "extractionState": "manual",
       "localizations": {
@@ -73,7 +76,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Dismiss alert"
+            "value": "Remove Notification"
           }
         }
       }
@@ -908,17 +911,6 @@
         }
       }
     },
-    "chipOrder.reset": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Reset order"
-          }
-        }
-      }
-    },
     "chipOrder.title": {
       "extractionState": "manual",
       "localizations": {
@@ -992,17 +984,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Pleasant"
-          }
-        }
-      }
-    },
-    "color.high": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "High priority"
           }
         }
       }
@@ -7087,17 +7068,6 @@
         }
       }
     },
-    "settings.pool.highColor": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "High priority color"
-          }
-        }
-      }
-    },
     "settings.notifications.snooze": {
       "extractionState": "manual",
       "localizations": {
@@ -7116,28 +7086,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "How much later a notification comes again after you press Snooze on it. A task takes that moment as its new time."
-          }
-        }
-      }
-    },
-    "color.energyOnFill": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Need energy on a high-priority fill"
-          }
-        }
-      }
-    },
-    "color.heartOnFill": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Heart on a high-priority fill"
           }
         }
       }

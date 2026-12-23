@@ -1,7 +1,6 @@
 import Foundation
 
-/// A task or habit as the app understands it, whatever format its store keeps it in. Its text is not part of the
-/// model; the store reads it on demand.
+/// A task or habit as the app understands it. The store reads its description on demand.
 struct TaskItem: Identifiable, Hashable, Codable, Sendable {
     /// Where the store keeps it; nothing outside the store looks inside.
     var id: TaskID
@@ -9,6 +8,7 @@ struct TaskItem: Identifiable, Hashable, Codable, Sendable {
     var name: String
     var status: TaskStatus
     var isHighPriority: Bool = false
+    var hasDescription: Bool?
     /// A project done step by step: of its open subtasks only the first is up to do, the others wait for it (`TaskSteps`).
     var stepsOneByOne = false
     /// Shown on the Lists page under Projects (`ProjectList`): a parent that holds tasks, not a task to do itself — it

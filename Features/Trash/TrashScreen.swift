@@ -1,7 +1,7 @@
 import ListEngineChumbulev
 import SwiftUI
 
-/// A right swipe restores the note, and a left swipe asks before deleting it permanently.
+/// A left swipe asks before deleting the note permanently. The context menu also offers Restore.
 struct TrashScreen: View {
     @Environment(AppModel.self) private var model
     @Environment(\.tokens) private var tokens
@@ -15,7 +15,7 @@ struct TrashScreen: View {
     var body: some View {
         let notes = model.trashedNotes.filter { SearchMatcher.matches($0.name, searchQuery ?? "") }
         ReorderableList(sections: .constant([ListSection(id: "trash", title: "", items: notes)]), look: "lists",
-                        swipes: swipes, features: [.swipes, .haptics, .scrollIndicator, .wrapTitles],
+                        actions: menu, swipes: swipes, features: .filedNotes,
                         footer: AnyView(PlateHint(text: Text(model.trashedNotes.isEmpty ? "trash.empty" : "trash.hint"))
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(.horizontal, ListTheme.app.rows.sideInset))) { note in
@@ -43,20 +43,24 @@ struct TrashScreen: View {
         }
     }
 
-    private func swipes(_ note: TrashedNote) -> ListSwipes {
+    private func menu(_ note: TrashedNote) -> [ListAction] {
         let restore = registry.definition(.restoreFromTrash)
-        let restoreTint = restore.swipeTint.flatMap(ColorToken.init(rawValue:)) ?? .swipeNeutral
-        return ListSwipes(
-            leading: ListSwipe(title: L10n.string("trash.restore"), icon: .app(restore.icon),
-                               color: ThemeColor(tokens.uiColor(restoreTint))) {
+        return [
+            ListAction(title: L10n.string("trash.restore"), icon: .app(restore.icon)) {
                 Haptics.play(restore.haptic)
                 Task { await model.restore(note) }
             },
-            trailing: ListSwipe(title: L10n.string("trash.delete"), icon: .app(icons[.trash]),
-                                color: ThemeColor(tokens.uiColor(.destructive))) {
+            ListAction(title: L10n.string("trash.delete"), icon: .app(icons[.trash]), tone: .destructive) {
                 toDelete = note
-            }
-        )
+            },
+        ]
+    }
+
+    private func swipes(_ note: TrashedNote) -> ListSwipes {
+        ListSwipes(trailing: ListSwipe(title: L10n.string("trash.delete"), icon: .app(icons[.trash]),
+                                      color: ThemeColor(tokens.uiColor(.destructive))) {
+            toDelete = note
+        })
     }
 }
 
@@ -66,14 +70,16 @@ private struct TrashRow: View {
     @Environment(\.tokens) private var tokens
     let note: TrashedNote
 
+    @Environment(\.icons) private var icons
+
     var body: some View {
-        VStack(alignment: .leading, spacing: tokens.space(.titleDetailGap)) {
-            Text(note.name).foregroundStyle(tokens.color(.primaryText)).multilineTextAlignment(.leading)
-            if let date = note.trashedAt {
-                Text(DateText.format(date, Date.FormatStyle(date: .abbreviated, time: .shortened), calendar: model.calendar))
-                    .secondaryText()
-            }
+        let description = note.hasDescription ? [RowChip(kind: .description, look: .description)] : []
+        let indicators = RowChip.listChips(description, icons: icons, tokens: tokens)
+        let date = note.trashedAt.map { value in
+            ListChip(kind: "day", content: .text(DateText.format(value, Date.FormatStyle(date: .abbreviated, time: .shortened),
+                                                               calendar: model.calendar)),
+                     color: ThemeColor(tokens.uiColor(.secondaryText)))
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        ListRowContent(title: note.name, chips: indicators + [date].compactMap { $0 })
     }
 }

@@ -55,6 +55,8 @@ struct TimeZonePicker: View {
                 Spacer()
                 if isSelected { Image(systemName: icons[.selected]).foregroundStyle(tokens.color(.accent)) }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
         }
         .accessibilityIdentifier("timeZone.\(title)")
     }

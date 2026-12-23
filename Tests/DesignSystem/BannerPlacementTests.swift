@@ -4,14 +4,15 @@ import Testing
 
 @Suite struct BannerPlacementTests {
     @Test func standsBetweenTheBarsButtons() {
-        let placement = BannerPlacement(bar: 44, button: 44, sideInset: 16)
+        let placement = BannerPlacement(bar: 44, button: 44, sideInset: 16, gap: 10)
         #expect(placement.top == 0)
-        #expect(placement.side == 76)
+        #expect(placement.side == 70)
+        #expect(placement.centerWidth(in: 375) == 235)
         #expect(placement.height == 44)
         #expect(placement.radius == 22)
     }
 
     @Test func sidewaysIsAsFarFromTheTopAsFromTheSides() {
-        #expect(BannerPlacement(bar: 44, button: 44, sideInset: 16).sidewaysTop == 16)
+        #expect(BannerPlacement(bar: 44, button: 44, sideInset: 16, gap: 10).sidewaysTop == 16)
     }
 }

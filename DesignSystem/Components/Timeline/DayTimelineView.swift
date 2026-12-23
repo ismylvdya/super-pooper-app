@@ -55,6 +55,7 @@ struct DayTimelineView<TaskContent: View>: View {
             }
         }
         .frame(height: max(totalHeight, CGFloat(placements.map(\.bottom).max() ?? 0)))
+        .contentShape(Rectangle())
     }
 
     /// Dense widget plates: the bell sits as far from the right edge as from the top and bottom of a one-line block.

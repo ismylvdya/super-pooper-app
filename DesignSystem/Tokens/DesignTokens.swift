@@ -78,7 +78,7 @@ struct DesignTokens: Decodable, Sendable {
     }
     /// Where a banner stands: between the navigation bar's round buttons (back, search).
     var bannerPlacement: BannerPlacement {
-        BannerPlacement(bar: bar(.navigationBar), button: bar(.uprightBarButton), sideInset: bar(.barSideInset))
+        BannerPlacement(bar: bar(.navigationBar), button: bar(.uprightBarButton), sideInset: bar(.barSideInset), gap: space(.iconTextGap))
     }
     /// The side insets of a timeline slot's plate.
     var slotPlateInset: CGFloat { space(.plateInner) / 2 }
@@ -109,7 +109,7 @@ struct DesignTokens: Decodable, Sendable {
     func overridingColors(_ hexByName: [String: String]) -> DesignTokens {
         var overrides: [ColorToken: ColorSpec] = [:]
         let valid = hexByName.filter { UIColor(hex: $0.value) != nil }
-        for token in ColorToken.allCases where token != .systemBlue && token != .past {
+        for token in ColorToken.allCases where token != .systemBlue && token != .past && token != .high {
             let own = valid[token.rawValue]
             let dark = valid[Self.darkColorKey(token)]
             guard own != nil || dark != nil else { continue }

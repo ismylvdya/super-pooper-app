@@ -116,15 +116,11 @@ struct RootView: View {
         .appConfig(container.config)
         .task {
             await container.start()
-            openReviewIfNeeded()
         }
         .onChange(of: scenePhase) { _, phase in
             switch phase {
             case .active where model.hasLoaded:
-                Task {
-                    await model.sync()
-                    openReviewIfNeeded()
-                }
+                Task { await model.sync() }
             case .background:
                 BackgroundRefresh.schedule()
                 Task {
@@ -225,13 +221,6 @@ struct RootView: View {
         }
     }
 
-    /// Spreader opens by itself on the first launch of the day, as the page it is on Tasks: Lists, then Spreader, Back
-    /// leading to the pool (D-188).
-    private func openReviewIfNeeded() {
-        if container.model.claimMorningReview(openedForSomethingElse: container.launch.openURL != nil) {
-            container.router.showSpreader()
-        }
-    }
 }
 
 extension AppTab {

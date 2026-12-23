@@ -37,6 +37,7 @@ struct PagedStack<Page: Hashable, Content: View>: View {
     /// What an edge says it turns to (VoiceOver, UI tests).
     var edgeLabel: (Page) -> Text = { _ in Text(verbatim: "") }
     var onTurn: ((Int) -> Void)?
+    var interactivePeeks: Set<Page> = []
     /// The leading edge can also reveal a page that has yet to be opened.
     var opensLeadingPage = false
     /// The drag zones use the screen's edges and a common width, independent of the pages' peeks.
@@ -105,7 +106,7 @@ struct PagedStack<Page: Hashable, Content: View>: View {
 
     /// Tapping a visible peek turns to its page. A neighbour without a peek has its edge in the screen's margin.
     @ViewBuilder private func edge(to other: Int, leading: Bool, strip: PageStrip) -> some View {
-        if let onTurn, pages.indices.contains(other) {
+        if let onTurn, pages.indices.contains(other), !interactivePeeks.contains(pages[other]) {
             let peek = strip.visiblePeek(of: other, showing: page)
             let margin = leading || peek == 0 ? edgeInset : 0
             Color.clear

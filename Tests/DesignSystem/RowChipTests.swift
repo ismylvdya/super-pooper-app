@@ -27,11 +27,18 @@ struct RowChipTests {
     /// The morning review shows right of the name only the chips that cannot be changed there: a habit or a repeatable
     /// task, overdue, a problem; the feel stays among its chips below (D-185).
     @Test func theReviewShowsOnlyIndicatorsBesideTheName() {
-        #expect(RowChipKind.allCases.filter(\.isIndicator) == [.problem, .overdue, .habit])
+        #expect(RowChipKind.allCases.filter(\.isIndicator) == [.problem, .overdue, .habit, .description])
         let task = makeTask("Stretch") { $0.status = .habit; $0.feel = .pleasant }
         let item = DayItem(task: task, state: .open, problems: [.recurrenceWithoutStart])
         let shown = RowChip.chips(for: item, order: RowChipKind.allCases.filter(\.isIndicator)).map(\.kind)
         #expect(shown == [.problem, .habit])
+    }
+
+    @Test func descriptionIconReflectsTheLoadedNote() {
+        let task = makeTask("Read") { $0.hasDescription = true }
+        #expect(chips(DayItem(listed: task), order: ["description"]) == ["description"])
+        #expect(chips(DayItem(listed: makeTask("Write")), order: ["description"]).isEmpty)
+        #expect(ChipLook.description.tint == .descriptionIcon)
     }
 
     /// The page peek measures the rows' last chip by its kind's icon: the same icon the row draws; the chip order in

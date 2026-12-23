@@ -88,11 +88,10 @@ enum OpacityToken: String, CaseIterable, Sendable {
     /// The ":15", ":30", ":45" of a zoomed-in timeline and its five-minute lines, at their full fade-in.
     case quarterLabel, fineLine
     /// The soft red of a high-priority task's plate (Settings → Pool → High priority → Fill).
-    case highPriorityFill
 }
 
 enum DurationToken: String, CaseIterable, Sendable {
-    case keyboardAfterPush, animation, bannerAnimation, titleColorAnimation, titleSwap
+    case animation, bannerAnimation, titleColorAnimation, titleSwap
 }
 
 enum FontToken: String, CaseIterable, Sendable {
@@ -110,7 +109,7 @@ enum FontToken: String, CaseIterable, Sendable {
 enum ColorToken: String, ConfigName {
     /// The outline of a row picked in Select mode: between a section's title and the text.
     case selectionOutline
-    case systemBlue, accent, tabBar, tabBarPick, switchOn, habit, high, energy, pleasant, heart, alarmButton, alarmButtonText, overdue, energyOnFill, heartOnFill, eventIconGlyph, nowLine, problem
+    case systemBlue, accent, tabBar, tabBarPick, switchOn, habit, high, energy, pleasant, heart, alarmButton, alarmButtonText, overdue, dateIcon, descriptionIcon, eventIconGlyph, nowLine, problem
     case past, swipeNeutral, screenBackground, plateBackground, chipBackground, primaryText, secondaryText, tertiaryText
     case bannerBackground, infoText, destructive, timelineGrid
     case success, warning, error, shadow, widgetPlate, widgetTop, widgetBottom, listSeparator

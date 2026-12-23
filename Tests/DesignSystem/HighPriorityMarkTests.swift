@@ -10,7 +10,7 @@ struct HighPriorityMarkTests {
 
     @Test func aHighPriorityTaskIsFilledInTheHighColor() {
         #expect(TestConfig.tokens.plateTint(for: high) != nil)
-        #expect(TestConfig.tokens.opacity(.highPriorityFill) > 0 && TestConfig.tokens.opacity(.highPriorityFill) < 1, "soft, not solid")
+        #expect(TestConfig.tokens.opacity(.toggleChipFill) > 0 && TestConfig.tokens.opacity(.toggleChipFill) < 1, "soft, not solid")
     }
 
     @Test func aPlainTaskKeepsItsPlate() {

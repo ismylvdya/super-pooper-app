@@ -161,7 +161,9 @@ final class NoteTextEditor {
         do {
             if let text {
                 let result = try await store.setText(text, of: task, basedOn: original)
-                return result.savedText ?? text
+                let saved = result.savedText ?? text
+                tasks.setDescriptionPresence(!saved.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, for: task.id)
+                return saved
             }
             return try await store.text(of: task)
         } catch {

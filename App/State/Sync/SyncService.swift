@@ -96,7 +96,6 @@ final class SyncService: SettingsObserver {
         }
         await sync()
         if tasks.vaultState == .ready && tasks.fileProblems.isEmpty {
-            day.markReviewShown()
             appEvents.send(.dayTurnSimulated)
         } else {
             appEvents.send(.dayTurnPending)

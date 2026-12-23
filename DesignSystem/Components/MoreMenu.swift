@@ -7,6 +7,7 @@ struct MoreMenu<Content: View>: View {
     @Environment(\.icons) private var icons
     @Environment(\.vaultSyncInProgress) private var syncInProgress
     var accessibilityID = "more"
+    var isAvailable = true
     @ViewBuilder let content: () -> Content
 
     var body: some View {
@@ -15,9 +16,14 @@ struct MoreMenu<Content: View>: View {
                 .frame(width: tokens.size(.iconColumn), height: tokens.size(.iconColumn))
                 .accessibilityIdentifier(accessibilityID)
                 .accessibilityLabel(Text("sync.inProgress"))
-        } else {
+        } else if isAvailable {
             Menu { content() } label: { Image(systemName: icons[.more]) }
                 .tint(tokens.color(.accent))
+                .accessibilityLabel(Text("common.more"))
+                .accessibilityIdentifier(accessibilityID)
+        } else {
+            Button {} label: { Image(systemName: icons[.more]) }
+                .disabled(true)
                 .accessibilityLabel(Text("common.more"))
                 .accessibilityIdentifier(accessibilityID)
         }

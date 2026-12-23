@@ -74,9 +74,13 @@ extension View {
     /// The engine's theme for every list under this view.
     func appListTheme() -> some View {
         listTheme(.app)
-            .environment(\.taskRowIndicators, { chips, onFill, icons, tokens in
-                AnyView(ListIndicatorRow(chips: RowChip.listChips(chips, onFill: onFill, icons: icons, tokens: tokens),
+            .environment(\.taskRowIndicators, { chips, icons, tokens in
+                AnyView(ListIndicatorRow(chips: RowChip.listChips(chips, icons: icons, tokens: tokens),
                                          look: ListTheme.app.rows.chips))
             })
     }
+}
+
+extension ListFeatures {
+    static let filedNotes: ListFeatures = [.menu, .swipes, .haptics, .dim, .scrollIndicator, .wrapTitles]
 }

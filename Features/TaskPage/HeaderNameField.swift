@@ -6,20 +6,23 @@ struct HeaderNameField: View {
     @Environment(Router.self) private var router
     @Environment(\.tokens) private var tokens
     let task: TaskItem
+    let onReturn: () -> Void
     let onRenamed: (String) -> Void
     @State private var session = UUID()
     @State private var draft: String?
     @State private var savedName: String?
     @State private var routeName: String?
     @State private var isVisible = false
+    @State private var isSubmitting = false
     @State private var saving: Task<Void, Never>?
     @FocusState private var isEditing: Bool
 
     var body: some View {
         TitleTextField(placeholder: task.isHabit ? "habitPage.name.placeholder" : "taskPage.name.field",
                        text: Binding(get: { draft ?? task.name }, set: edited),
-                       color: task.isHabit ? tokens.habitNameColor(task) : tokens.color(.primaryText), isFocused: $isEditing)
-            .onSubmit { Task { await commit() } }
+                       color: task.isHabit ? tokens.habitNameColor(task) : tokens.color(.primaryText), isFocused: $isEditing,
+                       onReturn: submit)
+            .onSubmit(submit)
             .onChange(of: isEditing) { _, editing in
                 if !editing { Task { await commit() } }
             }
@@ -35,6 +38,16 @@ struct HeaderNameField: View {
                     await commit()
                 }
             }
+    }
+
+    private func submit() {
+        guard !isSubmitting, draft?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty != true else { return }
+        isSubmitting = true
+        Task {
+            defer { isSubmitting = false }
+            await commit()
+            if draft == nil, isVisible { onReturn() }
+        }
     }
 
     private func edited(_ value: String) {

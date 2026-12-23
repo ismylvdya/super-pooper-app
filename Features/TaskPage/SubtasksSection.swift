@@ -18,6 +18,7 @@ struct SubtasksSection: View {
     @State private var newName = ""
     @FocusState private var addsSubtask: Bool
     @State private var height: CGFloat = 0
+    @FocusState private var editingDraftRow: Int?
     @State private var pendingAction: PendingAction?
 
     var body: some View {
@@ -26,7 +27,7 @@ struct SubtasksSection: View {
                 SectionHeader(title: Text(header), info: "info.taskPage.subtasks")
                 let subtasks = draft.wrappedValue.subtasks
                 if !subtasks.isEmpty {
-                    Plate { draftRows(draft) }
+                    draftRows(draft)
                 }
                 subtaskSettings(hasSubtasks: subtasks.contains {
                     !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
@@ -116,7 +117,7 @@ struct SubtasksSection: View {
         let isDone = item.task.isDone(on: model.context().today)
         let isLater = model.waitingSteps.contains(item.id)
         let started = item.task.isStarted && !isDone
-        var chips = RowChip.listChips(for: item, order: [.date], icons: icons, tokens: tokens)
+        var chips = RowChip.listChips(for: item, order: [.date, .description], icons: icons, tokens: tokens)
         if isLater {
             chips.append(ListChip(kind: "later", content: .text(L10n.string("taskPage.steps.later")),
                                   color: ThemeColor(tokens.uiColor(.secondaryText))))
@@ -163,18 +164,32 @@ struct SubtasksSection: View {
         TaskActionHandler(model: model, router: router, openURL: openURL) { pendingAction = $0 }
     }
 
-    /// Existing draft subtasks are editable before the parent is created.
-    @ViewBuilder private func draftRows(_ draft: Binding<NoteDraft>) -> some View {
-        ForEach(draft.wrappedValue.subtasks.indices, id: \.self) { index in
-            SubtaskField(text: Binding(
-                get: { index < draft.wrappedValue.subtasks.count ? draft.wrappedValue.subtasks[index] : "" },
-                set: { value in
-                    if index < draft.wrappedValue.subtasks.count {
-                        draft.wrappedValue.subtasks[index] = value
-                    }
-                }
-            )) {}
+    private func draftRows(_ draft: Binding<NoteDraft>) -> some View {
+        let rows = draft.wrappedValue.subtasks.indices.map { DraftRow(id: $0, name: draft.wrappedValue.subtasks[$0]) }
+        return ReorderableList(sections: .constant([ListSection(id: "draft-subtasks", title: "", items: rows)]),
+                               look: "lists", features: [.wrapTitles],
+                               onTap: { editingDraftRow = $0.id },
+                               onHeight: { height = $0 }) { row in
+            if editingDraftRow == row.id {
+                TextField("taskPage.subtask.placeholder", text: Binding(
+                    get: { draft.wrappedValue.subtasks.indices.contains(row.id) ? draft.wrappedValue.subtasks[row.id] : "" },
+                    set: { if draft.wrappedValue.subtasks.indices.contains(row.id) { draft.wrappedValue.subtasks[row.id] = $0 } }
+                ))
+                .font(tokens.font(.taskTitle))
+                .focused($editingDraftRow, equals: row.id)
+                .submitLabel(.done)
+                .onSubmit { editingDraftRow = nil }
+            } else {
+                ListRowContent(title: row.name)
+            }
         }
+        .frame(height: height)
+        .padding(.horizontal, -ListTheme.app.rows.sideInset)
+    }
+
+    private struct DraftRow: Identifiable, Hashable {
+        let id: Int
+        let name: String
     }
 }
 

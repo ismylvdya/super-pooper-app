@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The sections of a task (also used by the new-item page), the chip rows under the name, the parent task, subtasks, the text, the rest of
+/// The sections of a task (also used by the new-item page), the chip rows under the name, subtasks, the text, the rest of
 /// its properties.
 struct TaskSections: View {
     let editor: TaskEditor
@@ -8,7 +8,6 @@ struct TaskSections: View {
 
     var body: some View {
         TaskChipRows(editor: editor)
-        ParentTaskSection(editor: editor)
         SubtasksSection(editor: editor)
         if let draft = editor.draft {
             DraftNoteSection(draft: draft, finish: finishDescription)

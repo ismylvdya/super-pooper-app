@@ -31,7 +31,7 @@ struct TaskRowView: View {
             title.frame(maxWidth: .infinity, alignment: .leading)
             .padding(.trailing, hasTrailing ? 0 : TitleFade.trailing(corner: reserve, plateInset: plateInset, gap: tokens.space(.fadeGap)))
             if showsDetails, !chips.isEmpty {
-                indicators(chips, item.task.isHighPriority, icons, tokens)
+                indicators(chips, icons, tokens)
             }
             if isDone { MarkGlyph(state: item.state, color: tokens.color(.past), size: tokens.size(.doneMark)) }
         }

@@ -51,7 +51,8 @@ struct TaskChipRows: View {
         let context = model.context()
         let selected = QuickDue.selection(of: editor.task, context: context)
         ForEach(QuickDue.allCases, id: \.self) { chip in
-            ToggleChip(icon: chip.icon, title: LocalizedStringKey(chip.title(in: context)), tint: .systemBlue, isOn: selected == chip, fadesTitle: fades) {
+            ToggleChip(icon: chip.icon, title: LocalizedStringKey(chip.title(in: context)), tint: .systemBlue,
+                       isOn: selected == chip, fadesTitle: fades, onLongPress: selected == chip ? clearDateOnHold : nil) {
                 Haptics.play(.select)
                 editor.edit { [.due(QuickDue.toggling(chip, task: $0, context: context))] }
             }
@@ -64,14 +65,33 @@ struct TaskChipRows: View {
         let shown = DateChip.shown(of: editor.task, context: model.context())
         let values = [shown.day.map { DateText.format($0, .dateTime.month(.abbreviated).day(), calendar: model.calendar) },
                       shown.time?.string].compactMap { $0 }
-        return ToggleChip(icon: dateChipIcon, values: values, tint: .systemBlue, isOn: !values.isEmpty, onLongPress: ringAtDefault) {
+        return ToggleChip(icon: dateChipIcon, values: values, tint: .systemBlue, isOn: !values.isEmpty, onLongPress: values.isEmpty ? nil : dateHold) {
             Haptics.play(.select)
             isPickingDate = true
         }
         .accessibilityIdentifier("taskPage.chip.date")
     }
 
-    /// A long press on the chip: a time already set rings, with the settings' sound. Without a time it does nothing.
+    private var dateHold: (() -> Void)? {
+        guard editor.task.ownDue?.time != nil else { return clearDateOnHold }
+        return editor.task.alarm(at: nil) == nil ? ringAtDefault : nil
+    }
+
+    private var clearDateOnHold: (() -> Void)? {
+        guard Self.hasDateWithoutTimeOrAlarm(editor.task) else { return nil }
+        return {
+            Haptics.play(.alarmSet)
+            editor.edit { task in
+                Self.hasDateWithoutTimeOrAlarm(task) ? task.clearingOwnDue() : []
+            }
+        }
+    }
+
+    private static func hasDateWithoutTimeOrAlarm(_ task: TaskItem) -> Bool {
+        guard let due = task.ownDue else { return false }
+        return due.time == nil && task.alarms.isEmpty
+    }
+
     private func ringAtDefault() {
         guard editor.task.due?.time != nil, editor.task.alarm(at: nil) == nil else { return }
         Task {

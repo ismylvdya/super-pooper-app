@@ -56,6 +56,7 @@ struct HabitFile: Codable, Equatable, Sendable {
     func item(parentName: String?, marks: [LocalDate: HabitMark], quantities: [LocalDate: HabitQuantityEntry] = [:]) -> TaskItem {
         var item = TaskItem(id: TaskID(id), name: name, status: isArchived ? .archived : .habit)
         item.isHighPriority = isHighPriority
+        item.hasDescription = !note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         item.due = due
         item.projects = parentName.map { [$0] } ?? []
         item.subtaskOrder = order

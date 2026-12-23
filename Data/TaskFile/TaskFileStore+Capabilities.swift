@@ -40,7 +40,7 @@ extension TaskFileStore: TaskTrash, TaskFamilyDeleting, DayMirroring, ExternalLi
                     if fileSystem.isMoved(source, to: destination) { try? fileSystem.move(destination, to: source) }
                     throw error
                 }
-                return TrashedNote(id: Self.habitPrefix + id, name: task.name, trashedAt: timestamp)
+                return TrashedNote(id: Self.habitPrefix + id, name: task.name, trashedAt: timestamp, hasDescription: task.hasDescription == true)
             }
             let originalParent = place(of: id, in: snapshot.document).flatMap { $0.parent ?? $0.tag }
             guard let taken = snapshot.document.remove(where: { $0.id == id }) else { throw TaskStoreError.fileMissing(task.name) }
@@ -53,7 +53,7 @@ extension TaskFileStore: TaskTrash, TaskFamilyDeleting, DayMirroring, ExternalLi
             snapshot.document.insert(entry, into: .trash, atTop: true)
             try await write(snapshot.document, basedOn: snapshot, root: root)
             TaskLineIDs.assign(to: &snapshot.document, habits: Set(snapshot.habits.keys))
-            return TrashedNote(id: Self.taskPrefix + (snapshot.document.newest(named: entry.name, in: .trash) ?? id), name: entry.name, trashedAt: nil)
+            return TrashedNote(id: Self.taskPrefix + (snapshot.document.newest(named: entry.name, in: .trash) ?? id), name: entry.name, trashedAt: nil, hasDescription: task.hasDescription == true)
         }
     }
 
@@ -65,7 +65,8 @@ extension TaskFileStore: TaskTrash, TaskFamilyDeleting, DayMirroring, ExternalLi
             for section in snapshot.document.sections where section.kind == .trash {
                 for entry in section.groups.flatMap(\.entries) {
                     guard let id = entry.id, !entry.writesID else { continue }
-                    notes.append(TrashedNote(id: Self.taskPrefix + id, name: entry.name, trashedAt: entry.deleted?.startDate(in: calendar)))
+                    notes.append(TrashedNote(id: Self.taskPrefix + id, name: entry.name, trashedAt: entry.deleted?.startDate(in: calendar),
+                                             hasDescription: entry.note.contains { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }))
                 }
             }
             let folder = habitsTrash(root: root)
@@ -73,7 +74,8 @@ extension TaskFileStore: TaskTrash, TaskFamilyDeleting, DayMirroring, ExternalLi
                 for url in try fileSystem.contents(of: folder) where url.pathExtension == "json" {
                     guard let data = try fileSystem.read(url).text.data(using: .utf8),
                           let file = try? JSONDecoder().decode(HabitFile.self, from: data) else { continue }
-                    notes.append(TrashedNote(id: Self.habitPrefix + file.id, name: file.name, trashedAt: fileSystem.modificationDate(of: url)))
+                    notes.append(TrashedNote(id: Self.habitPrefix + file.id, name: file.name, trashedAt: fileSystem.modificationDate(of: url),
+                                             hasDescription: !file.note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty))
                 }
             }
             return notes.sorted { ($0.trashedAt ?? .distantPast) > ($1.trashedAt ?? .distantPast) }

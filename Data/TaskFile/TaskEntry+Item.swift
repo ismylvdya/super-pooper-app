@@ -7,6 +7,7 @@ extension TaskEntry {
               format: TaskFileFormat) -> TaskItem {
         var item = TaskItem(id: TaskID(id ?? ""), name: name, status: status(in: section))
         item.isHighPriority = isHigh
+        item.hasDescription = note.contains { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
         item.stepsOneByOne = stepsOneByOne
         item.showsAsProject = showsAsProject
         item.due = date.map { TaskDue(day: $0, time: time) } ?? follows.map { TaskDue(day: $0) }

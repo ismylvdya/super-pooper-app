@@ -94,10 +94,6 @@ final class DayStateController {
         update { $0.skipped.removeAll { $0.isSameNoteName(as: name) } }
     }
 
-    func markReviewShown() {
-        update { $0.reviewShown = true }
-    }
-
     func planTomorrow(_ change: (inout DayState.Ahead) -> Void) {
         let tomorrow = context().today.adding(days: 1)
         update { state in

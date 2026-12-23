@@ -12,7 +12,6 @@ struct HabitSections: View {
         let isRepeatable = editor.task.habit.repeatable
         let showsHistory = !editor.isDraft && model.settings.habits.showsHistory(of: editor.task)
         if showsHistory { HabitHistorySection(habit: editor.task) }
-        ParentTaskSection(editor: editor)
         // Its subtasks are tasks: they stand under its line and go along to its next day.
         SubtasksSection(editor: editor, header: "habitPage.subtasks")
         if let draft = editor.draft {

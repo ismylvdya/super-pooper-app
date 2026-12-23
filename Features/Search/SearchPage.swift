@@ -16,7 +16,7 @@ struct SearchPage: View {
     @State private var width = SearchPage.lastWidth
     @MainActor private static var lastWidth: CGFloat = 0
     /// The field, for the keyboard to come up once the page is in.
-    @State private var field = SearchFieldFocus()
+    @State private var field = PageFieldFocus()
 
     var body: some View {
         content
@@ -26,7 +26,7 @@ struct SearchPage: View {
                 SearchPage.lastWidth = new
             }
             .navigationBarTitleDisplayMode(.inline)
-            .background { SearchKeyboard(field: field).frame(width: 0, height: 0) }
+            .background { FocusAfterAppearance(focus: field).frame(width: 0, height: 0) }
             .toolbar {
                 ToolbarItem(placement: .principal) {
                     SearchBarField(text: $query, prompt: prompt, focus: field).frame(width: fieldWidth, height: tokens.bar(.uprightBarButton))
@@ -81,7 +81,7 @@ struct SearchPage: View {
     /// The bar's middle has the room its sizing leaves between Back and the X: the field takes all of it.
     private var fieldWidth: CGFloat? {
         guard width > 0 else { return nil }
-        return max(width - 2 * (tokens.bar(.barSideInset) + tokens.bar(.uprightBarButton) + tokens.space(.iconTextGap)), 0)
+        return tokens.bannerPlacement.centerWidth(in: width)
     }
 
     /// What the field looks through, said in it while it is empty.
@@ -105,7 +105,7 @@ private struct SearchBarField: View {
     @Environment(\.icons) private var icons
     @Binding var text: String
     let prompt: String
-    let focus: SearchFieldFocus
+    let focus: PageFieldFocus
 
     var body: some View {
         HStack(spacing: tokens.space(.iconTextGap)) {
@@ -121,17 +121,11 @@ private struct SearchBarField: View {
     }
 }
 
-/// The search page's text field, so the page can give it the focus.
-@MainActor
-final class SearchFieldFocus {
-    weak var field: UITextField?
-}
-
 /// A plain UIKit text field (the bar's middle takes it at the width given).
 private struct SearchTextField: UIViewRepresentable {
     @Binding var text: String
     let prompt: String
-    let focus: SearchFieldFocus
+    let focus: PageFieldFocus
     let font: UIFont
     let promptColor: UIColor
     let tint: UIColor
@@ -167,36 +161,6 @@ private struct SearchTextField: UIViewRepresentable {
         func textFieldShouldReturn(_ field: UITextField) -> Bool {
             field.resignFirstResponder()
             return true
-        }
-    }
-}
-
-/// The keyboard of the search page: the page comes in without it, and only once it is in does the keyboard rise from
-/// below (the first time only: back from a found task the keyboard stays down). Back is the system's own: the keyboard
-/// leaves to the right with the page, as on every page with a field (D-195).
-private struct SearchKeyboard: UIViewControllerRepresentable {
-    let field: SearchFieldFocus
-
-    func makeUIViewController(context: Context) -> Watcher { Watcher(field: field) }
-    func updateUIViewController(_ controller: Watcher, context: Context) {}
-
-    final class Watcher: UIViewController {
-        let field: SearchFieldFocus
-        private var focused = false
-
-        init(field: SearchFieldFocus) {
-            self.field = field
-            super.init(nibName: nil, bundle: nil)
-        }
-
-        @available(*, unavailable)
-        required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
-
-        override func viewDidAppear(_ animated: Bool) {
-            super.viewDidAppear(animated)
-            guard !focused else { return }
-            focused = true
-            field.field?.becomeFirstResponder()
         }
     }
 }

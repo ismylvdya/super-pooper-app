@@ -25,7 +25,8 @@ struct TaskListScreen: View {
         ReorderableList(sections: Binding(get: { sections(contents) }, set: { moved($0) }), look: "lists",
                         actions: menu, traits: traits, swipes: swipes, onNest: nested, dropIn: dropIn,
                         onDropIn: { newItemDropped($0, contents: contents) },
-                        features: .all.subtracting([.crossList, .crossSection, .renameSections]), lockedSections: [Self.filed],
+                        features: listID == "done" ? .filedNotes : .all.subtracting([.crossList, .crossSection, .renameSections]),
+                        lockedSections: [Self.filed],
                         onTap: { if $0.filed == nil { router.open(.task($0.item.id)) } },
                         onRefresh: {
                             await model.sync()
@@ -126,10 +127,11 @@ struct TaskListScreen: View {
     @ViewBuilder private func row(_ row: ListedRow) -> some View {
         let task = row.item.task
         if row.filed != nil {
-            ListRowContent(title: task.name, chips: task.completedDate.map { day in
+            let indicators = RowChip.listChips(for: row.item, order: [.description], icons: icons, tokens: tokens)
+            ListRowContent(title: task.name, chips: indicators + (task.completedDate.map { day in
                 [ListChip(kind: "day", content: .text(DateText.format(day, Date.FormatStyle(date: .abbreviated, time: .omitted), calendar: model.calendar)),
                           color: ThemeColor(tokens.uiColor(.secondaryText)))]
-            } ?? [])
+            } ?? []))
         } else {
             let started = task.isStarted
             HStack(spacing: tokens.space(.iconTextGap)) {
