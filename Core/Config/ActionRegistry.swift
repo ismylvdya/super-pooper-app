@@ -50,6 +50,7 @@ enum ActionMenu: String, Codable, CaseIterable, Sendable {
     case eventNotification
     /// A habit's day in the Habits list and in the history.
     case habitDay
+    case habitsRow
     case reminderContext
     case eventContext
     /// The "…" menu on the page of a note that is in the trash.

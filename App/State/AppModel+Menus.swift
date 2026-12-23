@@ -25,7 +25,13 @@ extension AppModel {
         if (menu == .taskPage || menu == .habitPage), item?.task.isArchived == true {
             ids.removeAll { $0.setsHabitMark || $0 == .start }
         }
-        return availability.entries(ids, for: item, allowsQuantityCompletion: menu == .habitPage).map { entry in
+        let entries: [ActionAvailability.Entry]
+        if menu == .habitsRow, let item {
+            entries = availability.habitRowEntries(ids, for: item)
+        } else {
+            entries = availability.entries(ids, for: item, allowsQuantityCompletion: menu == .habitPage)
+        }
+        return entries.map { entry in
             MenuEntry(action: config.actions.definition(entry.action), isCurrent: entry.isCurrent, isMore: definition.more.contains(entry.action),
                       group: definition.groups.firstIndex(where: { group in group.contains(entry.action) }) ?? 0)
         }
