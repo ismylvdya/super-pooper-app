@@ -59,6 +59,9 @@ struct MorningReviewList: View {
             .navigationBarTitleDisplayMode(.inline)
             .searchOnTitleHold(openSearch)
             .toolbar {
+                ToolbarItem(placement: .principal) {
+                    Text("review.title").font(tokens.font(.navTitle))
+                }
                 ToolbarItem(placement: .topBarTrailing) {
                     TimelineView(.everyMinute) { _ in
                         PageMoreMenu(search: openSearch, accessibilityID: "review.more") {
