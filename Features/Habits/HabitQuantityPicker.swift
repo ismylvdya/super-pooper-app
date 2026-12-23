@@ -9,7 +9,7 @@ final class HabitQuantityDraft {
     private let day: LocalDate
     private let model: AppModel
     let values: [Int]
-    var amount = 0 {
+    var amount: Int {
         didSet { if amount != oldValue { hasAdjusted = true } }
     }
     private var hasAdjusted = false
@@ -20,7 +20,10 @@ final class HabitQuantityDraft {
         habitName = habit.name
         self.day = day
         self.model = model
-        values = [0] + range.values
+        let recorded = habit.quantityEntry(on: day)?.amount ?? 0
+        let options = [0] + range.values
+        values = options.contains(recorded) ? options : (options + [recorded]).sorted()
+        amount = recorded
     }
 
     func commit() {
@@ -34,7 +37,11 @@ final class HabitQuantityDraft {
         guard !submitted, !isSaving else { return false }
         isSaving = true
         defer { isSaving = false }
-        submitted = await model.setHabitQuantity(habitName, on: day, to: selected == 0 ? nil : selected)
+        if selected > 0, model.task(named: habitName)?.quantityEntry(on: day) == .amount(selected) {
+            submitted = true
+        } else {
+            submitted = await model.setHabitQuantity(habitName, on: day, to: selected == 0 ? nil : selected)
+        }
         return submitted
     }
 }

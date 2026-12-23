@@ -34,8 +34,10 @@ struct ActionAvailability: Sendable {
     func habitRowEntries(_ actions: [ActionID], for item: DayItem) -> [Entry] {
         let allowsTwice = item.task.isTwiceADay
         let currentMark: HabitMark? = item.state.mark == .twice && !allowsTwice ? .done : item.state.mark
+        let tracksQuantity = item.task.habit.quantityTracking != nil
         return actions.filter { $0.setsHabitMark && ($0 != .twice || allowsTwice) }.map { action in
-            Entry(action: action, isCurrent: action.habitMark == currentMark)
+            let editsQuantity = action == .done && tracksQuantity
+            return Entry(action: action, isCurrent: !editsQuantity && action.habitMark == currentMark)
         }
     }
 

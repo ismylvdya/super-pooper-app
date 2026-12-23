@@ -67,6 +67,16 @@ struct ActionAvailabilityTests {
         #expect(attempted.first { $0.action == .partial }?.isCurrent == true)
     }
 
+    @Test func aRecordedQuantityCanBeEditedWithDone() {
+        let habit = makeHabit("Read") { $0.habit.quantity = HabitQuantity(maximum: 10, step: 1) }
+        let actions = full.habitRowEntries(habitDayMenu, for: item(habit, .marked(.done)))
+        #expect(actions.map(\.action) == [.unmark, .partial, .done])
+        #expect(actions.allSatisfy { !$0.isCurrent })
+
+        let partial = full.habitRowEntries(habitDayMenu, for: item(habit, .marked(.partial)))
+        #expect(partial.filter(\.isCurrent).map(\.action) == [.partial])
+    }
+
     /// A store without a link to its own app has no Open in Obsidian; the rest of the menu stays.
     @Test func openInObsidianNeedsTheStoreToOpenItsItems() {
         let page: [ActionID] = [.archive, .openInObsidian, .delete]
