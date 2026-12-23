@@ -8,7 +8,7 @@ struct ParentTaskPill: View {
     var body: some View {
         NavigationLink(value: Route.task(name)) {
             HStack(spacing: tokens.space(.iconTextGap)) {
-                Image(systemName: icons[.parentTask])
+                Image(systemName: icons[.project])
                     .foregroundStyle(tokens.color(.secondaryText))
                 FadingText(text: name, font: tokens.font(.rowTitle), lineHeight: tokens.uiFont(.rowTitle).lineHeight)
                     .foregroundStyle(tokens.color(.primaryText))
