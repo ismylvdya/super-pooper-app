@@ -21,7 +21,7 @@ struct AlarmSoundMenu<MenuLabel: View>: View {
     @ViewBuilder let label: () -> MenuLabel
 
     var body: some View {
-        MenuBubbleButton(onDismiss: stopPreview, actions: soundActions, label: label)
+        MenuBubbleButton(selectionMode: .single, onDismiss: stopPreview, actions: soundActions, label: label)
             .onDisappear(perform: stopPreview)
     }
 
@@ -43,7 +43,7 @@ struct AlarmSoundMenu<MenuLabel: View>: View {
         actions.append(MenuAction(title: L10n.string("alarm.sound.choose"), dividerBefore: true, child: {
             .init(actions: model.alarmSounds.filter { $0.id != rules.alarms.vibrateSound }.map {
                 item($0.id, title: L10n.string($0.title))
-            })
+            }, selectionMode: .single)
         }))
         return actions
     }
