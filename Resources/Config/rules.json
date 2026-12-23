@@ -175,7 +175,7 @@
     "pagePeek": {
       "min": 0,
       "max": 0.333,
-      "step": 0.01
+      "step": 0.0025
     },
     "subtaskLineCorner": {
       "min": 0,

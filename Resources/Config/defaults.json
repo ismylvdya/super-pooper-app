@@ -9,8 +9,8 @@
   "today": {
     "arrangement": "paged",
     "widgetArrangement": "sideBySide",
-    "timelinePeek": 0.19,
-    "poolPeek": 0.07
+    "timelinePeek": 0.1575,
+    "poolPeek": 0.08
   },
   "sources": {
     "anchorCalendarIDs": [],
