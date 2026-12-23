@@ -195,23 +195,27 @@ struct TodayScreen: View {
             let layout = layout
             let bottomInset = geometry.safeAreaInsets.bottom
             let edgeInset = ListTheme.app.rows.sideInset
-            TimelineView(.periodic(from: .now, by: model.config.rules.timeline.refreshSeconds)) { _ in
-                let plan = model.plan(at: model.clock.now, dayOffset: pager.dayOffset)
-                let fade = 1 - min(abs(pager.daySlide) / geometry.size.width, 1) * tokens.opacity(.daySwipeFade)
-                TasksStrip(layout: layout, pages: pages, pager: pager, plan: plan, handler: handler, bottomInset: bottomInset,
-                           isLandscape: isLandscape, edgeInset: edgeInset, fade: fade, onTurn: turn,
-                           carryEdgeInsets: carryEdgeInsets, onEdgeFrames: { carry.edges = $0 })
-                .padding(.leading, edgeInset + (physicalBottom == .leading ? tabBarRoom : 0))
-                .padding(.trailing, edgeInset + (physicalBottom == .trailing ? tabBarRoom : 0))
-                .padding(.top, tokens.space(.headerToPlate))
-                // An empty pool still takes the swipe.
-                .contentShape(Rectangle())
-                // A lifted row's shadow fits above the first row; sideways it may reach over the margins and the next block.
-                .environment(\.liftRoom, LiftRoom(top: tokens.space(.liftShadow), sides: tokens.size(.liftOverhang)))
+            GeometryReader { extended in
+                let topOverlap = max(0, geometry.frame(in: .global).minY - extended.frame(in: .global).minY)
+                let uprightTopInset = isLandscape ? 0 : topOverlap + tokens.space(.headerToPlate)
+                TimelineView(.periodic(from: .now, by: model.config.rules.timeline.refreshSeconds)) { _ in
+                    let plan = model.plan(at: model.clock.now, dayOffset: pager.dayOffset)
+                    let fade = 1 - min(abs(pager.daySlide) / geometry.size.width, 1) * tokens.opacity(.daySwipeFade)
+                    TasksStrip(layout: layout, pages: pages, pager: pager, plan: plan, handler: handler, bottomInset: bottomInset,
+                               isLandscape: isLandscape, uprightTopInset: uprightTopInset, edgeInset: edgeInset, fade: fade, onTurn: turn,
+                               carryEdgeInsets: carryEdgeInsets, onEdgeFrames: { carry.edges = $0 })
+                    .padding(.leading, edgeInset + (physicalBottom == .leading ? tabBarRoom : 0))
+                    .padding(.trailing, edgeInset + (physicalBottom == .trailing ? tabBarRoom : 0))
+                    .padding(.top, isLandscape ? tokens.space(.headerToPlate) : 0)
+                    // An empty pool still takes the swipe.
+                    .contentShape(Rectangle())
+                    // A lifted row's shadow fits above the first row; sideways it may reach over the margins and the next block.
+                    .environment(\.liftRoom, LiftRoom(top: tokens.space(.liftShadow), sides: tokens.size(.liftOverhang)))
+                }
             }
             // Turned, everything is laid out anew: nothing measured on the other side stays.
             .id(isLandscape)
-            .ignoresSafeArea(.container, edges: .bottom)
+            .ignoresSafeArea(.container, edges: isLandscape ? .bottom : [.top, .bottom])
             .background { daySwipe(width: geometry.size.width) }
             .onChange(of: arrangement) { pager.resetPage() }
             .onChange(of: freeLists, initial: true) { _, count in pager.setFreeLists(count) }

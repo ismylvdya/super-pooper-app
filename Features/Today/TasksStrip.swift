@@ -16,6 +16,7 @@ struct TasksStrip: View {
     let handler: TaskActionHandler
     let bottomInset: CGFloat
     let isLandscape: Bool
+    let uprightTopInset: CGFloat
     let edgeInset: CGFloat
     let fade: Double
     let onTurn: (Int) -> Void
@@ -35,6 +36,7 @@ struct TasksStrip: View {
                 if let list = model.config.lists.backlogList(id) {
                     BacklogPage(list: list, plan: plan, handler: handler, bottomInset: bottomInset,
                                 barEdges: barEdges(reachesBottom: true), edgeInset: edgeInset)
+                        .padding(.top, uprightTopInset)
                 }
             case .block(let id): block(id)
             case .today: ScreenLayoutView(layout: layout, edgeInset: edgeInset) { block($0) }
@@ -55,9 +57,13 @@ struct TasksStrip: View {
 
     private func block(_ id: TodayBlockID) -> some View {
         let reachesBottom = layout.axis == .horizontal || layout.blocks.last?.block == id
+        let isPool = id == .pool
+        let drivesNavigationBar = isPool && !isLandscape && pages.indices.contains(pager.page) && pages[pager.page] == .block(.pool)
         return TodayBlock(id: id, plan: plan, handler: handler, bottomInset: reachesBottom ? bottomInset : 0,
-                          barEdges: barEdges(reachesBottom: reachesBottom))
+                          barEdges: barEdges(reachesBottom: reachesBottom),
+                          poolTopInset: isPool ? uprightTopInset : 0, poolDrivesNavigationBar: drivesNavigationBar)
             .daySlide(pager.daySlide, fade: fade)
+            .padding(.top, isPool ? 0 : uprightTopInset)
     }
 
     /// Upright, the system tab bar lies over the bottom of a page that reaches the screen's bottom.

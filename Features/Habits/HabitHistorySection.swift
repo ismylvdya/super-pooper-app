@@ -59,8 +59,6 @@ struct HabitHistorySection: View {
                         HabitDayMenu(habit: habit, day: day, showsDate: true)
                     }
                     .frame(maxWidth: .infinity)
-                    // A margin in the content, not a content margin: those arrive after the scroll is placed at the
-                    // bottom and would leave the newest week short of it, under a half-shown fade.
                     .padding(.vertical, tokens.size(.fadeHeight) / 2)
                 }
                 // The newest week is visible first; weeks added on top keep the scroll position.
@@ -68,7 +66,6 @@ struct HabitHistorySection: View {
                 .scrollPosition($position)
                 .scrollBounceBehavior(.always)
                 .scrollIndicators(.hidden)
-                .edgeFades(color: tokens.color(.plateBackground), solidTop: true)
                 .pullToExtend(icon: .olderWeeks) {
                     Haptics.play(.extend)
                     let weeks = rules.habits.historyPullWeeks

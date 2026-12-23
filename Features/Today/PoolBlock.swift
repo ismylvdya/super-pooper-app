@@ -21,10 +21,8 @@ struct PoolBlock: View {
     @Environment(TaskDragState.self) private var drag: TaskDragState?
     let plan: DayPlan
     let handler: TaskActionHandler
-    /// Space under the block that belongs to the home indicator (the list scrolls under it).
-    let bottomInset: CGFloat
-    /// The edges of the list that lie under a system bar.
-    let barEdges: Edge.Set
+    let topInset: CGFloat
+    let drivesNavigationBar: Bool
     @State private var dropIn = ListDropIn()
 
     var body: some View {
@@ -34,6 +32,7 @@ struct PoolBlock: View {
                         dropIn: dropIn, onDropIn: newItemDropped, space: carry?.space, name: TasksCarry.pool, features: features,
                         onTap: { handler.run(registry.definition(.open), taskName: $0.id) },
                         onRefresh: { await model.sync() },
+                        minimumTopInset: topInset, drivesNavigationBar: drivesNavigationBar,
                         footer: isLaterDay && !plan.pool.isEmpty ? AnyView(hint("pool.laterDay")) : nil) { row($0) }
             .engineNewItem(dropIn, owner: Self.newItemOwner) {
                 router.takesNewItemOnTasks
@@ -42,7 +41,9 @@ struct PoolBlock: View {
                 if point != nil { drag?.turnAfterDwell(.block(.pool), seconds: rules.gestures.newItemTurnDwellSeconds) }
             }
             .overlay(alignment: .top) {
-                if plan.pool.isEmpty { hint(isLaterDay ? "pool.laterDay" : "pool.empty") }
+                if plan.pool.isEmpty {
+                    hint(isLaterDay ? "pool.laterDay" : "pool.empty").padding(.top, topInset)
+                }
             }
             .frame(idealWidth: tokens.size(.poolWidth))
     }
@@ -122,5 +123,5 @@ struct PoolBlock: View {
 }
 
 extension ListFeatures {
-    static let tasksPool: ListFeatures = [.carry, .menu, .haptics, .autoscroll, .dim, .treeLines, .dropIn, .crossList, .edgeFade]
+    static let tasksPool: ListFeatures = [.carry, .menu, .haptics, .autoscroll, .dim, .treeLines, .dropIn, .crossList]
 }
