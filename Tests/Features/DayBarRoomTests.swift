@@ -25,4 +25,12 @@ struct DayBarRoomTests {
                                                  trailing: [CGRect(x: 305, y: 0, width: 80, height: 44)], gap: 8, center: 200))
         #expect(abs(room - ((305 - 200) * 2 - 16)) < 0.001)
     }
+
+    @Test func theTitleFitsInsideAPrincipalItemShiftedOffCenter() {
+        let shiftedLeft = CGRect(x: 85, y: 0, width: 210, height: 44)
+        let shiftedRight = CGRect(x: 125, y: 0, width: 210, height: 44)
+        #expect(DayBarRoom.centeredTitleWidth(in: shiftedLeft, center: 210) == 170)
+        #expect(DayBarRoom.centeredTitleWidth(in: shiftedRight, center: 210) == 170)
+        #expect(DayBarRoom.centeredTitleWidth(in: shiftedRight, center: 110) == 0)
+    }
 }

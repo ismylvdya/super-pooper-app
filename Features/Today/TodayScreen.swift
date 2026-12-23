@@ -61,10 +61,8 @@ struct TodayScreen: View {
                 ToolbarItemGroup(placement: .topBarLeading) {
                     TodayButtons(placement: .leading, onFrame: barButtonMoved)
                 }
-                // As wide as the bar leaves between its button groups: the name shrinks into that room rather than the
-                // arrows reaching under the buttons beside them.
                 ToolbarItem(placement: .principal) {
-                    if let room = dayBarRoom { title.frame(width: room) } else { title }
+                    uprightTitle
                 }
                 ToolbarItemGroup(placement: .topBarTrailing) {
                     TodayButtons(placement: .trailing, onFrame: barButtonMoved)
@@ -122,10 +120,26 @@ struct TodayScreen: View {
         return CarryEdgeInsets(screen: screenFrame, width: min(width, screenFrame.width / 2))
     }
 
+    @ViewBuilder private var uprightTitle: some View {
+        if let room = dayBarRoom {
+            GeometryReader { geometry in
+                let bounds = geometry.frame(in: .global)
+                let center = screenFrame.midX
+                title
+                    .frame(width: DayBarRoom.centeredTitleWidth(in: bounds, center: center))
+                    .position(x: center - bounds.minX, y: geometry.size.height / 2)
+            }
+            .frame(width: room, height: tokens.size(.dayArrowTarget))
+        } else {
+            title
+        }
+    }
+
     private var dayBarRoom: CGFloat? {
+        guard screenFrame.width > 0 else { return nil }
         let frames = { (placement: TodayButtons.Placement) in placement.items.compactMap { barButtons[$0] } }
         return DayBarRoom.width(leading: frames(.leading), trailing: frames(.trailing), gap: tokens.bar(.barButtonPadding),
-                                center: width / 2)
+                                center: screenFrame.midX)
     }
 
     private var layout: ScreenLayout { model.config.todayLayout(for: arrangement, landscape: isLandscape) }

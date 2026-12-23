@@ -9,6 +9,15 @@ enum DayBarRoom {
     /// nil until both groups have been measured.
     static func width(leading: [CGRect], trailing: [CGRect], gap: CGFloat, center: CGFloat) -> CGFloat? {
         guard let end = leading.map(\.maxX).max(), let start = trailing.map(\.minX).min() else { return nil }
-        return max(min(center - end, start - center) * 2 - gap * 2, 0)
+        return centeredWidth(left: end + gap, right: start - gap, center: center)
+    }
+
+    /// The system may shift the principal item. Keep the title centered on the page and inside that item's hit area.
+    static func centeredTitleWidth(in bounds: CGRect, center: CGFloat) -> CGFloat {
+        centeredWidth(left: bounds.minX, right: bounds.maxX, center: center)
+    }
+
+    private static func centeredWidth(left: CGFloat, right: CGFloat, center: CGFloat) -> CGFloat {
+        max(min(center - left, right - center) * 2, 0)
     }
 }
