@@ -1,3 +1,4 @@
+import MenuEngineChumbulev
 import SwiftUI
 
 /// Top-level navigation: onboarding, then Today with pushed pages and sheets; the banner overlay
@@ -110,6 +111,7 @@ struct RootView: View {
         .designTokens(tokens)
         .environment(\.rules, container.config.rules)
         .environment(\.vaultSyncInProgress, model.isSyncing)
+        .menuToolbarHost()
         .environment(model)
         .environment(taskDrag)
         .environment(container.router)

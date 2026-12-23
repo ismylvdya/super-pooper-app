@@ -51,13 +51,17 @@ final class TaskPageUITests: XCTestCase {
         XCTAssertEqual(hex.value as? String, "#34C759")
     }
 
-    /// The "…" menu is the system menu, like every long-press menu of the app (.25075), not a popover of the app's own.
-    func testTheMoreMenuIsTheSystemMenu() {
+    func testTheTaskToolbarMenuOpensAndReopensOnTheFirstTap() {
         open("Распечатать вопросы")
         app.buttons["taskPage.more"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         XCTAssertTrue(app.buttons["action.delete"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.popovers.firstMatch.exists, "no popover")
         XCTAssertFalse(app.buttons["PopoverDismissRegion"].exists, "no popover")
+
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.08, dy: 0.55)).tap()
+        XCTAssertTrue(app.buttons["action.delete"].waitForNonExistence(timeout: 5))
+        app.buttons["taskPage.more"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        XCTAssertTrue(app.buttons["taskPage.more.search"].waitForExistence(timeout: 5))
     }
 
     func testRenameChangesTheName() {

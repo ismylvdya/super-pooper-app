@@ -1,7 +1,7 @@
 import MenuEngineChumbulev
 import SwiftUI
 
-/// The bar's "…": a system menu of rarer things to do (a note's actions, Select mode's, a list's). Every "…" of the app
+/// The bar's "…": a menu of rarer things to do (a note's actions, Select mode's, a list's). Every "…" of the app
 /// is this one, so they look and read the same.
 struct MoreMenu: View {
     @Environment(\.tokens) private var tokens
@@ -17,7 +17,7 @@ struct MoreMenu: View {
                 .accessibilityIdentifier(accessibilityID)
                 .accessibilityLabel(Text("sync.inProgress"))
         } else {
-            MenuBubbleButton(actions: content) { Image(systemName: icons[.more]) }
+            MenuBubbleButton(toolbarItemID: accessibilityID, actions: content) { Image(systemName: icons[.more]) }
                 .tint(tokens.color(.accent))
                 .accessibilityLabel(Text("common.more"))
                 .accessibilityIdentifier(accessibilityID)
