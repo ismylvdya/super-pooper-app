@@ -1,3 +1,4 @@
+import MenuEngineChumbulev
 import SwiftUI
 
 /// A note kept in Done or Trash. Restore actions address the stored record, even if an active note has the same name.
@@ -54,9 +55,7 @@ struct StoredNotePage: View {
                     .searchOnTitleHold(usesUIKitRecognizer: false) { router.open(.search(.trash)) }
                     .toolbar {
                         ToolbarItem(placement: .topBarTrailing) {
-                            PageMoreMenu(search: { router.open(.search(.trash)) }, accessibilityID: "taskPage.more", includeHistory: false) {
-                                trashActions(note)
-                            }
+                            PageMoreMenu(search: { router.open(.search(.trash)) }, accessibilityID: "taskPage.more", includeHistory: false, extra: { [trashActions(note)] })
                         }
                     }
                     .task(id: id) { descriptionText = await model.trashedText(note) }
@@ -112,21 +111,16 @@ struct StoredNotePage: View {
         }
     }
 
-    private func trashActions(_ note: TrashedNote) -> some View {
+    private func trashActions(_ note: TrashedNote) -> [MenuAction] {
         let restore = actions.definition(.restoreFromTrash)
-        return Section {
-            Button {
-                Haptics.play(restore.haptic)
+        let delete = actions.definition(.delete)
+        return [
+            MenuAction(title: L10n.string("trash.restore"), icon: AppMenuStyle.icon(restore.icon), run: {
                 Task { await model.restore(note) }
-            } label: {
-                Label("trash.restore", systemImage: restore.icon)
-            }
-            Button(role: .destructive) {
-                deletingTrash = true
-            } label: {
-                ActionLabel(action: actions.definition(.delete), title: "trash.delete")
-            }
-        }
+            }),
+            MenuAction(title: L10n.string("trash.delete"), icon: AppMenuStyle.icon(delete.icon),
+                       tint: AppMenuStyle.tint(delete, tokens: tokens), run: { deletingTrash = true }),
+        ]
     }
 
     private var handler: TaskActionHandler {

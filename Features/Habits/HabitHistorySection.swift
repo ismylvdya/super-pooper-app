@@ -55,9 +55,7 @@ struct HabitHistorySection: View {
                         }
                     }, pickerDay: $pickerDay, picker: { day in
                         AnyView(quantityPicker(on: day))
-                    }, customMenu: habit.habit.quantityTracking == nil ? nil : quantityMenu) { day in
-                        HabitDayMenu(habit: habit, day: day, showsDate: true)
-                    }
+                    }, customMenu: dayMenu)
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, tokens.size(.fadeHeight) / 2)
                 }
@@ -86,7 +84,7 @@ struct HabitHistorySection: View {
         }
     }
 
-    private func quantityMenu(on day: LocalDate, anchor: AnyView) -> AnyView {
+    private func dayMenu(on day: LocalDate, anchor: AnyView) -> AnyView {
         let title = DateText.format(day, .dateTime.day().month(.abbreviated).year(), calendar: model.calendar)
         return AnyView(anchor.listContextMenu(title: title) {
             EngineActions(model: model, tokens: tokens, registry: registry, icons: icons) { action, name in

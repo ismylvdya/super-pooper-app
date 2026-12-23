@@ -28,7 +28,7 @@ struct BacklogPage: View {
     var body: some View {
         let rows = rows
         ReorderableList(sections: Binding(get: { [ListSection(id: list.id, title: "", items: rows)] }, set: moved), look: "pool",
-                        actions: { engine.menu(.context(of: $0.task), for: $0, isToday: false) }, traits: traits, onNest: nested,
+                        actions: { engine.menu(.context(of: $0.task), for: $0, isToday: false, excluding: [.start]) }, traits: traits, onNest: nested,
                         dropIn: dropIn, onDropIn: newItemDropped, space: carry?.space, name: list.id,
                         features: .tasksPool.union(.nesting),
                         onTap: { handler.run(registry.definition(.open), taskName: $0.id) },

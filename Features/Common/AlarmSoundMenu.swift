@@ -1,3 +1,4 @@
+import MenuEngineChumbulev
 import SwiftUI
 
 /// The one menu an alarm's sound is chosen in, for a task, a habit and the settings' default: Off where it may be turned off
@@ -6,7 +7,7 @@ import SwiftUI
 struct AlarmSoundMenu<MenuLabel: View>: View {
     @Environment(AppModel.self) private var model
     @Environment(\.rules) private var rules
-    @Environment(\.icons) private var icons
+    @State private var previewTask: Task<Void, Never>?
     /// What rings: nil = the default.
     let selected: String?
     /// False while the alarm is off: nothing is chosen in the menu then.
@@ -20,43 +21,52 @@ struct AlarmSoundMenu<MenuLabel: View>: View {
     @ViewBuilder let label: () -> MenuLabel
 
     var body: some View {
-        Menu {
-            if let onOff { Button("alarm.off", action: onOff).menuActionDismissBehavior(.enabled) }
-            item(defaultChoice, title: L10n.format("alarm.sound.defaultNamed", model.alarmSoundTitle(defaultSound)))
-            item(rules.alarms.vibrateSound, title: model.alarmSoundTitle(rules.alarms.vibrateSound))
-            Divider()
-            Menu("alarm.sound.choose") {
-                ForEach(model.alarmSounds.filter { $0.id != rules.alarms.vibrateSound }, id: \.id) { sound in
-                    item(sound.id, title: L10n.string(sound.title))
-                }
-            }
-            .menuActionDismissBehavior(.disabled)
-        } label: {
-            label()
+        MenuBubbleButton(onDismiss: stopPreview, actions: soundActions, label: label)
+            .onDisappear(perform: stopPreview)
+    }
+
+    private func soundActions() -> [MenuAction] {
+        var current = selected
+        var enabled = isOn
+        func item(_ id: String?, title: String) -> MenuAction {
+            MenuAction(title: title, selection: { enabled && current == id }, dismissesMenu: false, run: {
+                let repeated = enabled && current == id
+                current = id
+                enabled = true
+                pick(id, repeatsSelection: repeated)
+            })
         }
-        .menuOrder(.fixed)
-        // Sounds are tried one after another: the menu stays open for the next.
-        .menuActionDismissBehavior(.disabled)
-        .onDisappear { AlarmSoundPreview.stop() }
+        var actions: [MenuAction] = []
+        if let onOff { actions.append(MenuAction(title: L10n.string("alarm.off"), run: onOff)) }
+        actions.append(item(defaultChoice, title: L10n.format("alarm.sound.defaultNamed", model.alarmSoundTitle(defaultSound))))
+        actions.append(item(rules.alarms.vibrateSound, title: model.alarmSoundTitle(rules.alarms.vibrateSound)))
+        actions.append(MenuAction(title: L10n.string("alarm.sound.choose"), dividerBefore: true, child: {
+            .init(actions: model.alarmSounds.filter { $0.id != rules.alarms.vibrateSound }.map {
+                item($0.id, title: L10n.string($0.title))
+            })
+        }))
+        return actions
     }
 
     private var defaultSound: String { defaultChoice ?? model.settings.notifications.alarmSound }
 
-    private func item(_ id: String?, title: String) -> some View {
-        Button { pick(id) } label: {
-            if isOn, selected == id { Label(title, systemImage: icons[.chosen]) } else { Text(verbatim: title) }
+    private func pick(_ id: String?, repeatsSelection: Bool) {
+        let sound = id ?? defaultSound
+        let file = model.alarmSounds.first { $0.id == sound }?.file
+        if repeatsSelection, AlarmSoundPreview.isPlaying(file) { return stopPreview() }
+        stopPreview()
+        onChoose(id)
+        previewTask = Task {
+            await model.prepareAlarmSound(sound)
+            guard !Task.isCancelled else { return }
+            if sound == rules.alarms.vibrateSound { AlarmSoundPreview.vibrate() } else { AlarmSoundPreview.play(file) }
         }
     }
 
-    private func pick(_ id: String?) {
-        let sound = id ?? defaultSound
-        let file = model.alarmSounds.first { $0.id == sound }?.file
-        if isOn, selected == id, AlarmSoundPreview.isPlaying(file) { return AlarmSoundPreview.stop() }
-        onChoose(id)
-        Task {
-            await model.prepareAlarmSound(sound)
-            if sound == rules.alarms.vibrateSound { AlarmSoundPreview.vibrate() } else { AlarmSoundPreview.play(file) }
-        }
+    private func stopPreview() {
+        previewTask?.cancel()
+        previewTask = nil
+        AlarmSoundPreview.stop()
     }
 }
 

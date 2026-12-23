@@ -1,20 +1,33 @@
+import MenuEngineChumbulev
 import SwiftUI
 
-/// The "…" button: the system menu with the registry's actions for the note (`actions.json`), the same buttons as every
-/// long-press menu of the app (`ActionMenuContent`). A confirmation the chosen action asks for comes after the menu, as
-/// from a long-press menu.
 struct ActionMenuButton: View {
     @Environment(Router.self) private var router
+    @Environment(AppModel.self) private var model
+    @Environment(\.tokens) private var tokens
+    @Environment(\.actions) private var registry
+    @Environment(\.icons) private var icons
     let menu: ActionMenu
-    /// What the menu is about, so it offers only what fits its state (an archived note: Restore from archive).
     var item: DayItem?
     var accessibilityID = "more"
     var searchScope = SearchScope.tasks
     let perform: (ActionDefinition) -> Void
 
     var body: some View {
-        PageMoreMenu(search: { router.open(.search(searchScope)) }, accessibilityID: accessibilityID, includeHistory: false) {
-            ActionMenuContent(menu: menu, item: item, perform: perform)
-        }
+        PageMoreMenu(search: { router.open(.search(searchScope)) }, accessibilityID: accessibilityID, includeHistory: false, extra: {
+            let entries = model.menuEntries(menu, for: item)
+            let groups = registry.menus[menu].groups.isEmpty
+                ? [entries.filter { !$0.isMore }, entries.filter(\.isMore)]
+                : Dictionary(grouping: entries, by: \.group).sorted { $0.key < $1.key }.map(\.value)
+            return groups.map { group in
+                group.map { entry in
+                    let action = entry.action
+                    let mark = registry.menus[menu].habitMarks ? HabitMarkIcon.icon(for: action.id) : nil
+                    return MenuAction(title: L10n.string(action.title), icon: AppMenuStyle.icon(mark.map { icons[$0] } ?? action.icon),
+                                      tint: AppMenuStyle.tint(action, tokens: tokens), isEnabled: !entry.isCurrent,
+                                      accessibilityID: "action.\(action.id.rawValue)", run: { perform(action) })
+                }
+            }
+        })
     }
 }

@@ -80,7 +80,7 @@ struct NoteSearchResults: View {
     private func menu(_ row: SearchRow) -> [ListAction] {
         switch row {
         case .note(let task, _):
-            if isFiled(task) { return filedEngine(task).menu(.filedTask, for: item(task), isToday: false) }
+            if isFiled(task) { return filedEngine(task).menu(.filedTask, for: item(task), isToday: false, excluding: [.start]) }
             let menu: ActionMenu = task.isArchived ? .archiveRow : task.status == .done ? .filedTask : .context(of: task)
             return engine.menu(menu, for: item(task), isToday: false)
         case .event(let event):

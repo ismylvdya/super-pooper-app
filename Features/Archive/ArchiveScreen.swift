@@ -27,7 +27,7 @@ struct ArchiveScreen: View {
         .searchOnTitleHold { router.open(.search(.archive)) }
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                PageMoreMenu(search: { router.open(.search(.archive)) }, accessibilityID: "archive.more")
+                PageMoreMenu(search: { router.open(.search(.archive)) }, accessibilityID: "archive.more", includesSettings: true)
             }
         }
         .onChange(of: model.archivedNotesCount == 0) { _, isEmpty in

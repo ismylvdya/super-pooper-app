@@ -29,7 +29,7 @@ struct PoolBlock: View {
 
     var body: some View {
         ReorderableList(sections: Binding(get: { sections }, set: moved), look: "pool",
-                        actions: { engine.menu(.context(of: $0.task), for: $0, isToday: plan.isToday, poolDay: plan.today) },
+                        actions: { engine.menu(.context(of: $0.task), for: $0, isToday: plan.isToday, poolDay: plan.today, excluding: [.start]) },
                         onRename: { model.renameSection($0, to: $1, on: plan.today) }, traits: traits, onNest: nested,
                         dropIn: dropIn, onDropIn: newItemDropped, space: carry?.space, name: TasksCarry.pool, features: features,
                         onTap: { handler.run(registry.definition(.open), taskName: $0.id) },

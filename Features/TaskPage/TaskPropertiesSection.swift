@@ -1,8 +1,12 @@
+import MenuEngineChumbulev
 import SwiftUI
 
 /// What the chips and the date sheet do not set: a task's status and how it feels.
 struct TaskPropertiesSection: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.tokens) private var tokens
+    @Environment(\.icons) private var icons
+    @Environment(\.displayScale) private var displayScale
     let editor: TaskEditor
 
     private var task: TaskItem { editor.task }
@@ -18,10 +22,10 @@ struct TaskPropertiesSection: View {
     /// menu, and no place here.
     private var statusRow: some View {
         PlateRow(icon: .status, title: "taskPage.status", info: "info.taskPage.status") {
-            Menu {
-                StatusChoiceMenu(levels: TaskStatus.open, current: task.status,
-                                 onPick: { editor.setStatus($0, today: model.context().today) })
-            } label: {
+            MenuBubbleButton(selectionMode: .single, actions: {
+                StatusMenuChoices(model: model, tokens: tokens, icons: icons, scale: displayScale)
+                    .actions(current: task.status) { editor.setStatus($0, today: model.context().today) }
+            }) {
                 AlarmSoundValue(shown: StatusText.title(task.status))
             }
             .accessibilityIdentifier("taskPage.status")
@@ -29,5 +33,3 @@ struct TaskPropertiesSection: View {
     }
 
 }
-
-/// A list in the picker, with its icon (`TaskListIcons`).

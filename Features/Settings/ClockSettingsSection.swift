@@ -1,9 +1,9 @@
+import MenuEngineChumbulev
 import SwiftUI
 
 /// Settings of the clock: the zone and the text before the time on the Lock Screen widget, with a preview.
 struct ClockSettingsSection: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.icons) private var icons
     @Environment(\.tokens) private var tokens
     @State private var prefix = ""
 
@@ -14,16 +14,7 @@ struct ClockSettingsSection: View {
                                                       ClockLine.text(prefix: prefix, date: model.clock.now, timeZone: zone)))) {
             PlateRow(icon: .clockSettings, title: "settings.clock.zone") {
                 // The row shows the offset alone; the list the rows every zone list has, with a check on the chosen one.
-                Menu {
-                    ForEach(groups, id: \.identifiers) { group in
-                        Button {
-                            model.updateSettings { $0.clock.timeZone = group.identifiers[0] }
-                        } label: {
-                            Text(verbatim: TimeZoneName.title(of: group, cities: model.config.rules.timeZones.citiesInRow))
-                            if group.identifiers.contains(model.settings.clock.timeZone) { Image(systemName: icons[.selected]) }
-                        }
-                    }
-                } label: {
+                MenuBubbleButton(selectionMode: .single, actions: zoneActions) {
                     Text(verbatim: TimeZoneName.offset(zone, at: model.clock.now))
                 }
                 .accessibilityIdentifier("settings.clock.zone")
@@ -43,6 +34,16 @@ struct ClockSettingsSection: View {
             }
         }
         .onAppear { prefix = model.settings.clock.prefix }
+    }
+
+    private func zoneActions() -> [MenuAction] {
+        groups.compactMap { group in
+            guard let id = group.identifiers.first else { return nil }
+            return MenuAction(title: TimeZoneName.title(of: group, cities: model.config.rules.timeZones.citiesInRow),
+                              selection: { group.identifiers.contains(model.settings.clock.timeZone) }, run: {
+                model.updateSettings { $0.clock.timeZone = id }
+            })
+        }
     }
 
     private var groups: [TimeZoneGroup] {

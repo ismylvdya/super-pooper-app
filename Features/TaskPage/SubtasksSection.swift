@@ -40,7 +40,7 @@ struct SubtasksSection: View {
                 let rows = tree
                 if !rows.isEmpty {
                     ReorderableList(sections: Binding(get: { [ListSection(id: "subtasks", title: "", items: rows)] }, set: moved),
-                                    look: "lists", actions: { engine.menu(.context(of: $0.task), for: $0) },
+                                    look: "lists", actions: { engine.menu(.context(of: $0.task), for: $0, excluding: [.start, .notToday, .skipToday]) },
                                     traits: traits, swipes: { engine.swipes(.listTask, for: $0) }, onNest: nested,
                                     features: [.carry, .menu, .swipes, .nesting, .treeLines, .haptics, .dim, .scrollIndicator, .wrapTitles],
                                     onTap: { router.open(.task($0.id)) }, onHeight: { height = $0 }) { row($0) }

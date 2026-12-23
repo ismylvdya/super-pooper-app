@@ -42,7 +42,7 @@ struct TaskListScreen: View {
             .searchOnTitleHold { router.open(search) }
             .toolbar {
                 ToolbarItemGroup(placement: .topBarTrailing) {
-                    PageMoreMenu(search: { router.open(search) }, accessibilityID: "list.more")
+                    PageMoreMenu(search: { router.open(search) }, accessibilityID: "list.more", includesSettings: true)
                 }
             }
             .task { await model.openList(listID) }

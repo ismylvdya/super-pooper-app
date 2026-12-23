@@ -1,3 +1,4 @@
+import MenuEngineChumbulev
 import SwiftUI
 
 /// What a "+" opens: one page for a new task, repeatable task or habit, with a Task / Repeatable task / Habit slider under
@@ -47,10 +48,10 @@ struct NewItemScreen: View {
         .background { FocusAfterAppearance(focus: focus).frame(width: 0, height: 0) }
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                PageMoreMenu(search: { router.open(.search(.tasks)) }, accessibilityID: "taskPage.more", includeHistory: false) {
-                    Button(action: cancel) { Label("common.cancel", systemImage: icons[.close]) }
-                        .accessibilityIdentifier("taskPage.more.cancel")
-                }
+                PageMoreMenu(search: { router.open(.search(.tasks)) }, accessibilityID: "taskPage.more", includeHistory: false, extra: {
+                    [[MenuAction(title: L10n.string("common.cancel"), icon: AppMenuStyle.icon(icons[.close]),
+                                 accessibilityID: "taskPage.more.cancel", run: cancel)]]
+                })
             }
         }
         .navigationBarBackButtonHidden(current.nameProblem(model.nameProblem(in:)) != nil)

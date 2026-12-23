@@ -1,4 +1,5 @@
 import ListEngineChumbulev
+import MenuEngineChumbulev
 import SwiftUI
 
 /// One row of the review, as the list engine draws it: the name (grey once done), the chips that only show something
@@ -10,6 +11,7 @@ struct ReviewRow {
     let tokens: DesignTokens
     let icons: IconSet
     let chipOrder: [RowChipKind]
+    let displayScale: CGFloat
     /// Opens the exact date and time picker for the task of that name.
     let pickDue: (String) -> Void
 
@@ -56,7 +58,7 @@ struct ReviewRow {
         let context = model.context()
         let selected = QuickDue.selection(of: task.ownDue, context: context)
         var choices = QuickDue.allCases.map { chip in
-            ListChoice(id: "\(chip)", title: chip.title(in: context), isOn: selected == chip) {
+            MenuAction(title: chip.title(in: context), selection: { selected == chip }, run: {
                 Task {
                     if selected == chip {
                         await model.edit(task.name) { $0.clearingOwnDue() }
@@ -64,11 +66,11 @@ struct ReviewRow {
                         await model.setLocalDue(QuickDue.toggling(chip, due: task.ownDue, context: context), of: task.name)
                     }
                 }
-            }
+            })
         }
-        choices.append(ListChoice(id: "exact", title: L10n.string("review.due.exact"), isOn: task.ownDue != nil && selected == nil) {
+        choices.append(MenuAction(title: L10n.string("review.due.exact"), selection: { task.ownDue != nil && selected == nil }, run: {
             pickDue(task.name)
-        })
+        }))
         let look = RowChip.dateLook(for: task, context: context)
         let tint = tokens.uiColor(look == .pastDate ? .pastDateIcon : .systemBlue)
         return ListActionChip(id: "due", icon: .app(icons[.due]), color: ThemeColor(tint),
@@ -77,7 +79,7 @@ struct ReviewRow {
                               accessibilityValue: task.ownDue.map { DueText.format($0, context: context) },
                               onHold: { clearDate(of: task.name) },
                               holdLabel: task.ownDue == nil ? nil : L10n.string("taskPage.due.clear"),
-                              action: .menu(choices))
+                              action: .actionMenu(choices, selectionMode: .single))
     }
 
     private func clearDate(of name: String) {
@@ -87,12 +89,12 @@ struct ReviewRow {
     }
 
     private func status(_ task: TaskItem) -> ListActionChip {
-        ListActionChip(id: "status", icon: .app(icons[.status]), accessibilityLabel: L10n.string("taskPage.status"),
-                       accessibilityValue: StatusText.title(task.status),
-                       action: .menu(TaskStatus.reviewChoices.map { status in
-            ListChoice(id: "\(status)", title: StatusText.title(status), isOn: status == task.status) {
+        let choices = StatusMenuChoices(model: model, tokens: tokens, icons: icons, scale: displayScale)
+            .actions(current: task.status) { status in
                 Task { _ = await model.setStatus(status, of: task.name) }
             }
-        }))
+        return ListActionChip(id: "status", icon: .app(icons[.status]), accessibilityLabel: L10n.string("taskPage.status"),
+                              accessibilityValue: StatusText.title(task.status),
+                              action: .actionMenu(choices, selectionMode: .single))
     }
 }

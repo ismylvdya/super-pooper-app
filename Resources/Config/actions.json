@@ -121,7 +121,7 @@
     {
       "id": "openInObsidian",
       "title": "action.openInObsidian",
-      "icon": "arrow.up.forward.app",
+      "icon": "ObsidianMenu",
       "destructive": false,
       "haptic": "none"
     },
@@ -162,7 +162,7 @@
     {
       "id": "restoreFromArchive",
       "title": "action.restoreFromArchive",
-      "icon": "arrow.uturn.backward",
+      "icon": "arrow.turn.left.up",
       "destructive": false,
       "haptic": "light",
       "undo": "edits"
@@ -170,7 +170,7 @@
     {
       "id": "returnFromDone",
       "title": "action.returnFromDone",
-      "icon": "arrow.uturn.backward",
+      "icon": "arrow.turn.left.up",
       "destructive": false,
       "haptic": "light",
       "swipeTint": "accent"
@@ -178,7 +178,7 @@
     {
       "id": "restoreFromTrash",
       "title": "action.restoreFromTrash",
-      "icon": "arrow.uturn.backward",
+      "icon": "arrow.turn.left.up",
       "destructive": false,
       "haptic": "light",
       "swipeTint": "swipeNeutral"

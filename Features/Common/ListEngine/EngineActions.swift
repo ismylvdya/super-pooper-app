@@ -15,18 +15,19 @@ struct EngineActions {
 
     /// A row's menu: the frequent actions, then the rarer ones after a divider; what the row already is, greyed.
     func menu(_ menu: ActionMenu, for item: DayItem, isToday: Bool = true,
-              poolDay: LocalDate? = nil, shownDay: LocalDate? = nil) -> [ListAction] {
+              poolDay: LocalDate? = nil, shownDay: LocalDate? = nil,
+              excluding: Set<ActionID> = [], afterDivider: Set<ActionID> = []) -> [ListAction] {
         let entries = model.menuEntries(menu, for: item, isToday: isToday, poolDay: poolDay, shownDay: shownDay)
+            .filter { !excluding.contains($0.action.id) }
         let day = shownDay ?? poolDay ?? model.context().today
-        let frequent = entries.filter { !$0.isMore }, more = entries.filter(\.isMore)
+        let frequent = entries.filter { !$0.isMore && !afterDivider.contains($0.action.id) }
+        let more = entries.filter { $0.isMore || afterDivider.contains($0.action.id) }
         let marks = registry.menus[menu].habitMarks
         return (frequent + more).enumerated().map { index, entry in
             let action = entry.action
             let mark = marks ? HabitMarkIcon.icon(for: action.id) : nil
             let name = mark.map { icons[$0] } ?? action.icon
-            let scale = max(UITraitCollection.current.displayScale, 1)
-            let icon = TemplateGlyph.menuImage(name, extent: tokens.size(.menuIcon), scale: scale)
-                .map(ListIcon.rendered) ?? .app(name)
+            let icon = ListIcon.app(name)
             let opacity = mark == .habitMarkOpen ? tokens.opacity(.habitOpenRing) : 1
             let child: (() -> ListAction.Child)?
             if action.id == .setAmount, let range = item.task.habit.quantityTracking {
@@ -39,10 +40,9 @@ struct EngineActions {
                 child = nil
             }
             return ListAction(title: L10n.string(action.title), icon: icon, tone: tone(action),
-                              color: action.color == ColorToken.systemBlue.rawValue ? ThemeColor(tokens.uiColor(.systemBlue)) : nil,
-                              dividerBefore: entry.isMore && index == frequent.count && !frequent.isEmpty, isEnabled: !entry.isCurrent,
+                              color: ThemeColor(AppMenuStyle.tint(action, tokens: tokens)),
+                              dividerBefore: index == frequent.count && !frequent.isEmpty, isEnabled: !entry.isCurrent,
                               iconOpacity: opacity, child: child) {
-                Haptics.play(action.haptic)
                 perform(action, item.id)
             }
         }

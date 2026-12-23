@@ -63,7 +63,7 @@ struct ListsScreen: View {
         .searchOnTitleHold { router.open(.search(.tasks)) }
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                PageMoreMenu(search: { router.open(.search(.tasks)) }, accessibilityID: "lists.more")
+                PageMoreMenu(search: { router.open(.search(.tasks)) }, accessibilityID: "lists.more", includesSettings: true)
             }
         }
     }

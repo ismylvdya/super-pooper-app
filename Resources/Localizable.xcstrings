@@ -3510,6 +3510,17 @@
         }
       }
     },
+    "menu.appSettings": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "App Settings"
+          }
+        }
+      }
+    },
     "notification.event.body": {
       "extractionState": "manual",
       "localizations": {
@@ -6570,6 +6581,39 @@
           "stringUnit": {
             "state": "translated",
             "value": "Swipe right to restore a note or left to delete it permanently."
+          }
+        }
+      }
+    },
+    "trash.erase": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Erase Trash"
+          }
+        }
+      }
+    },
+    "trash.erase.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Erase Trash?"
+          }
+        }
+      }
+    },
+    "trash.erase.message": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This permanently deletes all items in Trash."
           }
         }
       }

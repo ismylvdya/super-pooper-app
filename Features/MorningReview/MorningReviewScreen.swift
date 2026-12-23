@@ -20,6 +20,7 @@ struct MorningReviewPage: View {
 /// groups as its sections, a last section for set-aside items, and a scrolling footer.
 struct MorningReviewList: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.displayScale) private var displayScale
     @Environment(Router.self) private var router
     @Environment(\.tokens) var tokens
     @Environment(\.icons) private var icons
@@ -43,10 +44,10 @@ struct MorningReviewList: View {
         let pool = DayPoolRows(plan: plan, daySections: model.sections(on: plan.today),
                                definitions: rules.pool.defaultSections, includesEmpty: true)
         let setAside = setAsideItems(today: plan.today)
-        let row = ReviewRow(model: model, tokens: tokens, icons: icons, chipOrder: chipOrder) { pickingDue = $0 }
+        let row = ReviewRow(model: model, tokens: tokens, icons: icons, chipOrder: chipOrder, displayScale: displayScale) { pickingDue = $0 }
         ReorderableList(sections: Binding(get: { sections(pool, setAside: setAside) },
                                           set: { moved($0, pool: pool, setAside: setAside, day: plan.today) }), look: "lists",
-                        actions: { engine.menu(.context(of: $0.task), for: $0, isToday: true) },
+                        actions: { engine.menu(.context(of: $0.task), for: $0, isToday: true, excluding: [.start]) },
                         traits: traits, swipes: { swipes(for: $0, setAside: setAside) },
                         onNest: { nested($0, $1) }, dropIn: dropIn, onDropIn: { newItemDropped($0, pool: pool, day: plan.today) },
                         features: .all.subtracting([.crossList, .renameSections]),
@@ -63,15 +64,7 @@ struct MorningReviewList: View {
                     Text("review.title").font(tokens.font(.navTitle))
                 }
                 ToolbarItem(placement: .topBarTrailing) {
-                    TimelineView(.everyMinute) { _ in
-                        PageMoreMenu(search: openSearch, accessibilityID: "review.more") {
-                            AvailabilityMenuButton(title: "review.simulateDayTurn", icon: .dayBoundary,
-                                                   isEnabled: model.canSimulateDayTurn) {
-                                await model.simulateDayTurn()
-                            }
-                            .accessibilityIdentifier("review.simulateDayTurn")
-                        }
-                    }
+                    PageMoreMenu(search: openSearch, accessibilityID: "review.more", includesSettings: true)
                 }
             }
     }

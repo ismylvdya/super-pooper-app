@@ -2,7 +2,7 @@ import SwiftUI
 
 /// Weeks of a habit as rows (Monday … Sunday), oldest on top. `onTap`/`menu` make past days markable;
 /// the long-press highlight is the mark's circle. The oldest row fades out when `fadesTop` is set (widgets).
-struct HabitGridView<Menu: View>: View {
+struct HabitGridView: View {
     @Environment(\.tokens) private var tokens
     let grid: HabitGrid
     let color: Color
@@ -12,7 +12,6 @@ struct HabitGridView<Menu: View>: View {
     var pickerDay: Binding<LocalDate?>?
     var picker: ((LocalDate) -> AnyView)?
     var customMenu: ((LocalDate, AnyView) -> AnyView)?
-    @ViewBuilder var menu: (LocalDate) -> Menu
 
     var body: some View {
         VStack(spacing: metrics.spacing) {
@@ -44,16 +43,10 @@ struct HabitGridView<Menu: View>: View {
             if let customMenu {
                 customMenu(day.date, AnyView(anchor))
             } else {
-                anchor.contextMenu { menu(day.date) }
+                anchor
             }
         } else {
             view
         }
-    }
-}
-
-extension HabitGridView where Menu == EmptyView {
-    init(grid: HabitGrid, color: Color, metrics: HabitDotMetrics, fadesTop: Bool = false) {
-        self.init(grid: grid, color: color, metrics: metrics, fadesTop: fadesTop, onTap: nil) { _ in EmptyView() }
     }
 }

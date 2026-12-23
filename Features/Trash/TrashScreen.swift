@@ -1,4 +1,5 @@
 import ListEngineChumbulev
+import MenuEngineChumbulev
 import SwiftUI
 
 /// A left swipe asks before deleting the note permanently. The context menu also offers Restore.
@@ -10,7 +11,19 @@ struct TrashScreen: View {
     @Environment(Router.self) private var router
     /// Shown as the search's results (`SearchPage`): the notes matching it, without the title and bar items.
     var searchQuery: String?
-    @State private var toDelete: TrashedNote?
+    @State private var confirmation: Confirmation?
+
+    private enum Confirmation {
+        case erase
+        case note(TrashedNote)
+
+        var title: LocalizedStringKey {
+            switch self {
+            case .erase: "trash.erase.title"
+            case .note: "trash.delete.title"
+            }
+        }
+    }
 
     var body: some View {
         let notes = model.trashedNotes.filter { SearchMatcher.matches($0.name, searchQuery ?? "") }
@@ -22,7 +35,12 @@ struct TrashScreen: View {
                 .searchOnTitleHold { router.open(.search(.trash)) }
                 .toolbar {
                     ToolbarItem(placement: .topBarTrailing) {
-                        PageMoreMenu(search: { router.open(.search(.trash)) }, accessibilityID: "trash.more")
+                        PageMoreMenu(search: { router.open(.search(.trash)) }, accessibilityID: "trash.more", includesSettings: true,
+                                     afterHistory: {
+                            [[MenuAction(title: L10n.string("trash.erase"), icon: AppMenuStyle.icon(icons[.trash]),
+                                         tint: tokens.uiColor(.destructive),
+                                         accessibilityID: "trash.more.erase", run: { confirmation = .erase })]]
+                        })
                     }
                 }
             } else {
@@ -30,12 +48,20 @@ struct TrashScreen: View {
             }
         }
         .task { await model.refreshTrash() }
-        .alert("trash.delete.title", isPresented: Binding(presenting: $toDelete),
-               presenting: toDelete) { note in
-            Button("trash.delete", role: .destructive) { Task { await model.deletePermanently(note) } }
+        .alert(confirmation?.title ?? "trash.delete.title", isPresented: Binding(presenting: $confirmation),
+               presenting: confirmation) { selected in
+            switch selected {
+            case .erase:
+                Button("trash.erase", role: .destructive) { Task { await model.eraseTrash() } }
+            case .note(let note):
+                Button("trash.delete", role: .destructive) { Task { await model.deletePermanently(note) } }
+            }
             Button("common.cancel", role: .cancel) {}
-        } message: { note in
-            Text(L10n.format("trash.delete.message", note.name))
+        } message: { selected in
+            switch selected {
+            case .erase: Text("trash.erase.message")
+            case .note(let note): Text(L10n.format("trash.delete.message", note.name))
+            }
         }
     }
 
@@ -56,11 +82,10 @@ struct TrashScreen: View {
         let restore = registry.definition(.restoreFromTrash)
         return [
             ListAction(title: L10n.string("trash.restore"), icon: .app(restore.icon)) {
-                Haptics.play(restore.haptic)
                 Task { await model.restore(note) }
             },
             ListAction(title: L10n.string("trash.delete"), icon: .app(icons[.trash]), tone: .destructive) {
-                toDelete = note
+                confirmation = .note(note)
             },
         ]
     }
@@ -68,7 +93,7 @@ struct TrashScreen: View {
     private func swipes(_ note: TrashedNote) -> ListSwipes {
         ListSwipes(trailing: ListSwipe(title: L10n.string("trash.delete"), icon: .app(icons[.trash]),
                                       color: ThemeColor(tokens.uiColor(.destructive))) {
-            toDelete = note
+            confirmation = .note(note)
         })
     }
 }

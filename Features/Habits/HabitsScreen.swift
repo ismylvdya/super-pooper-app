@@ -19,7 +19,7 @@ struct HabitsScreen: View {
         let today = model.context().today
         EnginePageScaffold(title: L10n.string("tab.habits"), isNested: false) { header, onScroll in
             ReorderableList(sections: Binding(get: { sections(today: today) }, set: moved), look: "lists",
-                            actions: { engine(today: today).menu(.habitDay, for: $0) },
+                            actions: { engine(today: today).menu(.habitDay, for: $0, afterDivider: [.skipToday]) },
                             features: [.carry, .menu, .haptics, .autoscroll, .dim, .scrollIndicator, .wrapTitles], onTap: { router.open(.task($0.id)) },
                             onRefresh: { await model.sync() },
                             onScroll: onScroll, header: header, footer: model.habits.isEmpty ? AnyView(empty) : nil) { item in
@@ -31,7 +31,7 @@ struct HabitsScreen: View {
         .searchOnTitleHold { router.open(.search(.habits)) }
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
-                PageMoreMenu(search: { router.open(.search(.habits)) }, accessibilityID: "habits.more")
+                PageMoreMenu(search: { router.open(.search(.habits)) }, accessibilityID: "habits.more", includesSettings: true)
             }
         }
     }

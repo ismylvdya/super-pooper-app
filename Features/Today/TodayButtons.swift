@@ -70,7 +70,7 @@ struct TodayButtons: View {
             .accessibilityValue(badge.map { Text("problems.badge \($0)") } ?? Text(verbatim: ""))
             .accessibilityIdentifier("today.lists")
         case .more:
-            PageMoreMenu(search: { router.open(.search(.tasksAndEvents)) }, accessibilityID: "today.more")
+            PageMoreMenu(search: { router.open(.search(.tasksAndEvents)) }, accessibilityID: "today.more", includesSettings: true)
         }
     }
 }

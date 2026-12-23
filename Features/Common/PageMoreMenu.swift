@@ -1,37 +1,41 @@
+import MenuEngineChumbulev
 import SwiftUI
 
-/// The bar's "…" of every page that has a search: Search first, then the page's own things, then Undo and Redo of the
-/// latest action. The search also opens on a hold of the bar's title (`searchOnTitleHold`), which the page sets with the
-/// same action.
-struct PageMoreMenu<Extra: View>: View {
+struct PageMoreMenu: View {
     @Environment(AppModel.self) private var model
+    @Environment(Router.self) private var router
     @Environment(\.icons) private var icons
     let search: () -> Void
     var accessibilityID = "page.more"
     var includeHistory = true
-    @ViewBuilder let extra: () -> Extra
+    var includesSettings = false
+    var extra: () -> [[MenuAction]] = { [] }
+    var afterHistory: () -> [[MenuAction]] = { [] }
 
     var body: some View {
         MoreMenu(accessibilityID: accessibilityID) {
-            Section {
-                Button(action: search) { Label("search.title", systemImage: icons[.search]) }
-                    .accessibilityIdentifier("\(accessibilityID).search")
-            }
-            extra()
+            var groups = [[MenuAction(title: L10n.string("search.title"), icon: AppMenuStyle.icon(icons[.search]),
+                                      accessibilityID: "\(accessibilityID).search", run: search)]]
+            groups += extra()
             if includeHistory {
-                Section {
-                    AvailabilityMenuButton(title: "common.undo", icon: .undo, isEnabled: model.canUndo) { await model.undoLast() }
-                        .accessibilityIdentifier("\(accessibilityID).undo")
-                    AvailabilityMenuButton(title: "common.redo", icon: .redo, isEnabled: model.canRedo) { await model.redoLast() }
-                        .accessibilityIdentifier("\(accessibilityID).redo")
-                }
+                groups.append([
+                    MenuAction(title: L10n.string("common.undo"), icon: AppMenuStyle.icon(icons[.undo]),
+                               isEnabled: model.canUndo, accessibilityID: "\(accessibilityID).undo", run: {
+                        Task { await model.undoLast() }
+                    }),
+                    MenuAction(title: L10n.string("common.redo"), icon: AppMenuStyle.icon(icons[.redo]),
+                               isEnabled: model.canRedo, accessibilityID: "\(accessibilityID).redo", run: {
+                        Task { await model.redoLast() }
+                    }),
+                ])
             }
+            groups += afterHistory()
+            if includesSettings {
+                let symbol = model.tabBarSymbols.symbol(of: .settings, isSelected: false)
+                groups.append([MenuAction(title: L10n.string("menu.appSettings"), icon: AppMenuStyle.icon(symbol),
+                                          accessibilityID: "\(accessibilityID).settings", run: { router.show(.settings) })])
+            }
+            return AppMenuStyle.sections(groups)
         }
-    }
-}
-
-extension PageMoreMenu where Extra == EmptyView {
-    init(search: @escaping () -> Void, accessibilityID: String = "page.more") {
-        self.init(search: search, accessibilityID: accessibilityID) { EmptyView() }
     }
 }

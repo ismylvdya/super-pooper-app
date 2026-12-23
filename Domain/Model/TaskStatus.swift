@@ -14,8 +14,6 @@ enum TaskStatus: Hashable, Codable, Sendable {
     static let open: [TaskStatus] = [.thisWeek, .halfYear, .someday]
     /// The lists a task's page offers. The archive has its own action.
     static let known: [TaskStatus] = [.thisWeek, .halfYear, .someday, .done]
-    /// Where the review moves a task: a planning level or the archive (done is a check-off, not a move).
-    static let reviewChoices: [TaskStatus] = open + [.archived]
 
     var isCompleted: Bool { self == .done || self == .archived }
 
