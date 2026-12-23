@@ -34,14 +34,14 @@ check "date chip → due with a time, no time zone" "grep -q '^due: [0-9-]*T[0-9
 check "subtask dragged → its place in subtask_order"  "grep -qF '\"subtask_order\":' \"$TASKS/Шаг один.md\""
 MANAGER="$VAULT/Task Manager"
 ACTIVE="$MANAGER/delishki.md"
-check "swipe left in a list → moved to Trash.md" \
-  "grep -qF -- 'Разобрать почту' \"$MANAGER/Trash.md\" && ! grep -qF -- 'Разобрать почту' \"$ACTIVE\""
+check "swipe left in a list → moved to trash.md" \
+  "grep -qF -- 'Разобрать почту' \"$MANAGER/trash.md\" && ! grep -qF -- 'Разобрать почту' \"$ACTIVE\""
 check "Return from Done via menu → open task" \
-  "grep -qF -- '- [ ] Купить молоко' \"$ACTIVE\" && ! grep -qF -- 'Купить молоко' \"$MANAGER/Done.md\""
-check "swipe left in Archive → moved to Trash.md" \
-  "grep -qF -- 'Архивная задача' \"$MANAGER/Trash.md\" && ! grep -qF -- 'Архивная задача' \"$ACTIVE\""
+  "grep -qF -- '- [ ] Купить молоко' \"$ACTIVE\" && ! grep -qF -- 'Купить молоко' \"$MANAGER/done.md\""
+check "swipe left in Archive → moved to trash.md" \
+  "grep -qF -- 'Архивная задача' \"$MANAGER/trash.md\" && ! grep -qF -- 'Архивная задача' \"$ACTIVE\""
 check "swipe right in Trash → back in active tasks" \
-  "grep -qF -- '- [ ] Связь на несуществующую' \"$ACTIVE\" && ! grep -qF -- 'Связь на несуществующую' \"$MANAGER/Trash.md\""
+  "grep -qF -- '- [ ] Связь на несуществующую' \"$ACTIVE\" && ! grep -qF -- 'Связь на несуществующую' \"$MANAGER/trash.md\""
 check "habit block dragged to the pool and back → its note keeps its time" "grep -q '^due: .*T14:00$' \"$TASKS/Прогулка 🚶.md\" && ! grep -q 'reminder_times' \"$TASKS/Прогулка 🚶.md\" && ! grep -q \"^date_modified: $TODAY\" \"$TASKS/Прогулка 🚶.md\""
 check "Start then Not started (pool menu) → this_week again" "grep -q '^status: this_week' \"$TASKS/Найти отвёртку.md\""
 check "unknown keys and body untouched"              "grep -q '^  nested: значение' \"$TASKS/Длинная заметка с незнакомыми ключами.md\""

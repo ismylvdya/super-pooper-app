@@ -126,6 +126,7 @@ actor TaskFileStore: TaskStore {
                 guard fileSystem.isMoved(legacy, to: url) else { throw TaskStoreError.notConfirmed(format.file) }
             }
         }
+        try await migrateArchiveNames(root: root)
         let text = try existingText(at: url)
         var source: [URL: String] = [:]
         source[url] = text
@@ -182,6 +183,40 @@ actor TaskFileStore: TaskStore {
         snapshot.original = snapshot.document
         snapshot.indexNames()
         return snapshot
+    }
+
+    func oldArchiveURL(for url: URL) -> URL {
+        let name = url.lastPathComponent
+        return url.deletingLastPathComponent().appendingPathComponent(name.prefix(1).uppercased() + name.dropFirst())
+    }
+
+    private func migrateArchiveNames(root: URL) async throws {
+        let folder = fileURL(root: root).deletingLastPathComponent()
+        let names = Set(try fileSystem.contents(of: folder).map(\.lastPathComponent))
+        let moves = try separateFiles(root: root).compactMap { _, target -> (URL, URL)? in
+            let old = oldArchiveURL(for: target)
+            let name = old.lastPathComponent
+            guard name != target.lastPathComponent,
+                  names.contains(name) || names.contains("." + name + ".icloud") else { return nil }
+            guard !names.contains(target.lastPathComponent), !names.contains("." + target.lastPathComponent + ".icloud") else {
+                throw TaskStoreError.concurrentEdit(target.lastPathComponent)
+            }
+            return (old, target)
+        }
+        for (old, target) in moves {
+            try await ensureDownloaded(old)
+            guard !ubiquity.hasConflicts(old) else { throw TaskStoreError.versionConflict(old.lastPathComponent) }
+            guard ubiquity.isCurrent(old) else { throw TaskStoreError.notDownloaded(old.lastPathComponent) }
+            let fresh = Set(try fileSystem.contents(of: folder).map(\.lastPathComponent))
+            if fresh.contains(target.lastPathComponent), !fresh.contains(old.lastPathComponent) { continue }
+            guard fresh.contains(old.lastPathComponent), !fresh.contains(target.lastPathComponent),
+                  !fresh.contains("." + target.lastPathComponent + ".icloud") else {
+                throw TaskStoreError.concurrentEdit(target.lastPathComponent)
+            }
+            try fileSystem.move(old, to: target)
+            let written = try fileSystem.contents(of: folder).map(\.lastPathComponent)
+            guard written.contains(target.lastPathComponent) else { throw TaskStoreError.notConfirmed(target.lastPathComponent) }
+        }
     }
 
     private func existingText(at url: URL) throws -> String? {

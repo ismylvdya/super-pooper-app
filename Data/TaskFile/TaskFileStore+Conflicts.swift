@@ -127,7 +127,8 @@ extension TaskFileStore: VersionConflictResolving {
     private func conflictURL(_ name: String, root: URL) throws -> URL {
         let active = fileURL(root: root)
         let legacy = active.deletingLastPathComponent().appendingPathComponent(format.legacyFile)
-        let files = [active, legacy] + separateFiles(root: root).map(\.1)
+        let archives = separateFiles(root: root).map(\.1)
+        let files = [active, legacy] + archives + archives.map(oldArchiveURL(for:))
         if let file = files.first(where: { $0.lastPathComponent == name }) { return file }
         guard name == (name as NSString).lastPathComponent, name.hasSuffix(".json") else {
             throw TaskStoreError.fileMissing(name)

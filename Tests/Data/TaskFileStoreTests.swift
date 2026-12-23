@@ -60,6 +60,27 @@ struct TaskFileStoreTests {
     }
 
 
+    @Test func libraryFilesMigrateToLowercaseWithoutLosingTasks() async throws {
+        let repository = store()
+        try write("## Next actions\n- [ ] Current\n")
+        let folder = file.deletingLastPathComponent()
+        for (name, text) in [
+            ("Done.md", "## Done\n- [x] Finished ✅ 2026-10-20\n"),
+            ("Archive.md", "## Archive\n- [ ] Filed away\n"),
+            ("Trash.md", "## Trash\n- [ ] Deleted\n"),
+        ] {
+            try Data(text.utf8).write(to: folder.appendingPathComponent(name))
+        }
+
+        _ = try await repository.load()
+        let names = Set(try FileManager.default.contentsOfDirectory(atPath: folder.path))
+        #expect(names.isSuperset(of: ["done.md", "archive.md", "trash.md"]))
+        #expect(names.isDisjoint(with: ["Done.md", "Archive.md", "Trash.md"]))
+        #expect(try await repository.filedTasks().map(\.name) == ["Finished"])
+        #expect(try await repository.notes().map(\.name) == ["Deleted"])
+        #expect(try String(contentsOf: archiveFile, encoding: .utf8).contains("Filed away"))
+    }
+
     @Test func plainSyncLeavesManualMarkdownBytesAlone() async throws {
         let repository = store()
         try write("## Next actions\n- [ ] Original\n")
@@ -254,7 +275,7 @@ struct TaskFileStoreTests {
         #expect(try await repository.text(of: task) == "From Obsidian")
     }
 
-    private let archiveLinks = "%% SuperPooper index %%\n## [[Done]]  \n## [[Archive]]  \n## [[Trash]]  \n%% End SuperPooper index %%\n"
+    private let archiveLinks = "%% SuperPooper index %%\n## [[done]]  \n## [[archive]]  \n## [[trash]]  \n%% End SuperPooper index %%\n"
 
     @Test func syncReplacesTheOldTreeAndKeepsOneFooter() async throws {
         let store = store()
