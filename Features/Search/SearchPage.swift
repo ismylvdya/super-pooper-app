@@ -120,7 +120,7 @@ private struct SearchBarField: View {
         .padding(.horizontal, tokens.space(.searchFieldInset))
         .frame(maxHeight: .infinity)
         // Glass, as the bar's buttons beside it and the banners.
-        .systemLook(.floatingCapsule)
+        .systemLook(.barCapsule)
     }
 }
 

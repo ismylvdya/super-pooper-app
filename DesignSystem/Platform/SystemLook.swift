@@ -9,8 +9,6 @@ enum SystemLook {
     case barCapsule
     /// The app's own "+" bubble beside the tab bar, round as the system's search tab.
     case newItemBubble
-    /// A capsule floating over a list, not a control (the pool's "+N more").
-    case floatingCapsule
     /// A banner's card over the screen.
     case bannerCard
     /// A scroll view whose `edges` lie under a system bar (the tab bar upright): from iOS 26 the system's scroll edge

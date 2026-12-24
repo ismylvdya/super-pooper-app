@@ -15,8 +15,6 @@ struct LiquidGlassLook: ViewModifier {
         case .newItemBubble:
             // Not interactive: that glass takes the touch for itself, and a swipe from the "+" must move it at once.
             content.glassEffect(.regular, in: Circle())
-        case .floatingCapsule:
-            content.glassEffect(.regular, in: Capsule())
         case .bannerCard:
             content.glassEffect(.regular, in: RoundedRectangle(cornerRadius: tokens.bannerPlacement.radius, style: .continuous))
         case .scrollUnderBars(let edges):
