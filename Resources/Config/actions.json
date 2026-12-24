@@ -328,6 +328,7 @@
       ]
     },
     "habitPage": {
+      "habitMarks": true,
       "groups": [
         ["openInObsidian"],
         ["partial", "done", "twice"],

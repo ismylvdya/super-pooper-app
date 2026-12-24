@@ -15,6 +15,12 @@ struct ConfigTests {
     @Test func habitMenusUseExplicitMarks() {
         #expect(TestConfig.actions.menus[.habitPage].groups[1] == [.partial, .done, .twice])
         #expect(TestConfig.actions.menus[.taskPage].groups[1] == [.start, .done])
+        for menu in [ActionMenu.habitPage, .habitsRow, .habitContext, .habitQuantityContext, .habitDay] {
+            #expect(TestConfig.actions.menus[menu].habitMarks, "\(menu) uses habit glyphs")
+        }
+        for menu in [ActionMenu.taskPage, .taskContext] {
+            #expect(!TestConfig.actions.menus[menu].habitMarks, "\(menu) uses task glyphs")
+        }
         #expect(TestConfig.actions.menus[.habitDay].actions == [.setAmount, .unmark, .partial, .done, .twice, .skipToday])
         #expect(TestConfig.actions.menus[.habitsRow].frequent == [.unmark, .partial, .done, .twice])
         #expect(TestConfig.actions.menus[.habitsRow].more.isEmpty)
