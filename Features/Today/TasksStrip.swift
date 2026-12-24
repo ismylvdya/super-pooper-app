@@ -58,13 +58,9 @@ struct TasksStrip: View {
     private func block(_ id: TodayBlockID) -> some View {
         let reachesBottom = layout.axis == .horizontal || layout.blocks.last?.block == id
         let isPool = id == .pool
-        let drivesNavigationBar = isPool && !isLandscape && pager.isPageStationary
-            && pages.indices.contains(pager.page) && pages[pager.page] == .block(.pool)
         return TodayBlock(id: id, plan: plan, handler: handler, bottomInset: reachesBottom ? bottomInset : 0,
-                          barEdges: barEdges(reachesBottom: reachesBottom),
-                          poolTopInset: isPool ? uprightTopInset : 0, poolDrivesNavigationBar: drivesNavigationBar)
+                          barEdges: barEdges(reachesBottom: reachesBottom), topInset: uprightTopInset)
             .daySlide(pager.daySlide, fade: fade, extendsToViewport: isPool && !isLandscape)
-            .padding(.top, isPool ? 0 : uprightTopInset)
     }
 
     /// Upright, the system tab bar lies over the bottom of a page that reaches the screen's bottom.

@@ -55,6 +55,8 @@ struct TodayScreen: View {
         .onGeometryChange(for: EdgeInsets.self) { $0.safeAreaInsets } action: { safeArea = $0 }
         // Upright, the system bar; lying sideways the buttons stand in their own column along the physical top.
         .toolbar(isLandscape ? .hidden : .visible, for: .navigationBar)
+        .toolbarBackground(.bar, for: .navigationBar)
+        .toolbarBackgroundVisibility(.visible, for: .navigationBar)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             if !isLandscape {
@@ -178,7 +180,7 @@ struct TodayScreen: View {
         let previouslyReached = pager.reachedBacklog
         switch edge {
         case .unopenedLeadingPage:
-            pager.animatePages(tokens.animation) { pager.openNextBacklog(count: model.backlogLists.count) }
+            withAnimation(tokens.animation) { pager.openNextBacklog(count: model.backlogLists.count) }
         case .page(let index):
             turn(to: index)
         }

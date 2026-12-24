@@ -20,8 +20,6 @@ final class TodayPager {
     /// How far the first page is pulled right to open the next backlog page (the finger's way, resisted).
     private(set) var sidePull: CGFloat = 0
     private var arming = PullArming()
-    private var pageTransition: UUID?
-    var isPageStationary: Bool { pageDrag == 0 && sidePull == 0 && pageTransition == nil }
     /// The pull has gone far enough: letting go opens the next backlog page.
     var isPullArmed: Bool { arming.isArmed }
     /// The day shown: 0 today, 1 tomorrow, -1 yesterday.
@@ -36,7 +34,7 @@ final class TodayPager {
     /// Turns to a page of `pageCount` (1 without pages: nothing to turn to).
     func turn(to newPage: Int, pageCount: Int, animation: Animation) {
         guard newPage != page, (0..<pageCount).contains(newPage) else { return }
-        animatePages(animation) {
+        withAnimation(animation) {
             page = newPage
             pageDrag = 0
             // A list reached otherwise (its edge tapped, a task dragged there) is reached.
@@ -138,7 +136,7 @@ final class TodayPager {
         swipeAxis = nil
         if sidePull > 0 {
             let opens = arming.release() && canPullOpen(backlogCount: backlogCount)
-            animatePages(.interpolatingSpring(duration: duration, bounce: 0)) {
+            withAnimation(.interpolatingSpring(duration: duration, bounce: 0)) {
                 if opens {
                     // All the lists stand left of the pool from the first pull on; this one is now within a swipe.
                     openNextBacklog(count: backlogCount)
@@ -152,8 +150,8 @@ final class TodayPager {
                                          containerWidth: containerWidth, gestures: gestures)
         if isSwipe, let target = TodaySwipe.page(forward: translation.width < 0, page: page, pageCount: pageCount) {
             finish(to: target, speed: velocity.width, containerWidth: containerWidth, duration: duration)
-        } else if pageDrag != 0 {
-            animatePages(.easeInOut(duration: duration)) { pageDrag = 0 }
+        } else {
+            withAnimation(.easeInOut(duration: duration)) { pageDrag = 0 }
         }
         return false
     }
@@ -162,17 +160,9 @@ final class TodayPager {
     private func finish(to target: Int, speed: CGFloat, containerWidth: CGFloat, duration: Double) {
         let remaining = max(Double(containerWidth - abs(pageDrag)), 0)
         let velocity = TodaySwipe.initialVelocity(speed: Double(speed), remaining: remaining)
-        animatePages(.interpolatingSpring(duration: duration, bounce: 0, initialVelocity: velocity)) {
+        withAnimation(.interpolatingSpring(duration: duration, bounce: 0, initialVelocity: velocity)) {
             page = target
             pageDrag = 0
-        }
-    }
-
-    func animatePages(_ animation: Animation, _ update: () -> Void) {
-        let transition = UUID()
-        pageTransition = transition
-        withAnimation(animation, completionCriteria: .removed, update) {
-            if self.pageTransition == transition { self.pageTransition = nil }
         }
     }
 
@@ -193,7 +183,7 @@ final class TodayPager {
         let reached = forgetsBacklog ? freeLists : reachedBacklog
         let home = opened + poolBlock
         guard dayOffset != 0 || page != home || pageDrag != 0 || opened != openedBacklog else { return }
-        animatePages(animation) {
+        withAnimation(animation) {
             dayOffset = 0
             openedBacklog = opened
             reachedBacklog = reached
