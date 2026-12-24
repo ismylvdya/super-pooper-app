@@ -41,7 +41,7 @@ struct EngineActions {
             let row = ListAction(title: L10n.string(action.title), icon: icon, tone: tone(action),
                                  color: ThemeColor(AppMenuStyle.tint(action, tokens: tokens)),
                                  dividerBefore: index == frequent.count && !frequent.isEmpty, isEnabled: !entry.isCurrent,
-                                 iconOpacity: opacity, child: child) {
+                                 iconOpacity: opacity, iconHeight: AppMenuStyle.iconHeight(for: action.id, tokens: tokens), child: child) {
                 perform(action, item.id)
             }
             if let next = following[action.id] { return [row, next] }

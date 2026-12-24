@@ -25,6 +25,7 @@ struct ActionMenuButton: View {
                     let action = entry.action
                     let mark = registry.menus[menu].habitMarks ? HabitMarkIcon.icon(for: action.id) : nil
                     return MenuAction(title: L10n.string(action.title), icon: AppMenuStyle.icon(mark.map { icons[$0] } ?? action.icon),
+                                      iconHeight: AppMenuStyle.iconHeight(for: action.id, tokens: tokens),
                                       tint: AppMenuStyle.tint(action, tokens: tokens), isEnabled: !entry.isCurrent,
                                       accessibilityID: "action.\(action.id.rawValue)", child: quantityMenu(for: action.id),
                                       run: { perform(action) })

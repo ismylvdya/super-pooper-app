@@ -20,8 +20,9 @@ struct ActionLabel: View {
             if let tint { Text(LocalizedStringKey(title ?? action.title)).foregroundStyle(Color(uiColor: tint)) } else { Text(LocalizedStringKey(title ?? action.title)) }
         } icon: {
             let name = markIcon.map { icons[$0] } ?? action.icon
-            if let image = TemplateGlyph.menuImage(name, extent: tokens.size(.menuIcon), scale: scale,
-                                                  preservesAssetBounds: name == icons[.started]) {
+            let heightScale = tokens.menuIconScale(for: action.id)
+            if let image = TemplateGlyph.menuImage(name, extent: tokens.size(.menuIcon) * (heightScale ?? 1), scale: scale,
+                                                  preservesAssetBounds: heightScale != nil) {
                 Image(uiImage: styled(image, tint: tint))
             }
         }
@@ -33,5 +34,14 @@ struct ActionLabel: View {
             return image.withTintColor(muted, renderingMode: .alwaysOriginal)
         }
         return tint.map { image.withTintColor($0, renderingMode: .alwaysOriginal) } ?? image
+    }
+}
+
+extension DesignTokens {
+    func menuIconScale(for action: ActionID) -> CGFloat? {
+        switch action {
+        case .start, .partial: ratio(.menuStartedGlyph)
+        default: nil
+        }
     }
 }

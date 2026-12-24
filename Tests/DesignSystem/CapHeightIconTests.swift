@@ -21,14 +21,20 @@ struct CapHeightIconTests {
         }
     }
 
-    @Test func theStartedCircleKeepsItsInsetInSystemMenus() throws {
+    @Test func theStartedCircleUsesASeparateSizeInMenus() throws {
         let extent: CGFloat = 20
         let icons = TestConfig.decode(IconSet.self, "icons.json")
-        let icon = try #require(TemplateGlyph.menuImage(icons[.started], extent: extent, scale: scale,
+        let sizeScale = try #require(TestConfig.tokens.menuIconScale(for: .partial))
+        #expect(TestConfig.tokens.menuIconScale(for: .start) == sizeScale)
+        #expect(TestConfig.tokens.menuIconScale(for: .done) == nil)
+
+        let glyph = try #require(TemplateGlyph.asset(icons[.started]))
+        let originalInk = InkBounds.of(glyph, scale: scale)
+        #expect(abs(originalInk.height - glyph.size.height) <= 1 / scale)
+
+        let icon = try #require(TemplateGlyph.menuImage(icons[.started], extent: extent * sizeScale, scale: scale,
                                                        preservesAssetBounds: true))
-        #expect(abs(icon.size.height - extent) <= 1 / scale)
         let ink = InkBounds.of(icon, scale: scale)
-        #expect(abs(ink.height - extent * 0.9) <= 1 / scale)
-        #expect(abs(ink.midY - extent / 2) <= 1 / scale)
+        #expect(abs(ink.height - extent * sizeScale) <= 1 / scale)
     }
 }

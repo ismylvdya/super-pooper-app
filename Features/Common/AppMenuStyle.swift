@@ -7,6 +7,10 @@ enum AppMenuStyle {
         UIImage(systemName: name) ?? TemplateGlyph.asset(name)
     }
 
+    static func iconHeight(for action: ActionID, tokens: DesignTokens) -> CGFloat? {
+        tokens.menuIconScale(for: action).map { MenuAppearance.Metrics().iconHeight * $0 }
+    }
+
     static func tint(_ action: ActionDefinition, tokens: DesignTokens) -> UIColor {
         switch action.id {
         case .done, .start, .partial, .twice:
