@@ -14,10 +14,21 @@ struct CapHeightIconTests {
     @Test func contextMenuFitsHabitAssetsAndSymbolsToTheSameExtent() throws {
         let extent: CGFloat = 18
         let icons = TestConfig.decode(IconSet.self, "icons.json")
-        for name in [icons[.started], icons[.habitMarkDone], "forward.end", "number", "trash"] {
+        for name in [icons[.habitMarkDone], "forward.end", "number", "trash"] {
             let icon = try #require(TemplateGlyph.menuImage(name, extent: extent, scale: scale))
             let ink = InkBounds.of(icon, scale: scale)
             #expect(abs(max(ink.width, ink.height) - extent) <= 1 / scale)
         }
+    }
+
+    @Test func theStartedCircleKeepsItsInsetInSystemMenus() throws {
+        let extent: CGFloat = 20
+        let icons = TestConfig.decode(IconSet.self, "icons.json")
+        let icon = try #require(TemplateGlyph.menuImage(icons[.started], extent: extent, scale: scale,
+                                                       preservesAssetBounds: true))
+        #expect(abs(icon.size.height - extent) <= 1 / scale)
+        let ink = InkBounds.of(icon, scale: scale)
+        #expect(abs(ink.height - extent * 0.9) <= 1 / scale)
+        #expect(abs(ink.midY - extent / 2) <= 1 / scale)
     }
 }

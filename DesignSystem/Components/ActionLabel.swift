@@ -20,7 +20,8 @@ struct ActionLabel: View {
             if let tint { Text(LocalizedStringKey(title ?? action.title)).foregroundStyle(Color(uiColor: tint)) } else { Text(LocalizedStringKey(title ?? action.title)) }
         } icon: {
             let name = markIcon.map { icons[$0] } ?? action.icon
-            if let image = TemplateGlyph.menuImage(name, extent: tokens.size(.menuIcon), scale: scale) {
+            if let image = TemplateGlyph.menuImage(name, extent: tokens.size(.menuIcon), scale: scale,
+                                                  preservesAssetBounds: name == icons[.started]) {
                 Image(uiImage: styled(image, tint: tint))
             }
         }

@@ -30,9 +30,9 @@ enum TemplateGlyph {
     }
 
     /// A menu glyph's visible drawing fits in the same square for assets and SF Symbols.
-    static func menuImage(_ name: String, extent: CGFloat, scale: CGFloat) -> UIImage? {
+    static func menuImage(_ name: String, extent: CGFloat, scale: CGFloat, preservesAssetBounds: Bool = false) -> UIImage? {
         if let glyph = asset(name) {
-            return trimmed(glyph, key: name, extent: extent, along: nil, scale: scale)
+            return trimmed(glyph, key: name, extent: extent, along: nil, scale: scale, preservesBounds: preservesAssetBounds)
         }
         guard let glyph = UIImage(systemName: name, withConfiguration: UIImage.SymbolConfiguration(pointSize: extent)) else { return nil }
         return trimmed(glyph, key: "symbol:\(name)|\(extent)", extent: extent, along: nil, scale: scale)
@@ -46,23 +46,24 @@ enum TemplateGlyph {
         return ink
     }
 
-    private static func trimmed(_ glyph: UIImage, key name: String, extent: CGFloat, along axis: Axis?, scale: CGFloat) -> UIImage? {
-        let ink = ink(of: glyph, key: name, scale: scale)
-        guard ink.width > 0, ink.height > 0 else { return nil }
-        let key = "\(name)|\(extent)|\(String(describing: axis))|\(scale)"
+    private static func trimmed(_ glyph: UIImage, key name: String, extent: CGFloat, along axis: Axis?, scale: CGFloat,
+                                preservesBounds: Bool = false) -> UIImage? {
+        let bounds = preservesBounds ? CGRect(origin: .zero, size: glyph.size) : ink(of: glyph, key: name, scale: scale)
+        guard bounds.width > 0, bounds.height > 0 else { return nil }
+        let key = "\(name)|\(extent)|\(String(describing: axis))|\(scale)|\(preservesBounds)"
         if let cached = drawn[key] { return cached }
         let dimension: CGFloat
         switch axis {
-        case .vertical: dimension = ink.height
-        case .horizontal: dimension = ink.width
-        case nil: dimension = max(ink.width, ink.height)
+        case .vertical: dimension = bounds.height
+        case .horizontal: dimension = bounds.width
+        case nil: dimension = max(bounds.width, bounds.height)
         }
         let factor = extent / dimension
         let format = UIGraphicsImageRendererFormat.preferred()
         format.scale = scale
-        let size = CGSize(width: ink.width * factor, height: ink.height * factor)
+        let size = CGSize(width: bounds.width * factor, height: bounds.height * factor)
         let image = UIGraphicsImageRenderer(size: size, format: format).image { _ in
-            glyph.draw(in: CGRect(x: -ink.minX * factor, y: -ink.minY * factor,
+            glyph.draw(in: CGRect(x: -bounds.minX * factor, y: -bounds.minY * factor,
                                   width: glyph.size.width * factor, height: glyph.size.height * factor))
         }
         .withRenderingMode(.alwaysTemplate)
