@@ -11,12 +11,13 @@ struct HabitDayCell: View {
     let cell: HabitCell
     let color: Color
     let metrics: HabitDotMetrics
+    var isLiftPreview = false
 
     var body: some View {
         let dot = metrics.dot
         ZStack {
             if let surface, let outline = metrics.outline(of: cell) {
-                Circle().fill(surface).frame(width: outline, height: outline)
+                Circle().inset(by: backingInset).fill(surface).frame(width: outline, height: outline)
             }
             switch cell {
             case .future:
@@ -47,6 +48,15 @@ struct HabitDayCell: View {
             }
         }
         .frame(width: metrics.cell, height: metrics.cell)
+    }
+
+    /// Keep the preview's plate under the stroke so its antialiased edge cannot leave a bright outline.
+    private var backingInset: CGFloat {
+        guard isLiftPreview else { return 0 }
+        switch cell {
+        case .open, .missed, .notScheduled: return metrics.ring / 2
+        default: return 0
+        }
     }
 
     /// The ring of a day not done, or done partly, stands back (`opacity.habitOpenRing`).

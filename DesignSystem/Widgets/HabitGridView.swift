@@ -33,7 +33,8 @@ struct HabitGridView: View {
                 .accessibilityLabel(Text(verbatim: day.date.isoString))
                 .accessibilityAddTraits(.isButton)
             dayInteraction(day.date, AnyView(anchor), inset) {
-                let renderer = ImageRenderer(content: view.frame(width: outline, height: outline)
+                let preview = HabitDayCell(cell: day.cell, color: color, metrics: metrics, isLiftPreview: true)
+                let renderer = ImageRenderer(content: preview.frame(width: outline, height: outline)
                     .environment(\.self, environment))
                 renderer.scale = environment.displayScale
                 return renderer.uiImage
