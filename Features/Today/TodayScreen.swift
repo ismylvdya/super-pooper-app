@@ -178,7 +178,7 @@ struct TodayScreen: View {
         let previouslyReached = pager.reachedBacklog
         switch edge {
         case .unopenedLeadingPage:
-            withAnimation(tokens.animation) { pager.openNextBacklog(count: model.backlogLists.count) }
+            pager.animatePages(tokens.animation) { pager.openNextBacklog(count: model.backlogLists.count) }
         case .page(let index):
             turn(to: index)
         }

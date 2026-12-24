@@ -21,9 +21,13 @@ struct TodayPagerTests {
 
     @Test func aDragFollowsTheFingerUntilAQuarterOfTheWidth() {
         let pager = TodayPager()
+        #expect(pager.isPageStationary)
         changed(pager, -10, 1)
         changed(pager, -90, 5)
         #expect(pager.pageDrag == -90 && pager.page == 0)
+        #expect(!pager.isPageStationary)
+        pager.cancelSwipe()
+        #expect(pager.isPageStationary)
     }
 
     /// Past the threshold the page still follows the finger, and turns only once it lifts there; brought back under the

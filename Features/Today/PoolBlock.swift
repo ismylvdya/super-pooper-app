@@ -35,6 +35,7 @@ struct PoolBlock: View {
                         onTap: { handler.run(registry.definition(.open), taskName: $0.id) },
                         onRefresh: { await model.sync() },
                         minimumTopInset: topInset, drivesNavigationBar: drivesNavigationBar,
+                        hidesTopScrollEdge: physicalBottom == nil && !drivesNavigationBar,
                         horizontalViewportMargins: physicalBottom == nil ? pageViewportMargins : nil,
                         footer: isLaterDay && !plan.pool.isEmpty ? AnyView(hint("pool.laterDay")) : nil) { row($0) }
             .engineNewItem(dropIn, owner: Self.newItemOwner) {
