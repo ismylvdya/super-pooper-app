@@ -58,7 +58,8 @@ struct TasksStrip: View {
     private func block(_ id: TodayBlockID) -> some View {
         let reachesBottom = layout.axis == .horizontal || layout.blocks.last?.block == id
         let isPool = id == .pool
-        let drivesNavigationBar = isPool && !isLandscape && pages.indices.contains(pager.page) && pages[pager.page] == .block(.pool)
+        let drivesNavigationBar = isPool && !isLandscape && pager.isPageStationary
+            && pages.indices.contains(pager.page) && pages[pager.page] == .block(.pool)
         return TodayBlock(id: id, plan: plan, handler: handler, bottomInset: reachesBottom ? bottomInset : 0,
                           barEdges: barEdges(reachesBottom: reachesBottom),
                           poolTopInset: isPool ? uprightTopInset : 0, poolDrivesNavigationBar: drivesNavigationBar)
