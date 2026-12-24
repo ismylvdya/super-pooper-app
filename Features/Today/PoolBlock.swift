@@ -24,6 +24,7 @@ struct PoolBlock: View {
     let plan: DayPlan
     let handler: TaskActionHandler
     let topInset: CGFloat
+    let drivesNavigationBar: Bool
     @State private var dropIn = ListDropIn()
 
     var body: some View {
@@ -33,7 +34,7 @@ struct PoolBlock: View {
                         dropIn: dropIn, onDropIn: newItemDropped, space: carry?.space, name: TasksCarry.pool, features: features,
                         onTap: { handler.run(registry.definition(.open), taskName: $0.id) },
                         onRefresh: { await model.sync() },
-                        minimumTopInset: topInset, hidesTopScrollEdge: topInset > 0,
+                        minimumTopInset: topInset, drivesNavigationBar: drivesNavigationBar,
                         horizontalViewportMargins: physicalBottom == nil ? pageViewportMargins : nil,
                         footer: isLaterDay && !plan.pool.isEmpty ? AnyView(hint("pool.laterDay")) : nil) { row($0) }
             .engineNewItem(dropIn, owner: Self.newItemOwner) {
