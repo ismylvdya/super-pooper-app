@@ -8,7 +8,7 @@ struct HabitGridView: View {
     let color: Color
     let metrics: HabitDotMetrics
     var fadesTop = false
-    var dayInteraction: ((LocalDate, AnyView, CGFloat, @escaping () -> UIImage?) -> AnyView)?
+    var dayInteraction: ((LocalDate, AnyView, CGFloat, CGFloat, @escaping () -> UIImage?) -> AnyView)?
 
     var body: some View {
         VStack(spacing: metrics.spacing) {
@@ -32,7 +32,7 @@ struct HabitGridView: View {
                 .contentShape(Circle().inset(by: inset))
                 .accessibilityLabel(Text(verbatim: day.date.isoString))
                 .accessibilityAddTraits(.isButton)
-            dayInteraction(day.date, AnyView(anchor), inset + liftInset(for: day.cell)) {
+            dayInteraction(day.date, AnyView(anchor), inset, liftScaleFactor(for: day.cell)) {
                 let renderer = ImageRenderer(content: view.frame(width: outline, height: outline)
                     .environment(\.self, environment))
                 renderer.scale = environment.displayScale
@@ -43,10 +43,10 @@ struct HabitGridView: View {
         }
     }
 
-    private func liftInset(for cell: HabitCell) -> CGFloat {
+    private func liftScaleFactor(for cell: HabitCell) -> CGFloat {
         switch cell {
-        case .open, .missed, .notScheduled: metrics.ring / 2
-        default: 0
+        case .open, .missed, .notScheduled: 1 - metrics.ringRatio / 2
+        default: 1
         }
     }
 }
