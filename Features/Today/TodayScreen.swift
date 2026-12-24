@@ -55,6 +55,7 @@ struct TodayScreen: View {
         .onGeometryChange(for: EdgeInsets.self) { $0.safeAreaInsets } action: { safeArea = $0 }
         // Upright, the system bar; lying sideways the buttons stand in their own column along the physical top.
         .toolbar(isLandscape ? .hidden : .visible, for: .navigationBar)
+        .toolbarBackground(.ultraThinMaterial, for: .navigationBar)
         .toolbarBackgroundVisibility(.visible, for: .navigationBar)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
