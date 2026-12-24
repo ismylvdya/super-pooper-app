@@ -11,6 +11,7 @@ struct ActionMenuButton: View {
     var item: DayItem?
     var accessibilityID = "more"
     var searchScope = SearchScope.tasks
+    var onQuantityCommit: ((HabitQuantityDraft) -> Void)?
     let perform: (ActionDefinition) -> Void
 
     var body: some View {
@@ -25,9 +26,19 @@ struct ActionMenuButton: View {
                     let mark = registry.menus[menu].habitMarks ? HabitMarkIcon.icon(for: action.id) : nil
                     return MenuAction(title: L10n.string(action.title), icon: AppMenuStyle.icon(mark.map { icons[$0] } ?? action.icon),
                                       tint: AppMenuStyle.tint(action, tokens: tokens), isEnabled: !entry.isCurrent,
-                                      accessibilityID: "action.\(action.id.rawValue)", run: { perform(action) })
+                                      accessibilityID: "action.\(action.id.rawValue)", child: quantityMenu(for: action.id),
+                                      run: { perform(action) })
                 }
             }
         })
+    }
+
+    private func quantityMenu(for action: ActionID) -> (() -> MenuAction.Child)? {
+        guard menu == .habitPage, action == .done, let habit = item?.task,
+              let range = habit.habit.quantityTracking else { return nil }
+        return {
+            HabitQuantityPicker.menu(habit: habit, day: model.context().today, range: range,
+                                     model: model, onCommit: onQuantityCommit)
+        }
     }
 }

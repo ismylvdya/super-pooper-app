@@ -73,6 +73,10 @@ struct ActionAvailabilityTests {
         #expect(actions.map(\.action) == [.unmark, .partial, .done])
         #expect(actions.allSatisfy { !$0.isCurrent })
 
+        let page = full.entries([.partial, .done, .twice], for: item(habit, .marked(.done)), allowsQuantityCompletion: true)
+        #expect(page.map(\.action) == [.partial, .done])
+        #expect(page.last?.isCurrent == false)
+
         let partial = full.habitRowEntries(habitDayMenu, for: item(habit, .marked(.partial)))
         #expect(partial.filter(\.isCurrent).map(\.action) == [.partial])
     }

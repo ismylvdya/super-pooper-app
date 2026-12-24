@@ -12,12 +12,10 @@ struct TaskPageScreen: View {
     let taskName: String
     @State private var renamedTo: String?
     @State private var pendingAction: PendingAction?
-    @State private var quantityDraft: HabitQuantityDraft?
-    @State private var quantitySaved = false
     @State private var isPerformingAction = false
     @State private var isOnscreen = false
 
-    private static let closingActions: Set<ActionID> = [.done, .start, .partial, .archive, .delete, .returnFromDone]
+    private static let closingActions: Set<ActionID> = [.done, .start, .partial, .twice, .archive, .delete, .returnFromDone]
 
     private var currentName: String { renamedTo ?? taskName }
 
@@ -43,28 +41,13 @@ struct TaskPageScreen: View {
             .searchOnTitleHold(usesUIKitRecognizer: false) { router.open(.search(.tasks)) }
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    ActionMenuButton(menu: task.status == .done ? .filedTask : .page(of: task), item: task.isHabit ? DayItem(habit: task, on: model.context().today) : DayItem(listed: task), accessibilityID: "taskPage.more") {
-                        if $0.id == .done, let range = task.habit.quantityTracking {
-                            quantityDraft = HabitQuantityDraft(habit: task, day: model.context().today, range: range, model: model)
-                        } else {
-                            handler.handle($0, taskName: task.name)
-                        }
+                    ActionMenuButton(menu: task.status == .done ? .filedTask : .page(of: task),
+                                     item: task.isHabit ? DayItem(habit: task, on: model.context().today) : DayItem(listed: task),
+                                     accessibilityID: "taskPage.more",
+                                     onQuantityCommit: { saveQuantity($0, for: task.name) }) {
+                        handler.handle($0, taskName: task.name)
                     }
                     .disabled(isPerformingAction)
-                }
-            }
-            .sheet(isPresented: Binding(presenting: $quantityDraft), onDismiss: finishQuantity) {
-                if let quantityDraft {
-                    VStack {
-                        HabitQuantityPicker(draft: quantityDraft, commitsOnDisappear: false)
-                        Button("action.done") {
-                            saveQuantity(quantityDraft, for: task.name)
-                        }
-                        .buttonStyle(.borderedProminent)
-                        .disabled(isPerformingAction)
-                    }
-                    .presentationDetents([.medium])
-                    .interactiveDismissDisabled(isPerformingAction)
                 }
             }
             .actionConfirmation($pendingAction) {
@@ -97,15 +80,8 @@ struct TaskPageScreen: View {
         Task {
             defer { isPerformingAction = false }
             guard await model.flushBody(of: name), await draft.save(amount) else { return }
-            quantitySaved = true
-            quantityDraft = nil
+            if isOnscreen { dismiss() }
         }
-    }
-
-    private func finishQuantity() {
-        guard quantitySaved else { return }
-        quantitySaved = false
-        if isOnscreen { dismiss() }
     }
 
     private var handler: TaskActionHandler {

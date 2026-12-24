@@ -79,7 +79,7 @@ struct ActionAvailability: Sendable {
         switch action {
         case .done:
             // Without Twice in the menu, Done on a twice-a-day habit done once goes on to Twice (`HabitMarking.menuDone`).
-            guard item.state == .marked(.done) else { return false }
+            guard item.task.habit.quantityTracking == nil, item.state == .marked(.done) else { return false }
             return offersTwice || HabitMarking.menuDone(current: .done, twiceADay: item.task.isTwiceADay) == .done
         case .partial: return item.state == .marked(.partial)
         case .twice: return item.state == .marked(.twice)

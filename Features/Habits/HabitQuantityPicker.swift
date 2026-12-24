@@ -26,10 +26,14 @@ final class HabitQuantityDraft {
         amount = recorded
     }
 
-    func commit() {
+    func commit(using submit: ((HabitQuantityDraft) -> Void)? = nil) {
         guard hasAdjusted else { return }
-        let selected = amount
-        Task { await save(selected) }
+        if let submit {
+            submit(self)
+        } else {
+            let selected = amount
+            Task { await save(selected) }
+        }
     }
 
     @discardableResult
@@ -59,9 +63,12 @@ struct HabitQuantityPicker: View {
         self.commitsOnDisappear = commitsOnDisappear
     }
 
-    static func menu(habit: TaskItem, day: LocalDate, range: HabitQuantity, model: AppModel) -> ListAction.Child {
+    static func menu(habit: TaskItem, day: LocalDate, range: HabitQuantity, model: AppModel,
+                     onCommit: ((HabitQuantityDraft) -> Void)? = nil) -> ListAction.Child {
         let draft = HabitQuantityDraft(habit: habit, day: day, range: range, model: model)
-        return .init(content: AnyView(HabitQuantityPicker(draft: draft, commitsOnDisappear: false)), commit: draft.commit)
+        return .init(content: AnyView(HabitQuantityPicker(draft: draft, commitsOnDisappear: false))) {
+            draft.commit(using: onCommit)
+        }
     }
 
     var body: some View {

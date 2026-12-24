@@ -25,6 +25,7 @@ extension AppModel {
         if (menu == .taskPage || menu == .habitPage), item?.task.isArchived == true {
             ids.removeAll { $0.setsHabitMark || $0 == .start }
         }
+        if menu == .habitPage, item?.task.isTwiceADay != true { ids.removeAll { $0 == .twice } }
         let entries: [ActionAvailability.Entry]
         if menu == .habitsRow, let item {
             entries = availability.habitRowEntries(ids, for: item)

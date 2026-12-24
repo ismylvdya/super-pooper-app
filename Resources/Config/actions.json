@@ -291,7 +291,7 @@
     "taskPage": {
       "groups": [
         ["openInObsidian"],
-        ["done", "start"],
+        ["start", "done"],
         ["archive", "restoreFromArchive", "delete"]
       ]
     },
@@ -330,7 +330,7 @@
     "habitPage": {
       "groups": [
         ["openInObsidian"],
-        ["done", "partial"],
+        ["partial", "done", "twice"],
         ["archive", "restoreFromArchive", "delete"]
       ]
     },

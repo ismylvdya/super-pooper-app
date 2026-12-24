@@ -11,9 +11,10 @@ struct ConfigTests {
         #expect(config.todaySideBySide.axis == .horizontal)
     }
 
-    /// Partially and Twice are picked on the Habits page and in the history only; Today and the notifications offer
-    /// Done (a twice-a-day habit's second Done is Twice) and Skip today, in red.
-    @Test func partialAndTwiceStayOnTheHabitsPage() {
+    /// Habit menus expose explicit marks; Today and notifications use the shorter Done and Skip today menus.
+    @Test func habitMenusUseExplicitMarks() {
+        #expect(TestConfig.actions.menus[.habitPage].groups[1] == [.partial, .done, .twice])
+        #expect(TestConfig.actions.menus[.taskPage].groups[1] == [.start, .done])
         #expect(TestConfig.actions.menus[.habitDay].actions == [.setAmount, .unmark, .partial, .done, .twice, .skipToday])
         #expect(TestConfig.actions.menus[.habitsRow].frequent == [.unmark, .partial, .done, .twice])
         #expect(TestConfig.actions.menus[.habitsRow].more.isEmpty)
