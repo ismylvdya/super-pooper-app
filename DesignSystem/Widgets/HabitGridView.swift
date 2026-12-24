@@ -32,15 +32,21 @@ struct HabitGridView: View {
                 .contentShape(Circle().inset(by: inset))
                 .accessibilityLabel(Text(verbatim: day.date.isoString))
                 .accessibilityAddTraits(.isButton)
-            dayInteraction(day.date, AnyView(anchor), inset) {
-                let preview = HabitDayCell(cell: day.cell, color: color, metrics: metrics, isLiftPreview: true)
-                let renderer = ImageRenderer(content: preview.frame(width: outline, height: outline)
+            dayInteraction(day.date, AnyView(anchor), inset + liftInset(for: day.cell)) {
+                let renderer = ImageRenderer(content: view.frame(width: outline, height: outline)
                     .environment(\.self, environment))
                 renderer.scale = environment.displayScale
                 return renderer.uiImage
             }
         } else {
             view
+        }
+    }
+
+    private func liftInset(for cell: HabitCell) -> CGFloat {
+        switch cell {
+        case .open, .missed, .notScheduled: metrics.ring / 2
+        default: 0
         }
     }
 }
