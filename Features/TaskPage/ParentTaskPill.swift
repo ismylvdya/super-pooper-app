@@ -16,7 +16,7 @@ struct ParentTaskPill: View {
                 FadingText(text: name, font: tokens.font(.rowTitle), lineHeight: tokens.uiFont(.rowTitle).lineHeight)
                     .foregroundStyle(tokens.color(.primaryText))
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         }
         .buttonStyle(.glass)
         .buttonBorderShape(.capsule)
