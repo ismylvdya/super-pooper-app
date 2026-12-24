@@ -32,9 +32,9 @@ extension View {
     /// `barEdges`: the edges that lie under a system bar (the tab bar upright), where the system look decides the fade
     /// (`SystemLook.scrollUnderBars`): from iOS 26 the system's scroll edge effect instead of this one.
     func edgeFades(color: Color? = nil, topInset: CGFloat = 0, bottomExtension: CGFloat = 0, solidTop: Bool = false,
-                   barEdges: Edge.Set = []) -> some View {
+                   barEdges: Edge.Set = [], showsTopFade: Bool = true) -> some View {
         modifier(ScrollEdgeFades(color: color, topInset: topInset, bottomExtension: bottomExtension, solidTop: solidTop,
-                                 barEdges: barEdges))
+                                 barEdges: barEdges, showsTopFade: showsTopFade))
     }
 }
 
@@ -47,6 +47,7 @@ private struct ScrollEdgeFades: ViewModifier {
     let bottomExtension: CGFloat
     let solidTop: Bool
     let barEdges: Edge.Set
+    let showsTopFade: Bool
     @State private var edges = ScrollEdges()
 
     struct ScrollEdges: Equatable {
@@ -64,8 +65,10 @@ private struct ScrollEdgeFades: ViewModifier {
                                        - geometry.contentOffset.y - geometry.containerSize.height, 0))
             } action: { _, new in edges = new }
             .overlay(alignment: .top) {
-                fade(EdgeFade(edge: .top, color: color, isSolid: solidTop).opacity(min(edges.above / length, 1)).padding(.top, topInset),
-                     at: .top)
+                if showsTopFade {
+                    fade(EdgeFade(edge: .top, color: color, isSolid: solidTop).opacity(min(edges.above / length, 1)).padding(.top, topInset),
+                         at: .top)
+                }
             }
             .overlay(alignment: .bottom) {
                 fade(EdgeFade(edge: .bottom, color: color, overhang: bottomExtension).opacity(min(edges.below / length, 1)), at: .bottom)

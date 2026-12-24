@@ -21,6 +21,7 @@ struct TimelineBlock: View {
     let bottomInset: CGFloat
     /// The edges of the timeline that lie under a system bar (`edgeFades`).
     let barEdges: Edge.Set
+    let topInset: CGFloat
 
     @State private var zoom: CGFloat = 1
     @GestureState private var pinch: CGFloat = 1
@@ -44,24 +45,25 @@ struct TimelineBlock: View {
                 let context = model.context(at: plan.timelineFocus)
                 let day = TimelineWindow(start: context.dayStart, end: context.dayEnd)
                 let shown = windows(context).first ?? day
-                let height = max(geometry.size.height - bottomInset - tokens.space(.groupGap), 1)
+                let height = max(geometry.size.height - topInset - bottomInset - tokens.space(.groupGap), 1)
                 let base = model.settings.timelineMode == .wholeDay
                     ? CGFloat(shown.hourHeight(fitting: Double(height)))
                     : tokens.size(.hourHeight)
                 let scale = { (factor: CGFloat) in base * min(max(factor, zoomLimits.min), zoomLimits.max) }
                 let hourHeight = scale(zoom * pinch)
                 let stripRoom = stripHeight == 0 ? 0 : stripHeight + tokens.space(.chipGap) * 2
-                let detail = TimelineGridDetail(visibleHours: Double(geometry.size.height / hourHeight),
+                let visible = visibleViewport(geometry)
+                let detail = TimelineGridDetail(visibleHours: Double(visible.height / hourHeight),
                                                 rules: physicalBottom == nil ? model.config.rules.timeline.detail : model.config.rules.timeline.landscapeDetail)
                 ScrollView {
-                    column(day, hourHeight: hourHeight, viewport: geometry.frame(in: .global), style: style(gridDetail: detail))
+                    column(day, hourHeight: hourHeight, viewport: visible, style: style(gridDetail: detail))
                         .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { hoursTop = $0 }
                         .padding(.vertical, contentInset)
                         .padding(.trailing, nowLineOverhang)
                 }
                 .scrollPosition($position)
                 .onChange(of: drag?.newItemPoint) { _, point in
-                    newItemMoved(to: point, over: geometry.frame(in: .global), windowStart: day.start, hourHeight: hourHeight)
+                    newItemMoved(to: point, over: visible, windowStart: day.start, hourHeight: hourHeight)
                 }
                 .contentMargins(.bottom, bottomInset + tokens.space(.scrollEndRoom), for: .scrollContent)
                 .onScrollGeometryChange(for: CGFloat.self) { max(0, -($0.contentOffset.y + $0.contentInsets.top)) } action: { _, new in
@@ -72,10 +74,10 @@ struct TimelineBlock: View {
                 .scrollBounceBehavior(.always)
                 .scrollIndicators(.hidden)
                 .syncsOnPull()
-                // The hours dissolve from the strip's bottom down.
                 .edgeFades(topInset: stripHeight == 0 ? 0 : liftRoom.top + stripHeight + pull, bottomExtension: bottomInset,
-                           barEdges: barEdges)
-                .liftRoom(extraTop: stripRoom)
+                           barEdges: barEdges, showsTopFade: topInset == 0)
+                .scrollEdgeEffectHidden(topInset > 0, for: .top)
+                .liftRoom(extraTop: topInset + stripRoom)
                 // The scroll reaches past the column so the now line is not cut at its edge; the content stays in it.
                 .padding(.trailing, -nowLineOverhang)
                 .simultaneousGesture(
@@ -86,7 +88,7 @@ struct TimelineBlock: View {
                             pinchStart = start
                             // The hours start under the top margin (the lift room and the all-day strip) and the padding.
                             let hoursTop = liftRoom.top + stripRoom + contentInset
-                            let offset = TimelineZoom.offset(keeping: Double(start.y), startOffset: Double(start.offset),
+                            let offset = TimelineZoom.offset(keeping: Double(start.y - topInset), startOffset: Double(start.offset),
                                                              contentTop: Double(hoursTop), from: Double(start.hourHeight),
                                                              to: Double(scale(zoom * value.magnification)))
                             position.scrollTo(y: CGFloat(offset))
@@ -103,6 +105,7 @@ struct TimelineBlock: View {
                         allDayStrip
                             .padding(.top, liftRoom.top)
                             .background(tokens.color(.screenBackground))
+                            .padding(.top, topInset)
                             .offset(y: pull)
                     }
                 }
@@ -126,17 +129,19 @@ struct TimelineBlock: View {
                     VStack(alignment: .leading, spacing: tokens.space(.chipGap)) {
                         if !plan.allDayEvents.isEmpty { allDayStrip }
                         let windows = windows(model.context(at: plan.timelineFocus))
-                        let height = max(geometry.size.height - bottomInset - tokens.space(.groupGap), 1)
+                        let height = max(geometry.size.height - topInset - bottomInset - tokens.space(.groupGap), 1)
                         let hourHeight = height / CGFloat(windows.map(\.hours).max() ?? 1)
                         HStack(alignment: .top, spacing: tokens.space(.blockGap)) {
                             ForEach(windows, id: \.self) { window in
-                                column(window, hourHeight: hourHeight, viewport: geometry.frame(in: .global), style: style)
+                                column(window, hourHeight: hourHeight, viewport: visibleViewport(geometry), style: style)
                             }
                         }
                     }
                     .padding(.vertical, contentInset)
                     .padding(.trailing, nowLineOverhang)
                 }
+                .contentMargins(.top, topInset, for: .scrollContent)
+                .scrollEdgeEffectHidden(topInset > 0, for: .top)
                 .contentMargins(.bottom, bottomInset + tokens.space(.scrollEndRoom), for: .scrollContent)
                 .scrollBounceBehavior(.always)
                 .scrollIndicators(.hidden)
@@ -144,6 +149,11 @@ struct TimelineBlock: View {
                 .padding(.trailing, -nowLineOverhang)
             }
         }
+    }
+
+    private func visibleViewport(_ geometry: GeometryProxy) -> CGRect {
+        let frame = geometry.frame(in: .global)
+        return CGRect(x: frame.minX, y: frame.minY + topInset, width: frame.width, height: max(0, frame.height - topInset))
     }
 
     /// The dragged "+" over the timeline: the spot shows next to the hours, and letting go opens a new task's page there.
