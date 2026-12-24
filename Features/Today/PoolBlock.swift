@@ -23,8 +23,6 @@ struct PoolBlock: View {
     @Environment(TaskDragState.self) private var drag: TaskDragState?
     let plan: DayPlan
     let handler: TaskActionHandler
-    let topInset: CGFloat
-    let drivesNavigationBar: Bool
     @State private var dropIn = ListDropIn()
 
     var body: some View {
@@ -34,7 +32,7 @@ struct PoolBlock: View {
                         dropIn: dropIn, onDropIn: newItemDropped, space: carry?.space, name: TasksCarry.pool, features: features,
                         onTap: { handler.run(registry.definition(.open), taskName: $0.id) },
                         onRefresh: { await model.sync() },
-                        minimumTopInset: topInset, drivesNavigationBar: drivesNavigationBar,
+                        hidesTopScrollEdge: true,
                         horizontalViewportMargins: physicalBottom == nil ? pageViewportMargins : nil,
                         footer: isLaterDay && !plan.pool.isEmpty ? AnyView(hint("pool.laterDay")) : nil) { row($0) }
             .engineNewItem(dropIn, owner: Self.newItemOwner) {
@@ -45,7 +43,7 @@ struct PoolBlock: View {
             }
             .overlay(alignment: .top) {
                 if plan.pool.isEmpty {
-                    hint(isLaterDay ? "pool.laterDay" : "pool.empty").padding(.top, topInset)
+                    hint(isLaterDay ? "pool.laterDay" : "pool.empty")
                 }
             }
             .frame(idealWidth: tokens.size(.poolWidth))
@@ -56,7 +54,7 @@ struct PoolBlock: View {
     /// A day after today: its pool fills up only with its turn.
     private var isLaterDay: Bool { plan.today > model.context().today }
 
-    private var features: ListFeatures { .tasksPool.union([.crossSection, .renameSections, .nesting]) }
+    private var features: ListFeatures { .tasksPool.union([.crossSection, .renameSections, .nesting, .topEdgeFade]) }
 
     private var pool: DayPoolRows {
         DayPoolRows(plan: plan, daySections: model.sections(on: plan.today), definitions: rules.pool.defaultSections)
