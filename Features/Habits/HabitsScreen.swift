@@ -53,11 +53,13 @@ struct HabitsScreen: View {
 
     /// Today's mark before the name, as far from the name as from the plate's side; a tap cycles it.
     private func row(_ habit: TaskItem, today: LocalDate) -> ListRowContent {
-        let mark = HabitMarkIcon.icon(for: habit.dayMark(on: today))
+        let dayMark = habit.dayMark(on: today)
+        let mark = HabitMarkIcon.icon(for: dayMark)
+        let iconScale = dayMark == .partial ? tokens.menuIconScale(for: .partial) ?? 1 : 1
         let color = tokens.habitMarkColor(habit).opacity(mark == .habitMarkOpen ? tokens.opacity(.habitOpenRing) : 1)
         let rounded = TextStyle(style: "body", weight: habit.habit.repeatable ? .regular : .bold, rounded: true)
         return ListRowContent(title: habit.name, icon: .app(icons[mark]), iconColor: ThemeColor(color),
-                              iconGap: ListTheme.app.rows.iconMargin - tokens.space(.habitMarkGapLess),
+                              iconGap: ListTheme.app.rows.iconMargin - tokens.space(.habitMarkGapLess), iconScale: iconScale,
                               onIconTap: {
                                   Haptics.play(.mark)
                                   Task { await model.cycleHabit(habit.name, on: today) }
