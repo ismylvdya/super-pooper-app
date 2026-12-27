@@ -9,7 +9,7 @@ struct HeaderNameField: View {
     let onReturn: () -> Void
     let onRenamed: (String) -> Void
     @State private var session = UUID()
-    @State private var draft: String?
+    @Binding var draft: String?
     @State private var savedName: String?
     @State private var routeName: String?
     @State private var isVisible = false

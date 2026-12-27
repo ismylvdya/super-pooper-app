@@ -11,6 +11,7 @@ struct TaskPageScreen: View {
     @Environment(\.dismiss) private var dismiss
     let taskName: String
     @State private var renamedTo: String?
+    @State private var titleDraft: String?
     @State private var pendingAction: PendingAction?
     @State private var isPerformingAction = false
     @State private var isOnscreen = false
@@ -29,9 +30,9 @@ struct TaskPageScreen: View {
         if let task = model.task(named: currentName) {
             let editor = TaskEditor.note(task, model: model)
             let parent = task.projects.first.flatMap(model.task(named:))
-            PageScaffold(title: task.name, titleView: AnyView(HeaderNameField(task: task, onReturn: { dismiss() }) {
-                renamedTo = $0
-            })) {
+            PageScaffold(title: titleDraft ?? task.name,
+                         titleView: AnyView(HeaderNameField(task: task, onReturn: { dismiss() },
+                                                          onRenamed: { renamedTo = $0 }, draft: $titleDraft))) {
                 if let parent { ParentTaskPill(name: parent.name) }
                 if task.isHabit {
                     HabitSections(editor: editor)

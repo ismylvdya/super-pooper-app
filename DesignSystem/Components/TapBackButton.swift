@@ -13,6 +13,7 @@ private struct TapBackButton: ViewModifier {
     func body(content: Content) -> some View {
         content
             .navigationBarBackButtonHidden()
+            .background { BackSwipe(isAllowed: isVisible).frame(width: 0, height: 0) }
             .toolbar {
                 if isVisible {
                     ToolbarItem(placement: .topBarLeading) {

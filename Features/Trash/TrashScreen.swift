@@ -29,8 +29,8 @@ struct TrashScreen: View {
         let notes = model.trashedNotes.filter { SearchMatcher.matches($0.name, searchQuery ?? "") }
         Group {
             if searchQuery == nil {
-                EnginePageScaffold(title: L10n.string("trash.title")) {
-                    list(notes, drivesNavigationBar: true)
+                EnginePageScaffold(title: L10n.string("trash.title")) { header, onScroll in
+                    list(notes, header: header, onScroll: onScroll)
                 }
                 .searchOnTitleHold { router.open(.search(.trash)) }
                 .toolbar {
@@ -65,11 +65,11 @@ struct TrashScreen: View {
         }
     }
 
-    private func list(_ notes: [TrashedNote], drivesNavigationBar: Bool = false) -> some View {
+    private func list(_ notes: [TrashedNote], header: AnyView? = nil, onScroll: ((CGFloat) -> Void)? = nil) -> some View {
         ReorderableList(sections: .constant([ListSection(id: "trash", title: "", items: notes)]), look: "lists",
                         actions: menu, swipes: swipes, features: .filedNotes,
                         onTap: { router.open(.trashedTask($0.id)) },
-                        drivesNavigationBar: drivesNavigationBar, footer: AnyView(PlateHint(text: Text(model.trashedNotes.isEmpty ? "trash.empty" : "trash.hint"))
+                        onScroll: onScroll, header: header, footer: AnyView(PlateHint(text: Text(model.trashedNotes.isEmpty ? "trash.empty" : "trash.hint"))
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(.horizontal, ListTheme.app.rows.sideInset))) { note in
             TrashRow(note: note)

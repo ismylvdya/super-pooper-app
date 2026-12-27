@@ -15,12 +15,12 @@ struct HabitsScreen: View {
 
     var body: some View {
         let today = model.context().today
-        EnginePageScaffold(title: L10n.string("tab.habits")) {
+        EnginePageScaffold(title: L10n.string("tab.habits")) { header, onScroll in
             ReorderableList(sections: Binding(get: { sections(today: today) }, set: moved), look: "lists",
                             actions: { engine(today: today).menu(.habitsRow, for: $0) },
                             features: [.carry, .menu, .haptics, .autoscroll, .dim, .scrollIndicator, .wrapTitles], onTap: { router.open(.task($0.id)) },
                             onRefresh: { await model.sync() },
-                            drivesNavigationBar: true, footer: model.habits.isEmpty ? AnyView(empty) : nil) { item in
+                            onScroll: onScroll, header: header, footer: model.habits.isEmpty ? AnyView(empty) : nil) { item in
                 row(item.task, today: today)
             }
             .ignoresSafeArea()

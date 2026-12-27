@@ -14,9 +14,9 @@ struct ArchiveScreen: View {
     @State private var pendingAction: PendingAction?
 
     var body: some View {
-        EnginePageScaffold(title: L10n.string("archive.title")) {
+        EnginePageScaffold(title: L10n.string("archive.title")) { header, onScroll in
             ReorderableList(sections: .constant(sections), look: "lists", actions: menu, swipes: swipes, features: .filedNotes,
-                            onTap: { router.open(.task($0.id)) }, drivesNavigationBar: true) { item in
+                            onTap: { router.open(.task($0.id)) }, onScroll: onScroll, header: header) { item in
                 ListRowContent(title: item.task.name, chips: RowChip.listChips(for: item, order: chipOrder, context: model.context(), icons: icons, tokens: tokens),
                                icon: item.task.isStarted ? .app(icons[.started]) : nil,
                                   iconColor: ThemeColor(tokens.uiColor(.systemBlue)), iconGap: ListTheme.taskIconGap(started: item.task.isStarted),

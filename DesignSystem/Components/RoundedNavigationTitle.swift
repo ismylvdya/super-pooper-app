@@ -2,18 +2,17 @@ import SwiftUI
 import UIKit
 
 extension View {
-    func roundedNavigationTitle(centered: Bool = false) -> some View {
-        modifier(RoundedNavigationTitle(centered: centered))
+    func roundedNavigationTitle() -> some View {
+        modifier(RoundedNavigationTitle())
     }
 }
 
 private struct RoundedNavigationTitle: ViewModifier {
     @Environment(\.tokens) private var tokens
-    let centered: Bool
 
     func body(content: Content) -> some View {
         content.background {
-            NavigationTitleStyle(inlineFont: tokens.uiFont(.navTitle), largeFont: tokens.uiFont(.pageTitle), centered: centered)
+            NavigationTitleStyle(inlineFont: tokens.uiFont(.navTitle))
                 .frame(width: 0, height: 0)
         }
     }
@@ -21,8 +20,6 @@ private struct RoundedNavigationTitle: ViewModifier {
 
 private struct NavigationTitleStyle: UIViewRepresentable {
     let inlineFont: UIFont
-    let largeFont: UIFont
-    let centered: Bool
 
     func makeUIView(context: Context) -> Anchor { Anchor() }
 
@@ -43,9 +40,6 @@ private struct NavigationTitleStyle: UIViewRepresentable {
             guard window != nil, let style, let page = navigationStackPage,
                   let bar = page.navigationController?.navigationBar else { return }
             let item = page.navigationItem
-            if #available(iOS 27.2, *), style.centered, item.titleAlignment != .center {
-                item.titleAlignment = .center
-            }
             let standard = item.standardAppearance ?? bar.standardAppearance
             let edge: UINavigationBarAppearance
             if let existing = item.scrollEdgeAppearance ?? bar.scrollEdgeAppearance {
@@ -68,11 +62,9 @@ private struct NavigationTitleStyle: UIViewRepresentable {
     }
 
     private func updatedAppearance(_ appearance: UINavigationBarAppearance) -> UINavigationBarAppearance? {
-        guard (appearance.titleTextAttributes[.font] as? UIFont) != inlineFont
-                || (appearance.largeTitleTextAttributes[.font] as? UIFont) != largeFont else { return nil }
+        guard (appearance.titleTextAttributes[.font] as? UIFont) != inlineFont else { return nil }
         let styled = UINavigationBarAppearance(barAppearance: appearance)
         styled.titleTextAttributes[.font] = inlineFont
-        styled.largeTitleTextAttributes[.font] = largeFont
         return styled
     }
 }

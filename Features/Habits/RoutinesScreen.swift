@@ -12,17 +12,16 @@ struct RoutinesScreen: View {
     private static let parts: [HabitTimeOfDay] = [.morning, .evening]
 
     var body: some View {
-        ReorderableList(sections: Binding(get: { sections }, set: save), look: "lists",
-                        features: ListFeatures.orderOnly, onTap: { router.open(.task($0.id)) },
-                        footer: AnyView(PlateHint(text: Text("routines.hint"))
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(.horizontal, ListTheme.app.rows.sideInset))) { row in
-            ListRowContent(title: row.id, titleColor: model.habits.first { $0.name == row.id }.map { ThemeColor(tokens.habitNameColor($0)) })
+        EnginePageScaffold(title: L10n.string("routines.title")) { header, onScroll in
+            ReorderableList(sections: Binding(get: { sections }, set: save), look: "lists",
+                            features: ListFeatures.orderOnly, onTap: { router.open(.task($0.id)) },
+                            onScroll: onScroll, header: header,
+                            footer: AnyView(PlateHint(text: Text("routines.hint"))
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(.horizontal, ListTheme.app.rows.sideInset))) { row in
+                ListRowContent(title: row.id, titleColor: model.habits.first { $0.name == row.id }.map { ThemeColor(tokens.habitNameColor($0)) })
+            }
         }
-        .ignoresSafeArea()
-        .navigationTitle(Text("routines.title"))
-        .navigationBarTitleDisplayMode(.large)
-        .roundedNavigationTitle(centered: true)
     }
 
     private var sections: [ListSection<OrderedRow>] {

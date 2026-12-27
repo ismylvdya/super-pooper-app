@@ -1,15 +1,28 @@
 import SwiftUI
 
-/// The list engine drives the native large-title collapse, as in List Lab.
 struct EnginePageScaffold<Content: View>: View {
+    @Environment(\.tokens) private var tokens
+    @Environment(\.titleHold) private var titleHold
     let title: String
-    @ViewBuilder let content: () -> Content
+    @ViewBuilder let content: (AnyView, @escaping (CGFloat) -> Void) -> Content
+    @State private var titleHeight: CGFloat = 0
+    @State private var showsCompactTitle = false
 
     var body: some View {
-        content()
-            .ignoresSafeArea()
-            .navigationTitle(title)
-            .navigationBarTitleDisplayMode(.large)
-            .roundedNavigationTitle(centered: true)
+        content(AnyView(header)) { offset in
+            showsCompactTitle = titleHeight > 0 && offset >= titleHeight
+        }
+        .ignoresSafeArea()
+        .compactPageTitle(title, isVisible: showsCompactTitle)
+    }
+
+    private var header: some View {
+        CenteredPageHeading(onHeightChange: { titleHeight = $0 }) {
+            PageHeadingText(title: title)
+        }
+        .padding(.horizontal, tokens.space(.screenHorizontal))
+        .padding(.bottom, tokens.space(.groupGap))
+        .environment(\.tokens, tokens)
+        .environment(\.titleHold, titleHold)
     }
 }

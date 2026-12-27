@@ -24,7 +24,7 @@ struct TaskListScreen: View {
     var body: some View {
         let list = model.config.lists.list(listID)
         let contents = model.listContents(listID, query: "")
-        EnginePageScaffold(title: L10n.string(list?.title ?? "lists.title")) {
+        EnginePageScaffold(title: L10n.string(list?.title ?? "lists.title")) { header, onScroll in
             ReorderableList(sections: Binding(get: { sections(contents) }, set: { moved($0) }), look: "lists",
                             actions: menu, traits: traits, swipes: swipes, onNest: nested, dropIn: dropIn,
                             onDropIn: { newItemDropped($0, contents: contents) },
@@ -36,7 +36,7 @@ struct TaskListScreen: View {
                             onRefresh: {
                                 await model.sync()
                                 await model.openList(listID)
-                            }, drivesNavigationBar: true) { row($0) }
+                            }, onScroll: onScroll, header: header) { row($0) }
         }
             .engineNewItem(dropIn, owner: "list.\(listID)") { router.path.last == .list(listID) }
             .overlay { if contents.isEmpty { Text("lists.empty").foregroundStyle(tokens.color(.secondaryText)) } }
