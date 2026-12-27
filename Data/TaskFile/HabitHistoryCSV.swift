@@ -33,7 +33,7 @@ enum HabitHistoryCSV {
                 ?? (entries.filter(\.isChecked).count > 1 ? format.boxes.twice
                     : entries.first(where: \.isChecked)?.checkbox(format: format))
                 ?? entries.first(where: { $0.box == .started })?.checkbox(format: format)
-                ?? ""
+                ?? "0"
             return "\(day.isoString),\(symbol)"
         }
         return (["", header] + lines + [""]).joined(separator: "\n")

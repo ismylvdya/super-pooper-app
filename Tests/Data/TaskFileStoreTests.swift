@@ -585,7 +585,7 @@ struct TaskFileStoreTests {
         let migrated = try String(contentsOf: doneFile, encoding: .utf8)
         #expect(!migrated.contains("Run"))
         #expect(try text().contains("- [/] Run 📅 \(today)"))
-        #expect(try history(of: habit).contains("\(yesterday),"))
+        #expect(try history(of: habit).contains("\(yesterday),0"))
         #expect(try history(of: habit).contains("\(earlier),2"))
     }
 
