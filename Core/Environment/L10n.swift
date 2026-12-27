@@ -10,4 +10,7 @@ enum L10n {
         String(format: string(key), arguments: arguments)
     }
 
+    static func snoozeTitle(minutes: Int) -> String {
+        format("action.snooze.duration", minutes)
+    }
 }

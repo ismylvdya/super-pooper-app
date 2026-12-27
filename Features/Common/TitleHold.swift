@@ -4,17 +4,16 @@ import UIKit
 extension View {
     /// A hold anywhere on the navigation bar outside its buttons — over the title, small or large, the day's arrows, the
     /// empty room — runs `action` (the page's search), as a hold of a chat's title does in messengers. A tap there works
-    /// as before: the hold is a system long press that takes the touch only once held. The page's own large title
-    /// (`LargePageTitle`) takes the same hold.
-    func searchOnTitleHold(usesUIKitRecognizer: Bool = true, _ action: @escaping () -> Void) -> some View {
+    /// as before: the hold is a system long press that takes the touch only once held.
+    func searchOnTitleHold(_ action: @escaping () -> Void) -> some View {
         let held = {
             Haptics.play(.select)
             action()
         }
         return background {
-            if usesUIKitRecognizer { TitleHoldAnchor(action: held).frame(width: 0, height: 0) }
+            TitleHoldAnchor(action: held).frame(width: 0, height: 0)
         }
-            .environment(\.titleHold, TitleHoldAction(usesUIKitRecognizer: usesUIKitRecognizer, run: held))
+            .environment(\.titleHold, TitleHoldAction(run: held))
     }
 }
 

@@ -28,6 +28,6 @@ struct ChipOrderScreen: View {
         }
         .ignoresSafeArea()
         .navigationTitle(Text("chipOrder.title"))
-        .navigationBarTitleDisplayMode(.inline)
+        .navigationBarTitleDisplayMode(.large)
     }
 }

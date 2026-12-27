@@ -4,7 +4,7 @@
 protocol NotificationScheduling: Sendable {
     func access() async -> SourceAccess
     func requestAccess() async -> Bool
-    func registerCategories(_ registry: ActionRegistry, habitActionsEnabled: Bool)
+    func registerCategories(_ registry: ActionRegistry, habitActionsEnabled: Bool, snoozeTitle: String)
     /// Makes the pending set equal to `planned`; delivered notifications whose source is gone,
     /// done or moved (not in `stillValid`, i.e. today's plan including past times) are removed.
     /// `immediate`: alerts whose time already passed without a notification (moved into the past), sent now.
@@ -42,7 +42,7 @@ struct UserNotificationScheduler: NotificationScheduling {
         (try? await center.requestAuthorization(options: [.alert, .sound, .badge])) ?? false
     }
 
-    func registerCategories(_ registry: ActionRegistry, habitActionsEnabled: Bool) {
+    func registerCategories(_ registry: ActionRegistry, habitActionsEnabled: Bool, snoozeTitle: String) {
         func category(_ id: String, _ menu: ActionMenu, allowsMarks: Bool = true, deleteEventTitle: String? = nil) -> UNNotificationCategory {
             let actions = registry.actions(in: menu).filter { allowsMarks || !$0.id.setsHabitMark }.map { definition in
                 let icon: UNNotificationActionIcon
@@ -52,8 +52,9 @@ struct UserNotificationScheduler: NotificationScheduling {
                 } else {
                     icon = UNNotificationActionIcon(systemImageName: definition.icon)
                 }
+                let titleKey = definition.id == .deleteEvent ? deleteEventTitle ?? definition.title : definition.title
                 return UNNotificationAction(identifier: definition.id.rawValue,
-                                            title: actionTitle(definition.id == .deleteEvent ? deleteEventTitle ?? definition.title : definition.title),
+                                            title: definition.id == .snooze ? snoozeTitle : actionTitle(titleKey),
                                             options: definition.destructive ? [.destructive] : [],
                                             icon: icon)
             }

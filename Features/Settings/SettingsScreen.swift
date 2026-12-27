@@ -31,7 +31,7 @@ struct SettingsScreen: View {
     }
 
     private var page: some View {
-        PageScaffold(title: L10n.string("settings.title"), isNested: false) { pages }
+        PageScaffold(title: L10n.string("settings.title")) { pages }
             .searchOnTitleHold { router.open(.search(.settings)) }
             .toolbar {
                 ToolbarItemGroup(placement: .topBarTrailing) {

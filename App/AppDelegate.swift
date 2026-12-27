@@ -22,7 +22,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
             AppActionBridge.alarmSnoozeHandler = { key, day in
                 guard case .success(let container) = AppContainer.shared else { return }
                 await container.model.ensureLoaded()
-                await container.model.snoozeNotification(key: key, day: day, shown: "")
+                await container.model.snoozeNotification(key: key, day: day, shown: "", fromAlarm: true)
             }
             AppActionBridge.signingCheckHandler = {
                 guard case .success(let container) = AppContainer.shared else { return nil }

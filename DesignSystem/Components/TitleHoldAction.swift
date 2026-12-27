@@ -1,8 +1,7 @@
 import SwiftUI
 
-/// What a hold of the page's title does (`searchOnTitleHold`), for its large title (`LargePageTitle`).
+/// What a hold of the page's title does (`searchOnTitleHold`).
 struct TitleHoldAction {
-    let usesUIKitRecognizer: Bool
     let run: () -> Void
 }
 

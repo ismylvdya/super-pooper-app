@@ -11,7 +11,7 @@ struct ListsScreen: View {
     @Environment(\.icons) private var icons
 
     var body: some View {
-        PageScaffold(title: L10n.string("lists.title"), isNested: false) {
+        PageScaffold(title: L10n.string("lists.title")) {
             if let problems = TodayButtons.badgeCount(problemCount: model.problemCount, flagOn: model.config.flags.problemBadge) {
                 Plate {
                     Button { router.isProblemsPresented = true } label: {

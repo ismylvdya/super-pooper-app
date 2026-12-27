@@ -31,14 +31,15 @@ struct TaskPageScreen: View {
             let parent = task.projects.first.flatMap(model.task(named:))
             PageScaffold(title: task.name, titleView: AnyView(HeaderNameField(task: task, onReturn: { dismiss() }) {
                 renamedTo = $0
-            }), barTitleView: parent.map { AnyView(ParentTaskPill(name: $0.name)) }) {
+            })) {
+                if let parent { ParentTaskPill(name: parent.name) }
                 if task.isHabit {
                     HabitSections(editor: editor)
                 } else {
                     TaskSections(editor: editor)
                 }
             }
-            .searchOnTitleHold(usesUIKitRecognizer: false) { router.open(.search(.tasks)) }
+            .searchOnTitleHold { router.open(.search(.tasks)) }
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     ActionMenuButton(menu: task.status == .done ? .filedTask : .page(of: task),

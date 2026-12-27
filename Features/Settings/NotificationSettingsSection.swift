@@ -4,8 +4,8 @@ struct NotificationSettingsSection: View {
     @Environment(AppModel.self) private var model
 
     /// The offered lengths, with the one set by hand in the settings file among them.
-    private var snoozeChoices: [Int] {
-        Array(Set(model.config.rules.notifications.snoozeChoices + [model.settings.notifications.snoozeMinutes])).sorted()
+    private func snoozeChoices(including minutes: Int) -> [Int] {
+        Array(Set(model.config.rules.notifications.snoozeChoices + [minutes])).sorted()
     }
 
     private var repeatChoices: [Int] {
@@ -33,7 +33,7 @@ struct NotificationSettingsSection: View {
                     get: { model.settings.notifications.snoozeMinutes },
                     set: { value in model.updateSettings { $0.notifications.snoozeMinutes = value } }
                 )) {
-                    ForEach(snoozeChoices, id: \.self) { Text(L10n.format("common.minutes", $0)).tag($0) }
+                    ForEach(snoozeChoices(including: model.settings.notifications.snoozeMinutes), id: \.self) { Text(L10n.format("common.minutes", $0)).tag($0) }
                 }
                 .labelsHidden()
                 .accessibilityIdentifier("settings.notifications.snooze")
@@ -64,8 +64,20 @@ struct NotificationSettingsSection: View {
                 .accessibilityIdentifier("settings.notifications.alarmSound")
             }
             CustomAlarmSoundRows()
+            PlateRow(icon: .snooze, title: "settings.alarm.snoozeMinutes") {
+                Picker("settings.alarm.snoozeMinutes", selection: Binding(
+                    get: { model.settings.notifications.alarmSnoozeMinutes },
+                    set: { value in model.updateSettings { $0.notifications.alarmSnoozeMinutes = value } }
+                )) {
+                    ForEach(snoozeChoices(including: model.settings.notifications.alarmSnoozeMinutes), id: \.self) {
+                        Text(L10n.format("common.minutes", $0)).tag($0)
+                    }
+                }
+                .labelsHidden()
+                .accessibilityIdentifier("settings.alarm.snoozeMinutes")
+            }
             PlateRow(icon: nil, title: "settings.alarm.snoozeText", info: "info.settings.alarm.look") {
-                TextField("alarm.snooze", text: Binding(get: { model.settings.notifications.alarmSnoozeText },
+                TextField(L10n.snoozeTitle(minutes: model.settings.notifications.alarmSnoozeMinutes), text: Binding(get: { model.settings.notifications.alarmSnoozeText },
                                                         set: { value in model.updateSettings { $0.notifications.alarmSnoozeText = value } }))
                     .multilineTextAlignment(.trailing)
                     .accessibilityIdentifier("settings.alarm.snoozeText")

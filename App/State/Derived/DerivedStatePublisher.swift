@@ -131,10 +131,10 @@ final class DerivedStatePublisher {
     /// today's timeline only (`NotificationSnoozing.moves`), its times being for every day; an event's or reminder's
     /// notification just comes again (`NotificationSnooze`). Returns when the plan with it is scheduled, so the app is not
     /// suspended before.
-    func snooze(key: String, day: LocalDate, shown identifier: String, writeTime: (String, Date) async -> Void) async {
+    func snooze(key: String, day: LocalDate, shown identifier: String, minutes: Int, writeTime: (String, Date) async -> Void) async {
         let context = self.day.context()
         guard !StaleNotifications.isOver(day, today: context.today) else { return }
-        let until = context.now.addingTimeInterval(Double(settings.settings.notifications.snoozeMinutes) * 60)
+        let until = context.now.addingTimeInterval(Double(minutes) * 60)
         let inputs = notificationInputs(context: context)
         let snoozed = inputs.all().first { $0.key == key && $0.day == day }
         let task = snoozed?.taskName.flatMap { name in inputs.tasks.first { $0.name.isSameNoteName(as: name) } }

@@ -136,6 +136,10 @@ final class SyncService: SettingsObserver {
     /// and the widgets read that from the settings themselves.
     func settingsDidChange(from old: AppSettings) async {
         let new = settings.settings
+        if old.notifications.snoozeMinutes != new.notifications.snoozeMinutes {
+            services.notifications.registerCategories(config.actions, habitActionsEnabled: config.flags.habitNotificationActions,
+                                                     snoozeTitle: L10n.snoozeTitle(minutes: new.notifications.snoozeMinutes))
+        }
         if old.sources != new.sources { await sources.refresh() }
         if old.vault != new.vault { await sync() }
         day.rollDayIfNeeded()

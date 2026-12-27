@@ -90,8 +90,9 @@ final class AppContainer {
             widgets: WidgetKitReloader(), notificationImage: notificationImage, signature: launch.signature(now: clock.now),
             alarms: SystemAlarmScheduler(stopTitle: { L10n.string("alarm.stop") },
                                          snoozeTitle: {
-                                             let typed = settingsStore.load().notifications.alarmSnoozeText
-                                             return typed.isEmpty ? L10n.string("alarm.snooze") : typed
+                                             let alarm = settingsStore.load().notifications
+                                             return AlarmSnoozeLabel.text(template: alarm.alarmSnoozeText, minutes: alarm.alarmSnoozeMinutes,
+                                                                          defaultTitle: L10n.snoozeTitle(minutes: alarm.alarmSnoozeMinutes))
                                          },
                                          snoozeIcon: { [config] in
                                              let picked = settingsStore.load().notifications.alarmSnoozeIcon
@@ -102,7 +103,7 @@ final class AppContainer {
                                          buttonText: { [config] in config.tokens.applying(settingsStore.load(), limits: config.rules.limits).color(.alarmButtonText) },
                                          styleKey: {
                                              let settings = settingsStore.load()
-                                             return [settings.notifications.alarmSnoozeText, settings.notifications.alarmSnoozeIcon, settings.colors["alarmButton"] ?? "", settings.colors["alarmButtonText"] ?? ""].joined(separator: "|")
+                                             return [String(settings.notifications.alarmSnoozeMinutes), settings.notifications.alarmSnoozeText, settings.notifications.alarmSnoozeIcon, settings.colors["alarmButton"] ?? "", settings.colors["alarmButtonText"] ?? ""].joined(separator: "|")
                                          }), vaultActivity: activity)
 
         let banners = BannerCenter()
@@ -114,7 +115,8 @@ final class AppContainer {
                                                             open: { await UIApplication.shared.open($0) })
         Haptics.isEnabled = config.flags.haptics
         Haptics.styles = config.actions.haptics
-        notifications.registerCategories(config.actions, habitActionsEnabled: config.flags.habitNotificationActions)
+        notifications.registerCategories(config.actions, habitActionsEnabled: config.flags.habitNotificationActions,
+                                         snoozeTitle: L10n.snoozeTitle(minutes: model.settings.notifications.snoozeMinutes))
 
         applyLaunchOverrides()
     }

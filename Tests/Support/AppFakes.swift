@@ -18,7 +18,7 @@ actor RecordingNotifications: NotificationScheduling {
 
     nonisolated func access() async -> SourceAccess { .granted }
     nonisolated func requestAccess() async -> Bool { true }
-    nonisolated func registerCategories(_ registry: ActionRegistry, habitActionsEnabled: Bool) {}
+    nonisolated func registerCategories(_ registry: ActionRegistry, habitActionsEnabled: Bool, snoozeTitle: String) {}
 
     func sync(planned: [PlannedNotification], stillValid: [PlannedNotification], now immediate: [PlannedNotification],
               overdue: [OverdueRepeat]) async {

@@ -32,9 +32,11 @@ extension AppModel {
     }
 
     /// Snooze on a notification: the one shown (`identifier`) goes, the same comes again later; a task takes that time.
-    func snoozeNotification(key: String, day: LocalDate, shown identifier: String) async {
+    func snoozeNotification(key: String, day: LocalDate, shown identifier: String, fromAlarm: Bool = false) async {
         let commands = parts.dayCommands
-        await parts.derived.snooze(key: key, day: day, shown: identifier) { name, moment in
+        let notifications = settings.notifications
+        let minutes = fromAlarm ? notifications.alarmSnoozeMinutes : notifications.snoozeMinutes
+        await parts.derived.snooze(key: key, day: day, shown: identifier, minutes: minutes) { name, moment in
             await commands.schedule(name, slot: nil, at: moment)
         }
     }

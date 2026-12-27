@@ -21,7 +21,7 @@ struct RoutinesScreen: View {
         }
         .ignoresSafeArea()
         .navigationTitle(Text("routines.title"))
-        .navigationBarTitleDisplayMode(.inline)
+        .navigationBarTitleDisplayMode(.large)
     }
 
     private var sections: [ListSection<OrderedRow>] {

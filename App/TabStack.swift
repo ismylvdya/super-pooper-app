@@ -19,7 +19,7 @@ struct TabStack<Root: View, Destination: View>: View {
             root()
                 .systemTabBar(isShown: physicalBottom == nil)
                 .navigationDestination(for: Route.self) { route in
-                    destination(route)
+                    pushedPage(route)
                         .syncsOnPull()
                         .systemTabBar(isShown: physicalBottom == nil)
                 }
@@ -29,6 +29,14 @@ struct TabStack<Root: View, Destination: View>: View {
         .screenBackground()
         // The tab bar's own color stops at the bar.
         .tint(tokens.color(.accent))
+    }
+
+    @ViewBuilder private func pushedPage(_ route: Route) -> some View {
+        if case .newItem = route {
+            destination(route)
+        } else {
+            destination(route).tapBackButton()
+        }
     }
 
     /// The room the stack keeps from the landscape tab bar. It stands inside the safe area, so that part of the room is

@@ -54,7 +54,7 @@ struct DuePickerSheet: View {
 
     private var zoneRow: some View {
         NavigationLink {
-            TimeZonePicker(selected: pick.zone) { pick.zone = $0 }
+            TimeZonePicker(selected: pick.zone) { pick.zone = $0 }.tapBackButton()
         } label: {
             LabeledContent("taskPage.timeZone") {
                 Text(verbatim: TimeZonePicker.title(of: pick.zone, at: model.clock.now))

@@ -335,6 +335,17 @@
         }
       }
     },
+    "action.snooze.duration": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Snooze for %lld min"
+          }
+        }
+      }
+    },
     "action.start": {
       "extractionState": "manual",
       "localizations": {
@@ -1040,6 +1051,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Top"
+          }
+        }
+      }
+    },
+    "common.back": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Back"
           }
         }
       }
@@ -7602,6 +7624,17 @@
         }
       }
     },
+    "settings.alarm.snoozeMinutes": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alarm snooze duration"
+          }
+        }
+      }
+    },
     "settings.alarm.snoozeText": {
       "extractionState": "manual",
       "localizations": {
@@ -7641,7 +7674,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The Snooze button can be changed. The “slide to stop” slider is drawn by iOS: an app can change neither its words nor its color."
+            "value": "Leave this blank to show “Snooze for 15 min” with your selected duration. In a custom label, type {minutes} where the number should appear. For example, “Again in {minutes} min”. iOS controls the stop slider."
           }
         }
       }

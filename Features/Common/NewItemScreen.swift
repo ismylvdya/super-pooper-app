@@ -44,7 +44,7 @@ struct NewItemScreen: View {
             Text(current.kind == .task ? "task.new.hint" : "habits.new.hint")
                 .secondaryText(.hint)
         }
-        .searchOnTitleHold(usesUIKitRecognizer: false) { router.open(.search(.tasks)) }
+        .searchOnTitleHold { router.open(.search(.tasks)) }
         .background { FocusAfterAppearance(focus: focus).frame(width: 0, height: 0) }
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
@@ -54,7 +54,7 @@ struct NewItemScreen: View {
                 })
             }
         }
-        .navigationBarBackButtonHidden(current.nameProblem(model.nameProblem(in:)) != nil)
+        .tapBackButton(isVisible: current.nameProblem(model.nameProblem(in:)) == nil)
         .onAppear {
             if routeIndex == nil { routeIndex = router.path.lastIndex(of: .newItem(seed)) }
             if page == nil { page = current }

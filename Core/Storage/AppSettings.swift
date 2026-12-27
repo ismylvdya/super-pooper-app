@@ -98,6 +98,7 @@ struct AppSettings: Codable, Equatable, Sendable {
         var signingMessage: String
         /// A notification snoozed from its button comes again this many minutes later.
         var snoozeMinutes: Int
+        var alarmSnoozeMinutes: Int
         /// The sound of alarms that have none of their own (an id of `rules.json` → `alarms`).
         var alarmSound: String
         /// The word on an alarm's Snooze button; empty = the bundled one.
