@@ -24,6 +24,7 @@ struct ConflictVersionsScreen: View {
             .screenBackground()
             .navigationTitle(noteName)
             .navigationBarTitleDisplayMode(.inline)
+            .roundedNavigationTitle()
             .disabled(isSaving)
             .overlay {
                 if isSaving {

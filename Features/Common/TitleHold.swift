@@ -37,24 +37,8 @@ private struct TitleHoldAnchor: UIViewRepresentable {
         }
 
         func attach() {
-            guard window != nil, let action, let page = pageController, let bar = page.navigationController?.navigationBar else { return }
+            guard window != nil, let action, let page = navigationStackPage, let bar = page.navigationController?.navigationBar else { return }
             TitleHoldRecognizer.installed(on: bar).actions.setObject(TitleHoldBox(action), forKey: page)
-        }
-
-        /// The controller the navigation stack pushed this page in.
-        private var pageController: UIViewController? {
-            var responder: UIResponder? = self
-            while let next = responder?.next {
-                if let controller = next as? UIViewController {
-                    var page: UIViewController? = controller
-                    while let candidate = page {
-                        if let stack = candidate.navigationController, stack.viewControllers.contains(candidate) { return candidate }
-                        page = candidate.parent
-                    }
-                }
-                responder = next
-            }
-            return nil
         }
     }
 }

@@ -31,6 +31,7 @@ struct ProblemsSheet: View {
             .overlay { if lines.isEmpty { Text("problems.none").foregroundStyle(tokens.color(.secondaryText)) } }
             .navigationTitle(Text("problems.title"))
             .navigationBarTitleDisplayMode(.inline)
+            .roundedNavigationTitle()
             .toolbar { ToolbarItem(placement: .cancellationAction) { SheetCloseButton() } }
         }
         .bannerHost()

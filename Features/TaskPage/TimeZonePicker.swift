@@ -29,6 +29,7 @@ struct TimeZonePicker: View {
         .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always))
         .navigationTitle(Text("taskPage.timeZone"))
         .navigationBarTitleDisplayMode(.inline)
+        .roundedNavigationTitle()
     }
 
     private var now: Date { model.clock.now }

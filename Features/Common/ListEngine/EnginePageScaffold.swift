@@ -10,5 +10,6 @@ struct EnginePageScaffold<Content: View>: View {
             .ignoresSafeArea()
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.large)
+            .roundedNavigationTitle(centered: true)
     }
 }

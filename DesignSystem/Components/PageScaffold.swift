@@ -19,5 +19,6 @@ struct PageScaffold<Content: View>: View {
         .screenBackground()
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.large)
+        .roundedNavigationTitle(centered: true)
     }
 }

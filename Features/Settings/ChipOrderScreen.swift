@@ -29,5 +29,6 @@ struct ChipOrderScreen: View {
         .ignoresSafeArea()
         .navigationTitle(Text("chipOrder.title"))
         .navigationBarTitleDisplayMode(.large)
+        .roundedNavigationTitle(centered: true)
     }
 }
