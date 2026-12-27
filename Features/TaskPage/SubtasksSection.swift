@@ -19,6 +19,7 @@ struct SubtasksSection: View {
     @FocusState private var addsSubtask: Bool
     @State private var height: CGFloat = 0
     @FocusState private var editingDraftRow: Int?
+    @State private var orderCommit = ListOrderCommit<DayItem>()
     @State private var pendingAction: PendingAction?
 
     var body: some View {
@@ -116,6 +117,10 @@ struct SubtasksSection: View {
         let isLater = model.waitingSteps.contains(item.id)
         let started = item.task.isStarted && !isDone
         var chips = RowChip.listChips(for: item, order: [.date, .description], context: model.context(), icons: icons, tokens: tokens)
+        if let parent = item.task.projects.first.flatMap(model.task(named:)), item.task.status != parent.status {
+            chips.append(ListChip(kind: "status", content: .icon(.app(icons[.status])),
+                                  color: ThemeColor(UIColor(Color(hex: model.config.rules.vault.detachedSubtaskColor)))))
+        }
         if isLater {
             chips.append(ListChip(kind: "later", content: .text(L10n.string("taskPage.steps.later")),
                                   color: ThemeColor(tokens.uiColor(.secondaryText))))
@@ -134,11 +139,14 @@ struct SubtasksSection: View {
     }
 
     private func moved(_ sections: [ListSection<DayItem>]) {
-        Task { await model.reorderTasks(sections.flatMap(\.items).map(\.id)) }
+        orderCommit.submit(sections) { landed in
+            await model.reorderTasks(landed.flatMap(\.items).map(\.id))
+        }
     }
 
     /// Carried over the right part: under the one above; out from under its parent: a subtask of this task again.
     private func nested(_ name: String, _ nest: ListNest<String>) {
+        _ = orderCommit.takeForNesting()
         Task { await model.nest(name, under: nest.parent ?? editor.task.name, index: nest.index) }
     }
 

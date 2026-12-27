@@ -32,6 +32,7 @@ struct MorningReviewList: View {
     /// The task whose exact due date and time is being picked.
     @State private var pickingDue: String?
     @State var dropIn = ListDropIn()
+    @State private var orderCommit = ListOrderCommit<DayItem>()
     let openSearch: () -> Void
     /// Opens the new task's page where the review's host keeps pages.
     let openNewItem: (NewItemSeed) -> Void
@@ -87,6 +88,12 @@ struct MorningReviewList: View {
     }
 
     private func moved(_ sections: [ListSection<DayItem>], pool: DayPoolRows, setAside: [DayItem], day: LocalDate) {
+        orderCommit.submit(sections) { landed in
+            await commitMove(landed, pool: pool, setAside: setAside, day: day)
+        }
+    }
+
+    private func commitMove(_ sections: [ListSection<DayItem>], pool: DayPoolRows, setAside: [DayItem], day: LocalDate) async {
         let previous = Set(setAside.map(\.id))
         let aside = sections.first { $0.id == Self.setAsideSection }?.items ?? []
         let current = Set(aside.map(\.id))
@@ -94,13 +101,11 @@ struct MorningReviewList: View {
         let groups = pool.sectionChanges(in: sections)
         let putAside = familyRoots(aside, moving: current.subtracting(previous))
         let returned = familyRoots(setAside, moving: previous.subtracting(current))
-        Task {
-            for item in putAside {
-                await model.perform(item.isHabit ? .skipToday : .notToday, on: item.id, day: day)
-            }
-            for item in returned { await model.perform(.returnToToday, on: item.id, day: day) }
-            await model.relocatePoolRows(groups, order: order, on: day)
+        for item in putAside {
+            await model.perform(item.isHabit ? .skipToday : .notToday, on: item.id, day: day)
         }
+        for item in returned { await model.perform(.returnToToday, on: item.id, day: day) }
+        await model.relocatePoolRows(groups, order: order, on: day)
     }
 
     private func familyRoots(_ items: [DayItem], moving names: Set<String>) -> [DayItem] {
@@ -111,6 +116,7 @@ struct MorningReviewList: View {
 
     /// A carried row went into a family (today), or out of one to the top level where it was let go.
     private func nested(_ name: String, _ nest: ListNest<String>) {
+        _ = orderCommit.takeForNesting()
         Task {
             if let parent = nest.parent {
                 await model.nest(name, under: parent, index: nest.index)

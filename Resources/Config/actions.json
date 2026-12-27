@@ -343,6 +343,7 @@
     },
     "filedTask": {
       "actions": [
+        "openInObsidian",
         "returnFromDone",
         "delete"
       ]

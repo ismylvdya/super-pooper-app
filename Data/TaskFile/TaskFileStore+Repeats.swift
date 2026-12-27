@@ -86,26 +86,31 @@ extension TaskFileStore: TaskOrdering {
         try await location.withRoot { root in
             var snapshot = try await read(root: root)
             gatherSubtasks(&snapshot.document, habits: Set(snapshot.habits.keys))
-            let rank = Dictionary(ids.enumerated().map { ($1.value, $0) }, uniquingKeysWith: { first, _ in first })
-
-            func reorderSiblings(_ entries: inout [TaskEntry]) {
-                let places = entries.indices.filter { entries[$0].id.flatMap { rank[$0] } != nil }
-                let ordered = places.map { entries[$0] }.sorted {
-                    ($0.id.flatMap { rank[$0] } ?? .max) < ($1.id.flatMap { rank[$0] } ?? .max)
-                }
-                for (place, entry) in zip(places, ordered) { entries[place] = entry }
-                for index in entries.indices { reorderSiblings(&entries[index].children) }
-            }
-
-            for section in snapshot.document.sections.indices {
-                guard let kind = snapshot.document.sections[section].kind, kind != .done, kind != .trash else { continue }
-                for group in snapshot.document.sections[section].groups.indices {
-                    reorderSiblings(&snapshot.document.sections[section].groups[group].entries)
-                }
-            }
+            reorderLines(ids, in: &snapshot.document)
             try await write(snapshot.document, basedOn: snapshot, root: root, tracksLocalEdit: true)
             snapshot.indexNames()
             return items(of: snapshot)
+        }
+    }
+
+    func reorderLines(_ ids: [TaskID], in document: inout TaskDocument) {
+        guard !ids.isEmpty else { return }
+        let rank = Dictionary(ids.enumerated().map { ($1.value, $0) }, uniquingKeysWith: { first, _ in first })
+
+        func reorderSiblings(_ entries: inout [TaskEntry]) {
+            let places = entries.indices.filter { entries[$0].id.flatMap { rank[$0] } != nil }
+            let ordered = places.map { entries[$0] }.sorted {
+                ($0.id.flatMap { rank[$0] } ?? .max) < ($1.id.flatMap { rank[$0] } ?? .max)
+            }
+            for (place, entry) in zip(places, ordered) { entries[place] = entry }
+            for index in entries.indices { reorderSiblings(&entries[index].children) }
+        }
+
+        for section in document.sections.indices {
+            guard let kind = document.sections[section].kind, kind != .done, kind != .trash else { continue }
+            for group in document.sections[section].groups.indices {
+                reorderSiblings(&document.sections[section].groups[group].entries)
+            }
         }
     }
 }

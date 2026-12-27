@@ -1,7 +1,7 @@
 import Foundation
 
 /// An item in the store's trash (TaskNotes: a note in the vault's `.trash`).
-struct TrashedNote: Identifiable, Hashable, Sendable {
+struct TrashedNote: Codable, Identifiable, Hashable, Sendable {
     /// Where the trash keeps it; only the trash reads it.
     let id: String
     let name: String

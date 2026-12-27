@@ -2,47 +2,43 @@ import Foundation
 
 /// The history rows use the same checkbox vocabulary as the live Markdown line.
 enum HabitHistoryCSV {
-    private static let header = "date,checkbox,quantity"
+    private static let header = "date,done"
+    private static let legacyHeader = "date,checkbox,quantity"
+
+    static func isCurrent(_ text: String) -> Bool { text.hasPrefix("\n" + header + "\n") }
 
     static func decode(_ text: String, id: String, name: String, format: TaskFileFormat) -> [TaskEntry]? {
         let rows = text.split(whereSeparator: \.isNewline)
-        guard let first = rows.first, first == header else { return nil }
-        return rows.dropFirst().reduce(into: Optional<[TaskEntry]>([])) { entries, row in
-            guard entries != nil else { return }
+        guard let first = rows.first, first == header || first == legacyHeader else { return nil }
+        let legacy = first == legacyHeader
+        var entries: [TaskEntry] = []
+        for row in rows.dropFirst() {
             let fields = row.split(separator: ",", omittingEmptySubsequences: false)
-            guard fields.count == 3, let date = LocalDate(isoString: String(fields[0])),
-                  let mark = TaskEntry(line: "- [\(fields[1])] mark", format: format) else {
-                entries = nil
-                return
-            }
-            var entry = TaskEntry(box: mark.box, name: name)
+            guard fields.count == (legacy ? 3 : 2), let date = LocalDate(isoString: String(fields[0])) else { return nil }
+            var entry = TaskEntry(name: name)
             entry.id = id
             entry.completed = date
-            if !fields[2].isEmpty {
-                guard let amount = Int(fields[2]), amount > 0, entry.box == .done else {
-                    entries = nil
-                    return
-                }
-                entry.quantity = .amount(amount)
-            }
-            entries?.append(entry)
+            let symbol = legacy && !fields[2].isEmpty ? fields[2] : fields[1]
+            entry.readCheckbox(String(symbol), format: format, legacy: legacy && fields[2].isEmpty)
+            entries.append(entry)
         }
+        return entries
     }
 
     static func encode(_ entries: [TaskEntry], format: TaskFileFormat) -> String {
-        let rows = entries.sorted { ($0.completed?.isoString ?? "") > ($1.completed?.isoString ?? "") }.compactMap { entry -> String? in
-            guard let day = entry.completed else { return nil }
-            let box: String
-            switch entry.habitResultBox {
-            case .open: box = format.boxes.open
-            case .started: box = format.boxes.started
-            case .done: box = format.boxes.done
-            case .twice: box = format.boxes.twice
-            }
-            return [day.isoString, box, entry.quantityAmount.map(String.init) ?? ""].joined(separator: ",")
+        let rows = Dictionary(grouping: entries.compactMap { entry in entry.completed.map { ($0, entry) } }, by: { $0.0 })
+        let lines = rows.keys.sorted(by: >).map { day in
+            let entries = rows[day, default: []].map(\.1)
+            let symbol = entries.first(where: { $0.quantityAmount != nil })?.checkbox(format: format)
+                ?? (entries.filter(\.isChecked).count > 1 ? format.boxes.twice
+                    : entries.first(where: \.isChecked)?.checkbox(format: format))
+                ?? entries.first(where: { $0.box == .started })?.checkbox(format: format)
+                ?? "0"
+            return "\(day.isoString),\(symbol)"
         }
-        return (["", header] + rows + [""]).joined(separator: "\n")
+        return (["", header] + lines + [""]).joined(separator: "\n")
     }
+
 }
 
 extension TaskFileStore {
@@ -50,13 +46,35 @@ extension TaskFileStore {
         habitsFolder(root: root).appendingPathComponent(id + format.habitHistorySuffix)
     }
 
+    func readHistory(_ url: URL, id: String, name: String) throws -> (String, [TaskEntry])? {
+        guard fileSystem.fileExists(url) else {
+            historyCache[url] = nil
+            return nil
+        }
+        if let cached = historyCache[url], fileSystem.modificationDate(of: url) == cached.modified {
+            return (cached.text, cached.entries.map { original in
+                var entry = original
+                entry.name = name
+                return entry
+            })
+        }
+        let file = try fileSystem.read(url)
+        guard let entries = HabitHistoryCSV.decode(file.text, id: id, name: name, format: format) else {
+            throw TaskStoreError.brokenFrontmatter(url.lastPathComponent)
+        }
+        if let modified = file.modificationDate { historyCache[url] = (modified, file.text, entries) }
+        return (file.text, entries)
+    }
+
     func historyChanges(_ document: TaskDocument, basedOn snapshot: Snapshot, root: URL) -> [FileChange] {
         let entries = document.historyRows(ids: snapshot.historyIDs)
+        let previous = snapshot.original.historyRows(ids: snapshot.historyIDs)
         return snapshot.historyIDs.sorted().compactMap { id in
             let url = historyURL(for: id, root: root)
             let base = snapshot.source[url]
             let rows = entries[id] ?? []
             guard base != nil || !rows.isEmpty else { return nil }
+            if let base, HabitHistoryCSV.isCurrent(base), rows == previous[id, default: []] { return nil }
             let text = HabitHistoryCSV.encode(rows, format: format)
             guard base != text else { return nil }
             return FileChange(url: url, base: base, text: text, mergeMarkdown: false)
@@ -116,7 +134,19 @@ extension TaskDocument {
 
     func withoutHistory(ids: Set<String>) -> TaskDocument {
         var result = self
-        while result.remove(in: .done, where: { $0.id.map(ids.contains) == true && $0.completed != nil }) != nil {}
+        func keeping(_ entries: [TaskEntry]) -> [TaskEntry] {
+            entries.compactMap { original in
+                guard original.id.map(ids.contains) != true || original.completed == nil else { return nil }
+                var entry = original
+                entry.children = keeping(entry.children)
+                return entry
+            }
+        }
+        for section in result.sections.indices where result.sections[section].kind == .done {
+            for group in result.sections[section].groups.indices {
+                result.sections[section].groups[group].entries = keeping(result.sections[section].groups[group].entries)
+            }
+        }
         return result
     }
 }

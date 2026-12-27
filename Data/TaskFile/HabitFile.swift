@@ -100,7 +100,7 @@ extension TaskDocument {
             guard section == .done, entry.id == id, let day = entry.completed else { return }
             switch entry.habitResultBox {
             case .done:
-                if let amount = entry.quantityAmount {
+                if let amount = entry.quantityAmount, tracksQuantity {
                     if quantityDays.insert(day).inserted { quantities[day] = .amount(amount) }
                 } else {
                     counts[day, default: (0, 0)].done += 1

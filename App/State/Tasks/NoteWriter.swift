@@ -56,20 +56,24 @@ final class NoteWriter {
     }
 
     @discardableResult
-    func write(_ task: TaskItem, _ changes: [TaskEdit]) async -> Bool {
-        guard !changes.isEmpty else { return true }
-        guard let written = await apply(changes, to: task) else { return false }
+    func write(_ task: TaskItem, _ changes: [TaskEdit], order: [String] = [], publish: Bool = true) async -> Bool {
+        guard !changes.isEmpty || !order.isEmpty else { return true }
+        guard let written = await apply(changes, to: task, order: order) else { return false }
         if DoneFiling.isDue(written) { await fileAwayDoneTasks() }
-        await derived.publish()
+        if publish { await derived.publish() }
         return true
     }
 
     @discardableResult
-    private func apply(_ changes: [TaskEdit], to task: TaskItem) async -> TaskItem? {
+    private func apply(_ changes: [TaskEdit], to task: TaskItem, order: [String]) async -> TaskItem? {
         do {
-            let result = try await store.apply(changes, to: task)
-            tasks.written(result.task)
-            result.subtasks.forEach(tasks.written)
+            let result: TaskWriteResult
+            if let positioned = store as? PositionedTaskWriting {
+                result = try await positioned.apply(changes, to: task, order: order)
+            } else {
+                result = try await store.apply(changes, to: task)
+            }
+            tasks.written(result.orderedItems ?? ([result.task] + result.subtasks))
             if result.reloadFamily { await reloadFamilyState() }
             if let clashes = AppEvent.clashes(in: result, of: task.name) { appEvents.send(clashes) }
             return result.task
@@ -91,7 +95,7 @@ final class NoteWriter {
             do {
                 if let ordering = store as? TaskOrdering {
                     let written = try await ordering.reorder(items.map(\.id))
-                    written.forEach(tasks.written)
+                    tasks.written(written)
                 } else {
                     for (place, item) in items.enumerated() {
                         var moved = item
@@ -111,8 +115,8 @@ final class NoteWriter {
 
     /// Changes decided on the day's view of `task` (`DayStateController.local`) go back into the note's own zone.
     @discardableResult
-    func writeLocal(_ task: TaskItem, _ changes: [TaskEdit]) async -> Bool {
-        await write(task, ZonedTimes.stored(changes, of: task, calendar: day.calendar))
+    func writeLocal(_ task: TaskItem, _ changes: [TaskEdit], order: [String] = [], publish: Bool = true) async -> Bool {
+        await write(task, ZonedTimes.stored(changes, of: task, calendar: day.calendar), order: order, publish: publish)
     }
 
     /// A date picked on the day's view of a task (Soon): on the phone's clock, written in the note's own zone.

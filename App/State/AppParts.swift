@@ -6,6 +6,7 @@ import Foundation
 struct AppParts {
     /// What the parts talk to (repositories and the store).
     let services: AppServices
+    let appEvents: AppEventSink
     /// What the task store can do beyond the basics.
     let capabilities: StoreCapabilities
     let settings: SettingsController
@@ -29,6 +30,7 @@ struct AppParts {
 
     init(config: AppConfig, services: AppServices, appEvents: AppEventSink, clock: Clock, calendar: CalendarSource, delay: Delay) {
         self.services = services
+        self.appEvents = appEvents
         capabilities = StoreCapabilities(opensExternally: services.links != nil, hasTrash: services.trash != nil)
         let rules = config.rules
         let store = services.tasks
@@ -46,7 +48,7 @@ struct AppParts {
         texts = NoteTextEditor(tasks: tasks, store: store, appEvents: appEvents, delay: delay,
                                saveDelay: rules.editing.noteSaveDelaySeconds)
         undo = UndoController(tasks: tasks, writer: writer, store: store, trash: services.trash, day: day, sections: sections,
-                              derived: derived, appEvents: appEvents)
+                              derived: derived, appEvents: appEvents, deleteUndoMinutes: rules.vault.deleteUndoMinutes)
         dayCommands = DayCommands(day: day, sections: sections, tasks: tasks, writer: writer, derived: derived, appEvents: appEvents)
         notes = NoteCommands(tasks: tasks, writer: writer, texts: texts, store: store, links: services.links, backups: backups,
                              settings: settings, day: day, sections: sections, derived: derived, appEvents: appEvents,

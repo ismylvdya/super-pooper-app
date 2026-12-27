@@ -27,12 +27,14 @@ extension TaskFileStore {
 
     /// Copy/move operations put the destination first so a failed disk write leaves a duplicate, never a missing task.
     func write(_ document: TaskDocument, basedOn snapshot: Snapshot, root: URL, activeFirst: Bool = false,
-               habit: HabitFile? = nil, tracksLocalEdit: Bool = false) async throws {
+               habit: HabitFile? = nil, tracksLocalEdit: Bool = false, additional: [FileChange] = []) async throws {
         let active = fileURL(root: root)
         let archives: [(TaskSection, URL)] = [(.done, doneURL(root: root))]
         let visible = document.writingHabitParentNames(snapshot.habits.mapValues(\.name)).withoutHistory(ids: snapshot.historyIDs)
         let previous = snapshot.original.writingHabitParentNames(snapshot.habits.mapValues(\.name)).withoutHistory(ids: snapshot.historyIDs)
-        let changes = archives.compactMap { section, url in
+        let changes = archives.compactMap { section, url -> FileChange? in
+            guard snapshot.requiresMigration || previous.sections.first(where: { $0.kind == section })
+                != visible.sections.first(where: { $0.kind == section }) || snapshot.source[url] == nil else { return nil }
             let original = snapshot.source[url]
             return markdownChange(url, from: previous.archiveText(in: section, format: format, preserving: original),
                                   to: visible.archiveText(in: section, format: format, preserving: original), snapshot: snapshot)
@@ -51,9 +53,11 @@ extension TaskFileStore {
             let originals = ([active, doneURL(root: root)] + history.map(\.url)).filter(fileSystem.fileExists)
             _ = try backups.backup(originals, reason: "habit-history-csv")
         }
+        let oldCSVs = history.map(\.url).filter { snapshot.source[$0].map { !HabitHistoryCSV.isCurrent($0) } == true }
+        if !oldCSVs.isEmpty { _ = try backups.backup(oldCSVs, reason: "checkbox-history-format") }
         if !history.isEmpty { try fileSystem.createFolder(habitsFolder(root: root)) }
         let habitChange = try habit.map { try change(for: $0, basedOn: snapshot, root: root) }
-        try await commit([habitChange].compactMap { $0 } + history + markdown, track: tracksLocalEdit ? active : nil)
+        try await commit(additional + [habitChange].compactMap { $0 } + history + markdown, track: tracksLocalEdit ? active : nil)
     }
 
     func write(_ habit: HabitFile, basedOn snapshot: Snapshot, root: URL) async throws {
@@ -82,7 +86,7 @@ extension TaskFileStore {
         return FileChange(url: url, base: base, text: verifies ? projected : after, mergeMarkdown: true)
     }
 
-    private func commit(_ changes: [FileChange], track active: URL? = nil) async throws {
+    func commit(_ changes: [FileChange], track active: URL? = nil) async throws {
         let changes = changes.filter { $0.base != $0.text }
         let written = try await fileSystem.update(changes.map(\.url)) { [ubiquity] latest, urls in
             try zip(changes.indices, urls).map { index, url in
@@ -96,6 +100,7 @@ extension TaskFileStore {
                 throw TaskStoreError.staleWrite(url.lastPathComponent)
             }
         }
+        for url in written.keys where url.lastPathComponent.hasSuffix(format.habitHistorySuffix) { historyCache[url] = nil }
         if let previous = pendingMarkdownWrite, active == nil, written[previous.url] != nil {
             pendingMarkdownWrite = nil
         }

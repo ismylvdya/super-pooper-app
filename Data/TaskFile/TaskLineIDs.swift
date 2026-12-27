@@ -11,6 +11,13 @@ enum TaskLineIDs {
 
     static func open(_ name: String) -> String { openPrefix + name }
 
+    static func filedOccurrence(_ id: String, name: String, day: LocalDate) -> Int? {
+        let base = filedPrefix + name + separator + day.isoString
+        if id == base { return 0 }
+        guard id.hasPrefix(base + separator), let index = Int(id.dropFirst(base.count + separator.count)), index > 0 else { return nil }
+        return index - 1
+    }
+
     /// The parent as a line says it: a habit by its id, a plain task by its name in one word.
     static func written(_ parent: String) -> String {
         guard parent.hasPrefix(openPrefix) else { return parent }

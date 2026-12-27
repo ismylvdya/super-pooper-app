@@ -29,10 +29,10 @@ struct NotificationPlannerTests {
         #expect(plan([vitamins], at: "13:25").map(\.day.isoString) == days(22...27))
     }
 
-    @Test func markedDaysAreNotPlanned() {
+    @Test func completedDaysAreSkippedAndPartialDaysArePlanned() {
         let marked = vitamins.applying([.mark(.done, on: LocalDate("2026-10-21")),
                                         .mark(.partial, on: LocalDate("2026-10-23"))])
-        #expect(plan([marked], at: "08:00").map(\.day.isoString) == ["2026-10-22"] + days(24...27))
+        #expect(plan([marked], at: "08:00").map(\.day.isoString) == days(22...27))
     }
 
     @Test func theNextReminderOfTheDayStillComesAfterTheFirstDone() {

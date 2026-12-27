@@ -2,8 +2,8 @@ import Foundation
 
 /// One line of the tasks file: `- [ ] Name 📅 2026-11-04 ⏰ 14:00 ⚠️ 🆔 a1b2c3`, the lines indented under it that are
 /// not checkboxes (its text), and the checkboxes indented under it (its subtasks).
-struct TaskEntry: Equatable, Sendable {
-    enum Box: Equatable, Sendable { case open, started, done, twice }
+struct TaskEntry: Codable, Equatable, Sendable {
+    enum Box: String, Codable, Sendable { case open, started, done, twice }
 
     var box: Box = .open
     var name: String
@@ -52,6 +52,33 @@ extension TaskEntry {
         }
     }
 
+    var isChecked: Bool { habitResultBox == .done || habitResultBox == .twice }
+
+    func checkbox(format: TaskFileFormat) -> String {
+        switch habitResultBox {
+        case .open: return format.boxes.open
+        case .started: return format.boxes.started
+        case .done: return quantityAmount.map(String.init) ?? format.boxes.done
+        case .twice: return format.boxes.twice
+        }
+    }
+
+    mutating func readCheckbox(_ symbol: String, format: TaskFileFormat, legacy: Bool = false) {
+        switch symbol {
+        case format.boxes.started: box = .started
+        case format.boxes.done: box = .done
+        case format.boxes.twice: box = .twice
+        case format.boxes.legacyTwice where legacy: box = .twice
+        default:
+            if let count = Int(symbol), count > 0, symbol.allSatisfy({ $0.isASCII && $0.isNumber }) {
+                box = .done
+                quantity = .amount(count)
+            } else {
+                box = .open
+            }
+        }
+    }
+
     var quantityAmount: Int? {
         habitResultBox == .done ? quantity?.amount : nil
     }
@@ -59,19 +86,11 @@ extension TaskEntry {
 
 extension TaskEntry {
     /// The line without its indent, or nil for any other line.
-    init?(line: String, format: TaskFileFormat, alarmClockRings: Bool = true) {
-        guard line.hasPrefix("- ["), line.count >= 6 else { return nil }
-        let characters = Array(line)
-        guard characters[4] == "]", characters[5] == " " else { return nil }
-        switch String(characters[3]) {
-        case format.boxes.open: box = .open
-        case format.boxes.started: box = .started
-        case format.boxes.done: box = .done
-        case format.boxes.twice: box = .twice
-        default: return nil
-        }
-        var tokens = String(characters.dropFirst(6)).split(separator: " ", omittingEmptySubsequences: false).map(String.init)
+    init?(line: String, format: TaskFileFormat, alarmClockRings: Bool = true, legacyCheckbox: Bool = false) {
+        guard let (symbol, content) = Self.checkboxParts(in: line) else { return nil }
         name = ""
+        readCheckbox(symbol, format: format, legacy: legacyCheckbox)
+        var tokens = content.split(separator: " ", omittingEmptySubsequences: false).map(String.init)
         // Fields stand at the end of the line: the first token from the end that is no field ends them, and a marker in
         // the middle of a name stays part of it.
         let markers = format.markers
@@ -91,6 +110,13 @@ extension TaskEntry {
             tokens.removeLast()
         }
         name = tokens.joined(separator: " ")
+    }
+
+    static func checkboxParts(in line: String) -> (String, Substring)? {
+        guard line.hasPrefix("- ["), let end = line.firstIndex(of: "]") else { return nil }
+        let start = line.index(after: end)
+        guard start < line.endIndex, line[start] == " " else { return nil }
+        return (String(line[line.index(line.startIndex, offsetBy: 3)..<end]), line[line.index(after: start)...])
     }
 
     /// What a pool word says (`TaskFileFormat.PoolWord`).
@@ -139,15 +165,9 @@ extension TaskEntry {
     }
 
     /// The line without its indent.
-    func line(format: TaskFileFormat, writesPoolTags: Bool = true) -> String {
+    func line(format: TaskFileFormat, writesPoolTags: Bool = true, writesCompletion: Bool = true) -> String {
         let markers = format.markers
-        let symbol = switch habitResultBox {
-        case .open: format.boxes.open
-        case .started: format.boxes.started
-        case .done: format.boxes.done
-        case .twice: format.boxes.twice
-        }
-        var parts = ["- [\(symbol)]", name]
+        var parts = ["- [\(checkbox(format: format))]", name]
         func add(_ marker: String, _ value: String?) { if let value { parts += [marker, value] } }
         add(markers.date, date?.isoString)
         // A time that rings says so in its own marker; a sound of its own stands apart, as a rare thing.
@@ -169,8 +189,7 @@ extension TaskEntry {
         if writesPoolTags, inTodayPool { add(format.pool.marker, format.pool.tag) }
         if notTomorrow { add(format.pool.marker, format.pool.notTomorrowTag) }
         if writesPoolTags, let poolSection { add(format.pool.marker, format.pool.sectionPrefix + poolSection) }
-        add(markers.quantity, quantityAmount.map(String.init))
-        add(markers.completed, completed?.isoString)
+        if writesCompletion { add(markers.completed, completed?.isoString) }
         add(markers.deleted, deleted?.isoString)
         if writesID { add(markers.id, id) }
         return parts.joined(separator: " ")

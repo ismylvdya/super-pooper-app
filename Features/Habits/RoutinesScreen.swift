@@ -19,7 +19,9 @@ struct RoutinesScreen: View {
                             footer: AnyView(PlateHint(text: Text("routines.hint"))
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 .padding(.horizontal, ListTheme.app.rows.sideInset))) { row in
-                ListRowContent(title: row.id, titleColor: model.habits.first { $0.name == row.id }.map { ThemeColor(tokens.habitNameColor($0)) })
+                let habit = model.task(named: row.id)
+                ListRowContent(title: row.id, titleColor: habit.map { ThemeColor(tokens.habitNameColor($0)) },
+                               overline: habit?.projects.first)
             }
         }
     }

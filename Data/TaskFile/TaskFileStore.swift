@@ -53,6 +53,7 @@ actor TaskFileStore: TaskStore {
     let makeID: @Sendable () -> String
     let lookMemory: DayLookMemory
     let permanentDeletions: PermanentDeletionMemory
+    var historyCache: [URL: (modified: Date, text: String, entries: [TaskEntry])] = [:]
     var pendingMarkdownWrite: (url: URL, base: String, written: String)?
 
     init(location: VaultLocating, fileSystem: NoteFileSystem, ubiquity: UbiquityService, format: TaskFileFormat,
@@ -113,6 +114,7 @@ actor TaskFileStore: TaskStore {
         let url = fileURL(root: root)
         // A folder chosen by mistake (or the old TaskNotes one) stays as it is: the app makes no folders of its own there.
         guard fileSystem.fileExists(url.deletingLastPathComponent()) else { throw TaskStoreError.folderMissing(format.folder) }
+        try await migrateStorageNames(root: root)
         try await ensureDownloaded(url)
         if !fileSystem.fileExists(url) {
             let legacy = url.deletingLastPathComponent().appendingPathComponent(format.legacyFile)
@@ -127,7 +129,6 @@ actor TaskFileStore: TaskStore {
                 guard fileSystem.isMoved(legacy, to: url) else { throw TaskStoreError.notConfirmed(format.file) }
             }
         }
-        try await migrateArchiveNames(root: root)
         let text = try existingText(at: url)
         var source: [URL: String] = [:]
         source[url] = text
@@ -145,7 +146,8 @@ actor TaskFileStore: TaskStore {
                 document.takeArchive(kind, of: TaskDocument(text: archived, format: format))
             }
         }
-        var requiresMigration = hasInlineArchive || document.hadTodaySection
+        let cleansCheckboxes = document.recordedDay(format: format) != today()
+        var requiresMigration = hasInlineArchive || document.hadTodaySection || (cleansCheckboxes && document.hasInvalidCheckbox)
         if document.hadTodaySection {
             _ = try? backups.backup([url, done].filter(fileSystem.fileExists), reason: "format3")
             document.hadTodaySection = false
@@ -189,17 +191,21 @@ actor TaskFileStore: TaskStore {
         for id in ids.sorted() {
             let history = historyURL(for: id, root: root)
             try await ensureDownloaded(history)
-            guard let csv = try existingText(at: history) else { continue }
-            guard let rows = HabitHistoryCSV.decode(csv, id: id, name: habits.files[id]?.name ?? id, format: format) else {
-                throw TaskStoreError.brokenFrontmatter(history.lastPathComponent)
-            }
+            let name = habits.files[id]?.name ?? id
+            guard let cached = try readHistory(history, id: id, name: name) else { continue }
+            let (csv, rows) = cached
             source[history] = csv
+            requiresMigration = requiresMigration || !HabitHistoryCSV.isCurrent(csv)
             let legacyDays = Set(legacyRows[id, default: []].compactMap(\.completed))
             for row in rows where row.completed.map(legacyDays.contains) != true { document.insert(row, into: .done) }
         }
-        let doneText = source[done]
         requiresMigration = requiresMigration || !legacyRows.isEmpty
-            || (doneText.map { document.withoutHistory(ids: ids).archiveText(in: .done, format: format, preserving: $0) != $0 } ?? false)
+            || source[done].map { !$0.components(separatedBy: "\n").contains(format.checkboxFormatMarker) } == true
+            || (cleansCheckboxes && source[done].map { TaskDocument(text: $0, format: format).hasInvalidCheckbox } == true)
+        if requiresMigration {
+            let files = [url, done].filter { source[$0] != nil }
+            _ = try backups.backup(files, reason: "markdown-format")
+        }
         TaskLineIDs.assign(to: &document, habits: ids, habitNames: habits.files.mapValues(\.name))
         var snapshot = Snapshot(document: document, habits: habits.files, historyIDs: ids, source: source, original: document,
                                 requiresMigration: requiresMigration, hasInlineArchive: hasInlineArchive)
@@ -209,14 +215,17 @@ actor TaskFileStore: TaskStore {
 
     func oldArchiveURL(for url: URL) -> URL {
         let name = url.lastPathComponent
-        return url.deletingLastPathComponent().appendingPathComponent(name.prefix(1).uppercased() + name.dropFirst())
+        let first = name.prefix(1)
+        let previous = first == first.uppercased() ? first.lowercased() : first.uppercased()
+        return url.deletingLastPathComponent().appendingPathComponent(previous + name.dropFirst())
     }
 
-    private func migrateArchiveNames(root: URL) async throws {
+    private func migrateStorageNames(root: URL) async throws {
         let folder = fileURL(root: root).deletingLastPathComponent()
         let names = Set(try fileSystem.contents(of: folder).map(\.lastPathComponent))
-        let moves = try separateFiles(root: root).compactMap { _, target -> (URL, URL)? in
-            let old = oldArchiveURL(for: target)
+        let markdown = ([fileURL(root: root)] + separateFiles(root: root).map(\.1)).map { (oldArchiveURL(for: $0), $0) }
+        let legacyHabits = folder.appendingPathComponent(format.legacyHabitsFolder, isDirectory: true)
+        let moves = try (markdown + [(legacyHabits, habitsFolder(root: root))]).compactMap { old, target -> (URL, URL)? in
             let name = old.lastPathComponent
             guard name != target.lastPathComponent,
                   names.contains(name) || names.contains("." + name + ".icloud") else { return nil }
@@ -386,7 +395,7 @@ actor TaskFileStore: TaskStore {
                 if file.options.quantityTracking != nil { records.quantities[liveDay] = .partial }
                 else { records.marks[liveDay] = .partial }
             case .done:
-                if let amount = line.quantityAmount { records.quantities[liveDay] = .amount(amount) }
+                if let amount = line.quantityAmount, file.options.quantityTracking != nil { records.quantities[liveDay] = .amount(amount) }
                 else if file.options.quantityTracking == nil { records.marks[liveDay] = .done }
                 else { records.quantities[liveDay] = .amount(HabitQuantity.minimum) }
             case .twice: records.marks[liveDay] = .twice
@@ -450,6 +459,7 @@ actor TaskFileStore: TaskStore {
             turnDay(&snapshot, to: day)
             setDayMarker(in: &snapshot.document)
         }
+        advanceDeadlines(in: &snapshot, to: day)
         snapshot.document.forEachOpenLine { entry, _ in
             guard entry.inTodayPool, let date = logicalDay(of: entry), date != day || entry.time != nil else { return }
             entry.inTodayPool = false
@@ -459,7 +469,7 @@ actor TaskFileStore: TaskStore {
         var checked: [String] = []
         snapshot.document.walk { entry, section, _, _ in
             if section != .done, section != .archive, section != .trash, let id = entry.id,
-               snapshot.habits[id] == nil, entry.box == .done { checked.append(id) }
+               snapshot.habits[id] == nil, entry.isChecked { checked.append(id) }
         }
         for id in checked { completeCheckedSubtree(of: id, in: &snapshot) }
         carryMissedHabits(&snapshot, to: day)
@@ -486,8 +496,9 @@ actor TaskFileStore: TaskStore {
             guard !(entry.id.map(habits.contains) ?? false), section != .archive else { return }
             entry.inTodayPool = false
             if let word = entry.poolSection, !lasting.contains(word) { entry.poolSection = nil }
-            guard entry.box != .done, let date = logicalDay(of: entry), date < day else { return }
+            guard !entry.isChecked, let date = logicalDay(of: entry), date < day else { return }
             entry.isOverdue = true
+            entry.date = date
             entry.time = nil
             entry.zone = nil
             entry.alarm = nil
@@ -496,10 +507,11 @@ actor TaskFileStore: TaskStore {
         let items = items(of: snapshot)
         let due = TodayPool.dayTurn(items, today: day, boundary: boundary())
         for item in items.reversed() where due.contains(item.name) {
-            snapshot.document.update(id: item.id.value) { $0.inTodayPool = true }
-            guard let place = place(of: item.id.value, in: snapshot.document),
-                  place.section != .soon || place.parent == nil && !alreadyPooled.contains(item.id.value),
-                  var taken = snapshot.document.remove(where: { $0.id == item.id.value })?.entry else { continue }
+            let id = item.id.value
+            snapshot.document.update(id: id) { $0.inTodayPool = true }
+            guard let place = place(of: id, in: snapshot.document),
+                  place.section != .soon || place.parent == nil && !alreadyPooled.contains(id),
+                  var taken = snapshot.document.remove(where: { $0.id == id })?.entry else { continue }
             taken.parent = place.parent ?? place.tag
             snapshot.document.insert(taken, into: .soon, atTop: true)
         }
@@ -509,7 +521,26 @@ actor TaskFileStore: TaskStore {
         }
         for id in staleParentTags { snapshot.document.update(id: id) { $0.parent = nil } }
         // What the review planned yesterday kept out of today has stayed out: its mark goes.
+        advanceDeadlines(in: &snapshot, to: day)
         snapshot.document.forEachOpenLine { entry, _ in entry.notTomorrow = false }
+    }
+
+    private func advanceDeadlines(in snapshot: inout Snapshot, to day: LocalDate) {
+        var due: [(id: String, section: TaskSection, parent: String?)] = []
+        snapshot.document.walk { entry, section, parent, _ in
+            guard section == .halfYear || section == .someday, let id = entry.id, snapshot.habits[id] == nil,
+                  !entry.isChecked, let date = logicalDay(of: entry), date <= day else { return }
+            due.append((id, section, parent?.id ?? entry.parent))
+        }
+        let moving = Set(due.map(\.id))
+        for row in due.reversed() where row.parent.map(moving.contains) != true {
+            guard var entry = snapshot.document.remove(in: row.section, where: { $0.id == row.id })?.entry else { continue }
+            entry.parent = row.parent
+            entry.inTodayPool = logicalDay(of: entry) == day && entry.time == nil && !entry.notTomorrow && !entry.showsAsProject
+            if let parent = row.parent, self.place(of: parent, in: snapshot.document)?.section == .soon,
+               snapshot.document.insert(entry, under: parent, at: 0) { continue }
+            snapshot.document.insert(entry, into: .soon, atTop: true)
+        }
     }
 
     nonisolated func nameProblem(in name: String) -> NoteNameProblem? {

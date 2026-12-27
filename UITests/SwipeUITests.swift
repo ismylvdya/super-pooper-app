@@ -39,26 +39,25 @@ final class SwipeUITests: XCTestCase {
         XCTAssertTrue(banner.waitForExistence(timeout: 15), "banner \(text)", file: file, line: line)
     }
 
-    func testRightSwipeLeavesOpenTaskAndLeftSwipeAsksForDeletion() {
+    func testRightSwipeLeavesOpenTaskAndLeftSwipeOffersUndo() {
         launch("superpooper://lists/thisWeek")
         let task = find("Разобрать почту")
         swipe(task, right: true)
         XCTAssertTrue(task.isHittable)
         swipe(task)
-        let alert = app.alerts.firstMatch
-        XCTAssertTrue(alert.waitForExistence(timeout: 5))
-        alert.buttons["Delete"].tap()
+        XCTAssertTrue(app.buttons["banner.undo"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.alerts.firstMatch.exists)
         XCTAssertTrue(task.waitForNonExistence(timeout: 5))
     }
 
-    func testDeletingAFiledTaskAsksForConfirmation() {
+    func testDeletingAFiledTaskCanBeUndone() {
         launch("superpooper://lists/done")
         let old = find("Старая сделанная задача")
         swipe(old)
-        let alert = app.alerts.firstMatch
-        XCTAssertTrue(alert.waitForExistence(timeout: 5))
-        alert.buttons["Delete"].tap()
-        XCTAssertTrue(old.waitForNonExistence(timeout: 5))
+        let undo = app.buttons["banner.undo"]
+        XCTAssertTrue(undo.waitForExistence(timeout: 5))
+        undo.tap()
+        XCTAssertTrue(row("Старая сделанная задача").waitForExistence(timeout: 10))
     }
 
     func testDoneListReturnsFiledTasksFromTheMenu() {

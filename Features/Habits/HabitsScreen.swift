@@ -65,6 +65,7 @@ struct HabitsScreen: View {
                                   Task { await model.cycleHabit(habit.name, on: today) }
                               },
                               titleStyle: rounded, titleColor: ThemeColor(tokens.habitNameColor(habit)),
+                              overline: habit.projects.first,
                               iconPopover: habit.habit.quantityTracking.map { range in
                                   { AnyView(HabitQuantityPicker(habit: habit, day: today, range: range, model: model)) }
                               })

@@ -73,7 +73,9 @@ final class AppModel {
         await parts.dayCommands.nest(name, under: parent, index: index)
     }
     /// Carried out of its family to the top level, its line where it was let go in `order` (the list's rows).
-    func unnest(_ name: String, order: [String]) async { await parts.dayCommands.unnest(name, order: order) }
+    func unnest(_ name: String, order: [String], section: String? = nil, on date: LocalDate? = nil) async {
+        await parts.dayCommands.unnest(name, order: order, section: section, on: date)
+    }
     func canNest(_ name: String, order: [String]) -> Bool { parts.dayCommands.canNest(name, order: order) }
     /// The pool sections of `day` as the user arranged them, or the defaults.
     func sections(on day: LocalDate) -> DaySections { parts.sections.snapshot(on: day) }
@@ -123,7 +125,7 @@ final class AppModel {
 
     /// Full sync: the tasks, auto-promotion, Calendar and Reminders, then widgets and notifications. `announce` reports
     /// what changed (pull to refresh).
-    func sync() async { await parts.sync.sync() }
+    func sync() async { await parts.sync.sync(); await parts.undo.recoverPendingDelete() }
     func ensureLoaded() async { await parts.sync.ensureLoaded() }
     func syncWhenTheDayEnds() async { await parts.sync.syncWhenTheDayEnds() }
     var canSimulateDayTurn: Bool { parts.sync.canSimulateDayTurn }

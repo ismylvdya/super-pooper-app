@@ -36,7 +36,7 @@ struct DayBuilder: Sendable {
             guard inDay, !task.showsAsProject, !steps.waiting.contains(task.name), !steps.projects.contains(task.name) else { continue }
             var item = DayItem(task: task, state: membership.state(of: task), problems: taskProblems)
             item.project = steps.projectOf[task.name]
-            if let owner, !times.times(of: task).isEmpty { item.project = task.projects.first ?? owner.name }
+            if !times.times(of: task).isEmpty, let parent = task.projects.first { item.project = parent }
             items.append(item)
         }
 

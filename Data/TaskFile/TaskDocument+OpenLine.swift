@@ -26,8 +26,20 @@ extension TaskDocument {
             return nil
         }
         guard let entry = found(where: { kind, entry in kind != .trash && !(kind == .done && entry.writesID) }) ?? found(where: { _, _ in true }) else { return nil }
-        let wanted = entry.line(format: format)
+        let wanted = entry.line(format: format, writesPoolTags: false, writesCompletion: false)
         let lines = writtenText.components(separatedBy: "\n")
+        if let date = entry.completed, !entry.writesID {
+            let title = "### " + date.isoString
+            if let start = lines.firstIndex(of: title) {
+                let group = lines.indices.dropFirst(start + 1).prefix { !lines[$0].hasPrefix("##") }
+                let matching = group.filter { index in
+                    TaskEntry(line: lines[index].trimmingCharacters(in: .whitespaces), format: format)?.name == entry.name
+                }
+                if let index = TaskLineIDs.filedOccurrence(id, name: entry.name, day: date).flatMap({ matching.reversed().dropFirst($0).first }) {
+                    return OpenLine(number: index, name: entry.name)
+                }
+            }
+        }
         let exact = lines.firstIndex { $0.trimmingCharacters(in: .whitespaces) == wanted }
         let index = exact ?? lines.firstIndex { line in
             let parsed = TaskEntry(line: line.trimmingCharacters(in: .whitespaces), format: format)

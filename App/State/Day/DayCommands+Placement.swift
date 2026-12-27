@@ -37,7 +37,7 @@ extension DayCommands {
         case .pool(let date, let section, let rows, let nested):
             let selected = sections.snapshot(on: date).order.first { $0.id == section }
             let tag = selected.flatMap { PoolSectionTag.tag(of: $0, definitions: sections.definitions) }
-            destination = .pool(date, sectionTag: section == nil ? task.poolSection : tag)
+            destination = .pool(date, sectionTag: tag)
             order = rows
             parent = nested
         }
@@ -48,15 +48,18 @@ extension DayCommands {
             // The destination decides the planning level and pool membership for this drop.
             edits += nesting.filter { $0.field == .projects || $0.field == .subtaskOrder }
         }
-        guard await write(task, edits) else { return }
+        guard await write(task, edits, order: order, publish: false) else { return }
         switch landing {
         case .pool(let date, let section, _, _):
-            placeInSection(name, section, on: date)
+            if section == nil {
+                sections.update(on: date) { $0.membership = $0.membership.filter { !$0.key.isSameNoteName(as: name) } }
+            } else {
+                placeInSection(name, section, on: date)
+            }
         case .list, .scheduled:
             sections.update(on: context.today) { $0 = $0.removing([name]) }
         }
-        if order.isEmpty { await derived.publish() }
-        else { await setPoolOrder(order) }
+        await derived.publish()
     }
 
     private func relocateHabit(_ name: String, to landing: TaskLanding, slot: LocalTime?) async {

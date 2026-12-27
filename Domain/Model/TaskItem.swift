@@ -37,6 +37,8 @@ struct TaskItem: Identifiable, Hashable, Codable, Sendable {
     var timeZone: String?
     var habit = HabitOptions()
     var completedDate: LocalDate?
+    var filedParentID: TaskID?
+    var filedDepth: Int?
     var dateCreated: Date?
     /// `date_created` on the clock it was written by (no zone): where a habit's days and history start.
     var created: TaskDue?

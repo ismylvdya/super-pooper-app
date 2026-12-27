@@ -2,12 +2,14 @@ import Foundation
 
 extension TaskFileStore {
     /// A finished ordinary branch is filed as one tree. Repeating descendants keep their open lines.
-    func completedTaskTree(_ original: TaskEntry, snapshot: inout Snapshot, preservesDates: Bool = false) -> TaskEntry {
+    func completedTaskTree(_ original: TaskEntry, snapshot: inout Snapshot, forFiling: Bool = true) -> TaskEntry {
         var entry = original
-        entry.box = .done
-        entry.completed = (preservesDates ? original.completed : nil) ?? today()
-        entry.inTodayPool = false
-        entry.poolSection = nil
+        if !entry.isChecked { entry.box = .done }
+        entry.completed = forFiling ? today() : nil
+        if forFiling {
+            entry.inTodayPool = false
+            entry.poolSection = nil
+        }
         entry.isOverdue = false
         entry.children = []
         for child in original.children {
@@ -16,7 +18,7 @@ extension TaskFileStore {
                 habit.parent = nil
                 snapshot.document.insert(habit, into: .soon, atTop: true)
             } else {
-                var completed = completedTaskTree(child, snapshot: &snapshot, preservesDates: preservesDates)
+                var completed = completedTaskTree(child, snapshot: &snapshot, forFiling: forFiling)
                 completed.parent = nil
                 entry.children.append(completed)
             }
@@ -26,11 +28,11 @@ extension TaskFileStore {
 
     func completeCheckedSubtree(of id: String, in snapshot: inout Snapshot) {
         guard let location = place(of: id, in: snapshot.document), location.section != .done,
-              location.entry.box == .done, snapshot.habits[id] == nil else { return }
+              location.entry.isChecked, snapshot.habits[id] == nil else { return }
         var family = location.entry
         collectLinkedChildren(of: &family, from: &snapshot.document)
         guard !family.children.isEmpty else { return }
-        let completed = completedTaskTree(family, snapshot: &snapshot, preservesDates: true)
+        let completed = completedTaskTree(family, snapshot: &snapshot, forFiling: false)
         snapshot.document.update(id: id, in: location.section) { $0 = completed }
     }
 

@@ -14,7 +14,7 @@ enum TaskPlacementMove {
         case .list(let status):
             var edits = marking.changes(setting: status, on: task)
             if task.due != nil, status.isThisWeek || fromScheduled { edits.append(.due(nil)) }
-            return edits + outsidePool(task)
+            return edits + (status.isThisWeek ? [.inTodayPool(true), .poolSection(nil)] : outsidePool(task))
         case .pool(let day, let tag):
             var edits = marking.changes(setting: .thisWeek, on: task)
             if day == context.today {

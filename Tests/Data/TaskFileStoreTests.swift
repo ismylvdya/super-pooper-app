@@ -60,12 +60,12 @@ struct TaskFileStoreTests {
     }
 
 
-    @Test func libraryFilesMigrateToLowercaseWithoutLosingTasks() async throws {
+    @Test func libraryFilesMigrateToCanonicalNamesWithoutLosingTasks() async throws {
         let repository = store()
         try write("## Next actions\n- [ ] Current\n")
         let folder = file.deletingLastPathComponent()
         for (name, text) in [
-            ("Done.md", "## Done\n- [x] Finished ✅ 2026-10-20\n"),
+            ("done.md", "## Done\n- [x] Finished ✅ 2026-10-20\n"),
             ("Archive.md", "## Archive\n- [ ] Filed away\n"),
             ("Trash.md", "## Trash\n- [ ] Deleted\n"),
         ] {
@@ -74,8 +74,8 @@ struct TaskFileStoreTests {
 
         _ = try await repository.load()
         let names = Set(try FileManager.default.contentsOfDirectory(atPath: folder.path))
-        #expect(names.contains("done.md") && names.isDisjoint(with: ["archive.md", "trash.md"]))
-        #expect(names.isDisjoint(with: ["Done.md", "Archive.md", "Trash.md"]))
+        #expect(names.contains(format.doneFile) && names.isDisjoint(with: ["archive.md", "trash.md"]))
+        #expect(names.isDisjoint(with: ["done.md", "Archive.md", "Trash.md"]))
         #expect(try await repository.filedTasks().map(\.name) == ["Finished"])
         #expect(Set(try await repository.load().tasks.map(\.name)) == ["Current", "Filed away"])
         #expect(!(try text()).contains("Deleted"))
@@ -258,7 +258,7 @@ struct TaskFileStoreTests {
         #expect(try await repository.text(of: task) == "From Obsidian")
     }
 
-    private let archiveLinks = "%% SuperPooper index %%\n## [[done]]  \n## [[archive]]  \n## [[trash]]  \n%% End SuperPooper index %%\n"
+    private let archiveLinks = "%% SuperPooper index %%\n## [[Done]]  \n## [[archive]]  \n## [[trash]]  \n%% End SuperPooper index %%\n"
 
     @Test func syncReplacesTheOldTreeAndKeepsOneFooter() async throws {
         let store = store()
@@ -289,7 +289,7 @@ struct TaskFileStoreTests {
         #expect(try String(contentsOf: file, encoding: .utf8) == saved)
     }
 
-    private let doneLink = "%% SuperPooper index %%\n## [[done]]  \n%% End SuperPooper index %%\n"
+    private let doneLink = "%% SuperPooper index %%\n## [[Done]]  \n%% End SuperPooper index %%\n"
 
     private func history(of habit: TaskItem) throws -> String {
         let folder = file.deletingLastPathComponent().appendingPathComponent(format.habitsFolder)
@@ -336,6 +336,93 @@ struct TaskFileStoreTests {
         #expect(entry?.name == "Call the doctor: urgent" && entry?.box == .started && entry?.isHigh == true && entry?.feel == .pleasant)
         #expect(entry?.date == LocalDate("2026-11-04") && entry?.time == LocalTime("14:00") && entry?.zone == "Asia/Tokyo")
         #expect(entry?.line(format: format) == line.replacingOccurrences(of: " ⏳ 60", with: ""))
+    }
+
+    @Test func returningToTodayUsesTheFrontOfDayAndTimedAndPastMoveToNextActions() async throws {
+        let yesterday = today.adding(days: -1)
+        try write("""
+        %% day \(yesterday) %%
+        ## Next actions
+        ### Today Pool
+        #### Day
+        - [ ] Existing
+        ### Not Today
+        - [ ] Set aside 🏊 not_tomorrow_pool
+        ## Soon
+        - [ ] Timed 📅 \(today) 🕐 10:00
+        ## Someday
+        - [ ] Overdue 📅 \(yesterday)
+        """)
+        let store = store()
+        let loaded = try await store.load().tasks
+        #expect(loaded.first { $0.name == "Timed" }?.status == .thisWeek)
+        #expect(loaded.first { $0.name == "Overdue" }?.status == .thisWeek)
+        let setAside = try #require(loaded.first { $0.name == "Set aside" })
+        _ = try await store.apply([.inTodayPool(true), .poolSection(nil)], to: setAside)
+        #expect(try text().contains("#### Day\n- [ ] Set aside\n- [ ] Existing"))
+    }
+
+    @Test func undoRestoresDeletedHabitSettingsAndHistoryFromTheOneSlot() async throws {
+        let store = store()
+        let habit = try await store.create(NoteDraft(status: .habit), named: "Run")
+        _ = try await store.apply([.mark(.twice, on: today.adding(days: -1))], to: habit)
+        let csv = try history(of: habit)
+        let saved = try #require(try await store.delete(habit))
+        #expect(try await store.load().tasks.isEmpty)
+        let settings = doneFile.deletingLastPathComponent().appendingPathComponent(format.habitsFolder)
+        #expect(!FileManager.default.fileExists(atPath: settings.appendingPathComponent(habit.id.value + ".json").path))
+        #expect(!FileManager.default.fileExists(atPath: settings.appendingPathComponent(habit.id.value + format.habitHistorySuffix).path))
+        let reopened = self.store()
+        #expect(try await reopened.notes().map(\.id) == [saved.id])
+        #expect(try await reopened.restore(saved) == habit.name)
+        #expect(try history(of: habit) == csv)
+        #expect(try await reopened.load().tasks.first?.dayMark(on: today.adding(days: -1)) == .twice)
+    }
+
+    @Test func filedFamilyMovesAcrossDatesAndItsChildCanLeaveTheTree() async throws {
+        let yesterday = today.adding(days: -1)
+        try """
+        ## Done
+        ### \(today)
+        - [x] Parent
+            - [x] Child
+        ### \(yesterday)
+        - [x] Earlier
+        """.write(to: doneFile, atomically: true, encoding: .utf8)
+        let store = store()
+        let rows = try await store.filedTasks()
+        let parent = try #require(rows.first { $0.name == "Parent" })
+        let child = try #require(rows.first { $0.name == "Child" })
+        let earlier = try #require(rows.first { $0.name == "Earlier" })
+        #expect(child.filedDepth == 1 && child.filedParentID == parent.id)
+        let moved = try await store.arrangeFiled([.init(day: yesterday, entries: [earlier.id, parent.id, child.id])], nesting: nil)
+        #expect(moved.map(\.name) == ["Earlier", "Parent", "Child"])
+        #expect(moved.allSatisfy { $0.completedDate == yesterday })
+        let movedChild = try #require(moved.last)
+        let unnested = try await store.arrangeFiled([.init(day: today, entries: [movedChild.id])],
+                                                    nesting: .init(entry: movedChild.id, parent: nil, index: 0))
+        #expect(unnested.first { $0.name == "Child" }?.filedDepth == 0)
+        #expect(try text().contains("### \(today)\n- [x] Child\n"))
+    }
+
+    @Test func cleansUnknownCheckboxesAtDayTurnAndTreatsNumbersAsChecked() async throws {
+        try write("""
+        \(format.formatMarker)
+        \(format.checkboxFormatMarker)
+        %% day \(today.adding(days: -1)) %%
+        ## Next actions
+        - [q] Unknown
+        - [/] Partial
+        - [0] Zero
+        - [15] Quantity
+        - [t] Twice
+        """)
+        let loaded = try await store().load().tasks
+        let statuses = Dictionary(uniqueKeysWithValues: loaded.map { ($0.name, $0.status) })
+        #expect(statuses["Unknown"] == .thisWeek && statuses["Partial"] == .thisWeek && statuses["Zero"] == .thisWeek)
+        #expect(statuses["Quantity"] == .done && statuses["Twice"] == .done)
+        let written = try text()
+        #expect(written.contains("- [ ] Unknown") && written.contains("- [ ] Zero"))
     }
 
     @Test func aMarkerInsideANameStaysInTheName() {
@@ -422,13 +509,13 @@ struct TaskFileStoreTests {
         #expect(habit.isHabit)
         let marked = try await store.apply([.mark(.twice, on: today)], to: habit).task
         #expect(marked.marks[today] == .twice)
-        #expect(try text().contains("- [2] Run 📅 \(today)"))
+        #expect(try text().contains("- [t] Run 📅 \(today)"))
         let loaded = try await store.load().tasks.first
         #expect(loaded?.marks[today] == .twice && loaded?.habit.timeOfDay == .morning && loaded?.recurrence == rule)
         let tomorrow = self.store(today: today.adding(days: 1))
         let rolled = try #require(try await tomorrow.load().tasks.first)
         #expect(rolled.dayMark(on: today) == .twice)
-        #expect(try history(of: habit).contains("\(today),2,"))
+        #expect(try history(of: habit).contains("\(today),t"))
         #expect(try text().contains("- [ ] Run 📅 \(today.adding(days: 1))"))
         _ = try await tomorrow.apply([.mark(nil, on: today)], to: rolled)
         #expect(try await tomorrow.load().tasks.first?.dayMark(on: today) == nil)
@@ -455,14 +542,14 @@ struct TaskFileStoreTests {
         let tracking = HabitQuantity(maximum: 10, step: 1)
         let recording = try await store.apply([.habitQuantityTracking(tracking), .habitQuantity(.amount(1), on: today)], to: marked).task
         let loaded = try await store.load().tasks.first
-        #expect(try text().contains("Run 📅 \(today) 🔢 1"))
+        #expect(try text().contains("[1] Run 📅 \(today)"))
         #expect(loaded?.habit.quantityTracking == tracking && loaded?.quantityEntry(on: today) == .amount(1))
         #expect(loaded?.isDone(on: today) == true)
 
         let marking = TaskMarking(today: today)
         let attempted = try await store.apply(marking.changes(marking: recording, as: .partial), to: recording).task
         #expect(try text().contains("- [/] Run 📅 \(today)"))
-        #expect(try !text().contains("Run 📅 \(today) 🔢 1"))
+        #expect(try !text().contains("[1] Run 📅 \(today)"))
         #expect(try await store.load().tasks.first?.quantityEntry(on: today) == .partial)
         #expect(!attempted.isDone(on: today) && !DayItem(habit: attempted, on: today).isFinished)
 
@@ -498,8 +585,8 @@ struct TaskFileStoreTests {
         let migrated = try String(contentsOf: doneFile, encoding: .utf8)
         #expect(!migrated.contains("Run"))
         #expect(try text().contains("- [/] Run 📅 \(today)"))
-        #expect(try history(of: habit).contains("\(yesterday), ,"))
-        #expect(try history(of: habit).contains("\(earlier),x,2"))
+        #expect(try history(of: habit).contains("\(yesterday),0"))
+        #expect(try history(of: habit).contains("\(earlier),2"))
     }
 
     @Test func aRenameKeepsTheHabitsDaysAndSubtasks() async throws {
@@ -515,8 +602,8 @@ struct TaskFileStoreTests {
         let store = store()
         let task = try await store.create(draft(), named: "Milk")
         let habit = try await store.create(NoteDraft(status: .habit), named: "Run")
-        #expect(try await store.delete(task) == nil)
-        #expect(try await store.delete(habit) == nil)
+        #expect(try await store.delete(task) != nil)
+        #expect(try await store.delete(habit) != nil)
         #expect(try await store.load().tasks.isEmpty)
         let written = try text()
         #expect(!written.contains("Milk") && !written.contains("Run"))
@@ -553,7 +640,9 @@ struct TaskFileStoreTests {
         _ = try await store.mirror(DayMirror(sections: [.init(title: "Evening", names: ["B", "A"])], timed: [:]))
         let written = try text()
         #expect(written.contains("#### Evening\n- [ ] B\n- [ ] A"))
-        #expect(try await store.load().tasks.filter(\.isInTodayPool).map(\.name) == ["B", "A"])
+        let after = try await store.load().tasks
+        #expect(after.filter { $0.poolSection == "evening" }.map(\.name) == ["B", "A"])
+        #expect(after.first { $0.name == "C" }?.isInTodayPool == true)
         #expect(!written.contains("in_today_pool") && !written.contains("section_evening"))
     }
 
@@ -607,7 +696,7 @@ struct TaskFileStoreTests {
         let third = try await store.create(draft(), named: "Haircut")
         #expect(third.name == "Haircut")
         let written = try text()
-        #expect(written.contains("- [x] Haircut ✅ \(today.isoString)\n"))
+        #expect(written.contains("- [x] Haircut\n"))
         #expect(written.contains("- [ ] Haircut\n"), "a plain task keeps no id in the file: \(third.name)")
         #expect(try await store.load().tasks.map(\.name) == ["Haircut"])
     }
@@ -772,7 +861,7 @@ struct TaskFileStoreTests {
         #expect(child.projects == ["New parent"])
         _ = try await store.apply([.complete(on: today)], to: child)
         let checked = try text()
-        #expect(checked.contains("    - [ ] First\n    - [x] Detached "))
+        #expect(checked.contains("    - [ ] First\n    - [x] Detached\n"))
         #expect(!checked.contains("🔼 New_parent"))
         #expect(try await store.filedTasks().isEmpty)
 
@@ -801,7 +890,7 @@ struct TaskFileStoreTests {
     @Test func migrationLeavesYamlAtTheStartAndSeparatesItFromTheBody() async throws {
         try write("---\naliases: []\n---\n## Next actions\n- [ ] Example\n")
         _ = try await store().load()
-        #expect(try text().hasPrefix("---\naliases: []\n---\n\n%% format 2 %%\n%% day \(today) %%"))
+        #expect(try text().hasPrefix("---\naliases: []\n---\n\n%% format 2 %%\n%% checkbox format 2 %%\n%% day \(today) %%"))
     }
 
     @Test func doneMovesToItsOwnFile() async throws {
@@ -810,7 +899,7 @@ struct TaskFileStoreTests {
         let tasks = try String(contentsOf: file, encoding: .utf8)
         let done = try String(contentsOf: file.deletingLastPathComponent().appendingPathComponent(format.doneFile), encoding: .utf8)
         #expect(!tasks.contains("Old") && !tasks.contains("## Done"))
-        #expect(done.contains("## Done\n### 2026-01-01\n- [x] Old ✅ 2026-01-01"))
+        #expect(done.contains("## Done\n### 2026-01-01\n- [x] Old"))
     }
 
     /// A new day takes off every pool mark and puts it on what is due: what is undated in Next actions, and what is dated
@@ -837,10 +926,11 @@ struct TaskFileStoreTests {
                   + "## Someday\n- [ ] Paint 📅 \(today.isoString)\n")
         let tasks = try await store().load().tasks
         #expect(tasks.filter(\.isInTodayPool).allSatisfy { $0.status == .thisWeek })
-        #expect(Set(tasks.filter(\.isInTodayPool).map(\.name)) == ["Paint"])
+        #expect(Set(tasks.filter(\.isInTodayPool).map(\.name)) == ["Paint", "Visa"])
         let file = try text()
-        #expect(file.contains("#### Day\n- [ ] Paint 📅 \(today.isoString)\n"))
-        #expect(file.contains("    - [ ] Visa 📅 \(today.isoString)"))
+        #expect(file.contains("- [ ] Paint 📅 \(today.isoString)\n"))
+        #expect(file.contains("- [ ] Visa 📅 \(today.isoString) 🔼 Trip"))
+        #expect(tasks.first { $0.name == "Visa" }?.status == .thisWeek)
     }
 
     /// Kept out of tomorrow in yesterday's review: the day's turn leaves it out of the pool and takes the mark away.
@@ -863,11 +953,11 @@ struct TaskFileStoreTests {
         try write("%% day \(today.isoString) %%\n\n## Next actions\n## Soon\n- [ ] Call 📅 \(today.isoString) 🏊 in_today_pool\n")
         let store = store()
         let task = try #require(try await store.load().tasks.first)
-        #expect(!task.isInTodayPool && task.status == .halfYear)
+        #expect(task.status == .thisWeek)
         _ = try await store.apply([.inTodayPool(false)], to: task)
         let reloaded = try #require(try await store.load().tasks.first)
-        #expect(reloaded.due == TaskDue(day: today) && !reloaded.isInTodayPool && reloaded.status == .halfYear)
-        #expect(try text().contains("## Soon\n- [ ] Call 📅 \(today.isoString)\n"))
+        #expect(reloaded.due == TaskDue(day: today) && !reloaded.isInTodayPool && reloaded.status == .thisWeek)
+        #expect(try text().contains("### Not Today\n- [ ] Call 📅 \(today.isoString)\n"))
     }
 
     /// A date set to today or earlier brings a task into the pool; a later one takes it out.
@@ -966,7 +1056,7 @@ struct TaskFileStoreTests {
         let (store, tasks) = try await parentAndStore("## Next actions\n- [ ] Pack 📅 \(today.isoString) 🏊 in_today_pool\n    - [ ] Earrings 🏊 in_today_pool\n")
         let out = try await store.apply([.inTodayPool(false)], to: try #require(tasks.first { $0.name == "Earrings" }))
         #expect(!out.task.isInTodayPool && out.task.projects == ["Pack"])
-        #expect(try text().contains("### Outside Today Pool\n- [ ] Earrings 🔼 Pack\n"))
+        #expect(try text().contains("### Not Today\n- [ ] Earrings 🔼 Pack\n"))
         let reloaded = try #require(try await store.load().tasks.first { $0.name == "Earrings" })
         _ = try await store.apply([.inTodayPool(true)], to: reloaded)
         #expect(try text().contains("- [ ] Pack 📅 \(today.isoString)\n    - [ ] Earrings\n"))

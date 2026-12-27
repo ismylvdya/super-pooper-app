@@ -31,20 +31,24 @@ final class UndoController {
     private let writer: NoteWriter
     private let store: TaskStore
     private let trash: TaskTrash?
+    private let deleteUndoMinutes: Double
     private let day: DayStateController
     private let sections: DaySectionsController
     private let derived: DerivedStatePublisher
     private let appEvents: AppEventSink
     private(set) var last: Step?
+    private var pendingDelete: Step?
+    var availableStep: Step? { last ?? pendingDelete }
     /// The step taken back last, for Redo; a new step forgets it.
     private(set) var undone: Step?
 
     init(tasks: TaskState, writer: NoteWriter, store: TaskStore, trash: TaskTrash?, day: DayStateController,
-         sections: DaySectionsController, derived: DerivedStatePublisher, appEvents: AppEventSink) {
+         sections: DaySectionsController, derived: DerivedStatePublisher, appEvents: AppEventSink, deleteUndoMinutes: Double = 30) {
         self.tasks = tasks
         self.writer = writer
         self.store = store
         self.trash = trash
+        self.deleteUndoMinutes = deleteUndoMinutes
         self.day = day
         self.sections = sections
         self.derived = derived
@@ -86,7 +90,15 @@ final class UndoController {
     /// The action has run: when it changed anything, the banner offers to take it back.
     func offer(_ step: Step, trashed: [TrashedNote]) {
         var step = step
-        step.trashed = trashed
+        if store is PositionedTaskWriting, step.action == .delete, let note = trashed.last {
+            if trashed.count > 1, let task = note.task {
+                step = Step(action: .delete, names: [note.name], notes: [task], along: [], day: step.day, sections: step.sections)
+            }
+            step.trashed = [note]
+            keepDeleteStep(step, note: note)
+        } else {
+            step.trashed = trashed
+        }
         guard trashed.count > 0 || day.dayState != step.day || step.notes.contains(where: { tasks.task(named: $0.name) != $0 })
         else { return }
         last = step
@@ -96,13 +108,15 @@ final class UndoController {
 
     /// Puts back what the step's action changed; a step that is no longer the latest is left alone.
     func undo(_ id: UUID) async {
-        guard let step = last, step.id == id else { return }
-        last = nil
+        guard let step = [last, pendingDelete].compactMap({ $0 }).first(where: { $0.id == id }) else { return }
+        if last?.id == id { last = nil }
+        if pendingDelete?.id == id { pendingDelete = nil }
         undone = step
         do {
             try await bringBack(step)
         } catch {
             appEvents.send(.failure(AppFailure(error)))
+            return
         }
         for before in step.notes {
             guard let now = tasks.task(named: before.name) else { continue }
@@ -111,6 +125,27 @@ final class UndoController {
         day.restore(step.day)
         sections.restore(step.sections)
         await derived.publish()
+    }
+
+    func recoverPendingDelete() async {
+        guard store is PositionedTaskWriting, pendingDelete == nil, let trash,
+              let notes = try? await trash.notes(), let note = notes.last else { return }
+        var step = Step(action: .delete, names: [note.name], notes: [], along: [], day: day.dayState,
+                        sections: sections.storedSnapshots())
+        step.trashed = [note]
+        keepDeleteStep(step, note: note)
+    }
+
+    private func keepDeleteStep(_ step: Step, note: TrashedNote) {
+        pendingDelete = step
+        let remaining = (note.trashedAt ?? day.clock.now).addingTimeInterval(deleteUndoMinutes * 60)
+            .timeIntervalSince(day.clock.now)
+        Task { [weak self] in
+            try? await Task.sleep(for: .seconds(max(0, remaining)))
+            guard let self, self.pendingDelete?.id == step.id else { return }
+            self.pendingDelete = nil
+            if self.last?.id == step.id { self.last = nil }
+        }
     }
 
     /// The step to do again, forgotten as it is taken: running it makes a new step.
@@ -133,6 +168,10 @@ final class UndoController {
             await tasks.reload(from: store)
             // The trash puts a note back among the tasks; a done one goes on into the done folder, where it was.
             if step.filed != nil { await writer.fileAwayDoneTasks() }
+            if step.filed != nil || step.trashed.contains(where: { $0.task?.status == .done }),
+               let rows = try? await store.filedTasks() {
+                tasks.setFiled(rows)
+            }
         }
         for before in step.notes where tasks.task(named: before.name) == nil {
             guard let filed = writer.filed(from: before.id) else { continue }

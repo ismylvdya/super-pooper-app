@@ -23,6 +23,7 @@ struct BacklogPage: View {
     let barEdges: Edge.Set
     /// The screen's margins beside the page.
     let edgeInset: CGFloat
+    @State private var orderCommit = ListOrderCommit<DayItem>()
     @State private var dropIn = ListDropIn()
 
     var body: some View {
@@ -57,10 +58,11 @@ struct BacklogPage: View {
     private func moved(_ new: [ListSection<DayItem>]) {
         let order = new.flatMap(\.items).map(\.id)
         guard order != rows.map(\.id) else { return }
-        Task { await model.reorderTasks(order) }
+        orderCommit.submit(new) { sections in await model.reorderTasks(sections.flatMap(\.items).map(\.id)) }
     }
 
     private func nested(_ name: String, _ nest: ListNest<String>) {
+        _ = orderCommit.takeForNesting()
         Task {
             if let parent = nest.parent {
                 await model.nest(name, under: parent, index: nest.index)

@@ -47,19 +47,27 @@ enum TodayPool {
     /// timeline instead), a later one takes it out, and a later level without such a date takes it out too. An edit that says so itself (`.inTodayPool`) decides.
     static func settled(_ task: TaskItem, was: TaskItem?, changes: [TaskEdit], today: LocalDate, boundary: LocalTime) -> TaskItem {
         var task = task
-        if let due = task.due, due.logicalDay(boundary: boundary) != today {
-            task.isInTodayPool = false
-            return task
+        if let due = task.due {
+            let dueDay = due.logicalDay(boundary: boundary)
+            if dueDay <= today, !task.isHabit, TaskStatus.open.contains(task.status) { task.status = .thisWeek }
+            if dueDay != today {
+                task.isInTodayPool = false
+                return task
+            }
         }
         guard !task.isHabit, !changes.contains(where: \.isTodayPool) else { return task }
-        if task.due != was?.due, let due = task.due {
-            let day = due.logicalDay(boundary: boundary)
-            task.isInTodayPool = day == today && due.time == nil
-            // The pool is Next actions': a task of Soon or Someday that comes into it moves there.
-            if task.isInTodayPool, TaskStatus.open.contains(task.status) { task.status = .thisWeek }
-        } else if task.status != was?.status, !task.status.isThisWeek, !task.status.isCompleted,
-                  !isDue(task, today: today, boundary: boundary) {
+        if task.showsAsProject {
             task.isInTodayPool = false
+        } else if task.due != was?.due || task.status != was?.status {
+            if let due = task.due {
+                task.isInTodayPool = due.time == nil && TaskStatus.open.contains(task.status)
+                if task.isInTodayPool { task.status = .thisWeek }
+            } else if !task.status.isCompleted {
+                task.isInTodayPool = task.status.isThisWeek
+            }
+        }
+        if task.isInTodayPool && was?.isInTodayPool != true && !changes.contains(where: { $0.field == .poolSection }) {
+            task.poolSection = nil
         }
         return task
     }

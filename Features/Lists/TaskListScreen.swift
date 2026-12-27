@@ -20,6 +20,7 @@ struct TaskListScreen: View {
     let listID: String
     @State private var pendingAction: PendingAction?
     @State private var dropIn = ListDropIn()
+    @State private var orderCommit = ListOrderCommit<ListedRow>()
 
     var body: some View {
         let list = model.config.lists.list(listID)
@@ -28,8 +29,8 @@ struct TaskListScreen: View {
             ReorderableList(sections: Binding(get: { sections(contents) }, set: { moved($0) }), look: "lists",
                             actions: menu, traits: traits, swipes: swipes, onNest: nested, dropIn: dropIn,
                             onDropIn: { newItemDropped($0, contents: contents) },
-                            features: listID == "done" ? .filedNotes : .all.subtracting([.crossList, .crossSection, .renameSections]),
-                            lockedSections: listID == "done" ? Set(sections(contents).map(\.id)) : [],
+                            features: listID == "done" ? .filedNotes.union([.carry, .crossSection, .nesting, .treeLines, .autoscroll]) : .all.subtracting([.crossList, .crossSection, .renameSections]),
+                            lockedSections: listID == "done" ? ["pending-subtasks"] : [],
                             onTap: { row in
                                 router.open(row.filed.map { .filedTask($0.id) } ?? .task(row.item.id))
                             },
@@ -50,7 +51,7 @@ struct TaskListScreen: View {
             .actionConfirmation($pendingAction) { handler.run($0) }
     }
 
-    private static let filed = "filed"
+    private static let filedPrefix = "filed-day:"
 
     /// The search of this list: its own tasks.
     private var search: Route { .search(.list(listID)) }
@@ -88,13 +89,15 @@ struct TaskListScreen: View {
         if !pending.isEmpty {
             result.append(ListSection(id: "pending-subtasks", title: L10n.string("lists.donePendingSubtasks"), items: pending))
         }
-        if !days.isEmpty {
-            result.append(ListSection(id: Self.filed, title: L10n.string("lists.doneFile"), items: []))
-            result += days.map { day in
-                let title = day?.isoString ?? L10n.string("lists.doneUndated")
-                let rows = groups[day, default: []].map { ListedRow(item: DayItem(listed: $0), filed: $0) }
-                return ListSection(id: "filed-day:" + title, title: title, items: rows)
+        result += days.map { day in
+            let title = day?.isoString ?? L10n.string("lists.doneUndated")
+            let rows = groups[day, default: []].map { task in
+                var item = DayItem(listed: task)
+                item.depth = task.filedDepth ?? 0
+                if task.filedParentID == nil { item.project = task.projects.first }
+                return ListedRow(item: item, filed: task)
             }
+            return ListSection(id: Self.filedPrefix + (day?.isoString ?? ""), title: title, items: rows)
         }
         return result
     }
@@ -114,17 +117,31 @@ struct TaskListScreen: View {
 
     /// A level's rows in their new order.
     private func moved(_ new: [ListSection<ListedRow>]) {
-        guard listID != "done" else { return }
+        orderCommit.submit(new) { landed in
+            if listID == "done" { await commitFiled(landed, nesting: nil) }
+            else { await commitOpen(landed) }
+        }
+    }
+
+    private func commitOpen(_ new: [ListSection<ListedRow>]) async {
         let old = sections(model.listContents(listID, query: ""))
-        for section in new where section.id != Self.filed {
+        for section in new {
             let order = section.items.map(\.item.id)
             guard old.first(where: { $0.id == section.id })?.items.map(\.item.id) != order else { continue }
-            Task { await model.reorderTasks(order) }
+            await model.reorderTasks(order)
         }
     }
 
     /// Carried into a family (over the right part under the row above), or out of one to the top level where it was let go.
     private func nested(_ id: String, _ nest: ListNest<String>) {
+        let landed = orderCommit.takeForNesting() ?? sections(model.listContents(listID, query: ""))
+        if listID == "done" {
+            let items = landed.flatMap(\.items)
+            guard let entry = items.first(where: { $0.id == id })?.filed?.id else { return }
+            let parent = nest.parent.flatMap { target in items.first(where: { $0.id == target })?.filed?.id }
+            Task { await commitFiled(landed, nesting: .init(entry: entry, parent: parent, index: nest.index)) }
+            return
+        }
         guard let name = ListedRow.name(of: id) else { return }
         Task {
             if let parent = nest.parent {
@@ -136,12 +153,24 @@ struct TaskListScreen: View {
         }
     }
 
+    private func commitFiled(_ sections: [ListSection<ListedRow>], nesting: FiledNesting?) async {
+        let days = sections.compactMap { section -> FiledDayOrder? in
+            guard section.id.hasPrefix(Self.filedPrefix) else { return nil }
+            return FiledDayOrder(day: LocalDate(isoString: String(section.id.dropFirst(Self.filedPrefix.count))),
+                                 entries: section.items.compactMap { $0.filed?.id })
+        }
+        await model.arrangeFiled(days, nesting: nesting)
+    }
+
     private var traits: ListTraits<ListedRow> {
         var traits = ListTraits<ListedRow>()
-        traits.depth = { $0.filed == nil ? $0.item.depth : 0 }
+        traits.depth = { $0.item.depth }
         // A high-priority task's soft red over its row, as in the pool.
         traits.fill = { [tokens] in tokens.plateTint(for: $0.item.task).map(ThemeColor.init) }
-        traits.canNest = { [model] child, parent in model.canNest(child.item.id, order: [parent.item.id, child.item.id]) }
+        traits.canNest = { [model] child, parent in
+            if child.filed != nil { return parent.filed != nil && child.id != parent.id }
+            return model.canNest(child.item.id, order: [parent.item.id, child.item.id])
+        }
         return traits
     }
 

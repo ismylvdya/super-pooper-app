@@ -43,19 +43,19 @@ extension AppModel {
     }
 
     /// The action needs its confirmation first: it has one, and it cannot be taken back here.
-    func needsConfirmation(_ action: ActionDefinition) -> Bool {
-        action.needsConfirmation && !parts.undo.canUndo(action)
+    func needsConfirmation(_ action: ActionDefinition, kind: NoteKind = .task) -> Bool {
+        action.needsConfirmation && (action.id == .delete && kind != .task || !parts.undo.canUndo(action))
     }
 
     /// The banner's Undo: what the latest action offering it changed goes back.
     func undo(_ id: UUID) async { await parts.undo.undo(id) }
 
     /// The bar's Undo and Redo ("…"): the latest action that can be taken back, and the one just taken back.
-    var canUndo: Bool { parts.undo.last != nil }
+    var canUndo: Bool { parts.undo.availableStep != nil }
     var canRedo: Bool { parts.undo.undone != nil }
 
     func undoLast() async {
-        guard let step = parts.undo.last else { return }
+        guard let step = parts.undo.availableStep else { return }
         await parts.undo.undo(step.id)
     }
 
@@ -192,6 +192,19 @@ extension AppModel {
 
     func setTitleSave(_ id: UUID, save: (() async -> Void)?) { parts.sync.setTitleSave(id, save: save) }
     func hasPendingBody(of name: String) -> Bool { parts.texts.hasPendingChanges(in: name) }
+
+    func filedExternalURL(_ task: TaskItem) async -> URL? {
+        await parts.services.links?.externalURL(for: task)
+    }
+
+    func arrangeFiled(_ days: [FiledDayOrder], nesting: FiledNesting?) async {
+        guard let store = parts.services.tasks as? FiledTaskOrdering else { return }
+        do {
+            parts.tasks.setFiled(try await store.arrangeFiled(days, nesting: nesting))
+        } catch {
+            parts.appEvents.send(.failure(AppFailure(error)))
+        }
+    }
 
     func filedText(_ task: TaskItem) async throws -> String { try await parts.services.tasks.text(of: task) }
 
