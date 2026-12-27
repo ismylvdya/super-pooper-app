@@ -34,10 +34,8 @@ struct RecurrenceEditorSection: View {
         PlateSection(header: "recurrenceEditor.header", info: "info.recurrenceEditor",
                      hint: withNext(Text(verbatim: RecurrenceText.describe(draft, calendar: model.calendar)))) {
             PlateRow(icon: .recurrence, title: "recurrenceEditor.frequency") {
-                Picker("recurrenceEditor.frequency", selection: edit(\.frequency)) {
-                    ForEach(RecurrenceFrequency.allCases, id: \.self) { Text(LocalizedStringKey($0.titleKey)).tag($0) }
-                }
-                .labelsHidden()
+                PageChoiceMenu(title: "recurrenceEditor.frequency", selection: edit(\.frequency),
+                               options: RecurrenceFrequency.allCases) { L10n.string($0.titleKey) }
             }
             PlateRow(icon: nil, title: "recurrenceEditor.interval", indent: true) {
                 Stepper(L10n.format("recurrenceEditor.every", draft.interval, L10n.string(draft.frequency.unitKey)),
@@ -80,12 +78,11 @@ struct RecurrenceEditorSection: View {
     /// As in Apple Calendar: "Each" day number, or "On the" first … last day or weekday of the month.
     @ViewBuilder private func monthlyRows(_ draft: RecurrenceDraft) -> some View {
         PlateRow(icon: nil, title: "recurrenceEditor.monthlyDay", indent: true) {
-            Picker("recurrenceEditor.monthlyDay", selection: Binding(get: { draft.monthlyMode },
-                                                                     set: { mode in change { $0.setMonthlyMode(mode) } })) {
-                Text("recurrenceEditor.each").tag(MonthlyPattern.Mode.each)
-                Text("recurrenceEditor.onThe").tag(MonthlyPattern.Mode.onThe)
+            PageChoiceMenu(title: "recurrenceEditor.monthlyDay",
+                           selection: Binding(get: { draft.monthlyMode }, set: { mode in change { $0.setMonthlyMode(mode) } }),
+                           options: MonthlyPattern.Mode.allCases) { mode in
+                L10n.string(mode == .each ? "recurrenceEditor.each" : "recurrenceEditor.onThe")
             }
-            .labelsHidden()
         }
         switch draft.monthlyMode {
         case .each:
@@ -97,23 +94,19 @@ struct RecurrenceEditorSection: View {
             }
         case .onThe:
             PlateRow(icon: nil, title: "recurrenceEditor.ordinal", indent: true) {
-                Picker("recurrenceEditor.ordinal", selection: edit(\.monthlyPattern.ordinal)) {
-                    ForEach(MonthlyPattern.Ordinal.allCases, id: \.self) { ordinal in
-                        Text(LocalizedStringKey("recurrenceEditor.ordinal." + String(describing: ordinal))).tag(ordinal)
-                    }
+                PageChoiceMenu(title: "recurrenceEditor.ordinal", selection: edit(\.monthlyPattern.ordinal),
+                               options: MonthlyPattern.Ordinal.allCases) { ordinal in
+                    L10n.string("recurrenceEditor.ordinal." + String(describing: ordinal))
                 }
-                .labelsHidden()
             }
             PlateRow(icon: nil, title: "recurrenceEditor.kind", indent: true) {
-                Picker("recurrenceEditor.kind", selection: edit(\.monthlyPattern.kind)) {
-                    ForEach(MonthlyPattern.Kind.all, id: \.self) { kind in
-                        switch kind {
-                        case .day: Text("recurrenceEditor.kind.day").tag(kind)
-                        case .weekday(let weekday): Text(verbatim: weekday.name(.full, in: model.calendar)).tag(kind)
-                        }
+                PageChoiceMenu(title: "recurrenceEditor.kind", selection: edit(\.monthlyPattern.kind),
+                               options: MonthlyPattern.Kind.all) { kind in
+                    switch kind {
+                    case .day: L10n.string("recurrenceEditor.kind.day")
+                    case .weekday(let weekday): weekday.name(.full, in: model.calendar)
                     }
                 }
-                .labelsHidden()
             }
         }
     }

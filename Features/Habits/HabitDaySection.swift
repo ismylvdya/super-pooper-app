@@ -19,11 +19,11 @@ struct HabitDaySection: View {
                         .accessibilityIdentifier("taskPage.high")
                 }
                 PlateRow(icon: .timeOfDay, title: "habitPage.timeOfDay", info: "info.habitPage.timeOfDay") {
-                    Picker("habitPage.timeOfDay", selection: Binding(get: { task.habit.timeOfDay }, set: { editor.apply([.timeOfDay($0)]) })) {
-                        Text("habitPage.timeOfDay.any").tag(HabitTimeOfDay?.none)
-                        ForEach(HabitTimeOfDay.allCases, id: \.self) { Text(LocalizedStringKey(String("habitPage.timeOfDay.") + $0.rawValue)).tag(HabitTimeOfDay?.some($0)) }
+                    PageChoiceMenu(title: "habitPage.timeOfDay",
+                                   selection: Binding(get: { task.habit.timeOfDay }, set: { editor.apply([.timeOfDay($0)]) }),
+                                   options: [nil] + HabitTimeOfDay.allCases.map(Optional.some)) { routine in
+                        L10n.string("habitPage.timeOfDay." + (routine?.rawValue ?? "any"))
                     }
-                    .labelsHidden()
                 }
                 FeelPicker(editor: editor)
             }

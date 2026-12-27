@@ -13,12 +13,14 @@ struct HabitGoalRows: View {
         let kind = Self.kind(options.skipRule)
         Group {
             PlateRow(icon: .goal, title: "habitPage.goal.rule", info: "info.habitPage.goal") {
-                Picker("habitPage.goal.rule", selection: Binding(get: { kind }, set: set)) {
-                    Text("habitPage.goal.none").tag(Kind.none)
-                    if !options.harmful { Text("habitPage.goal.skips").tag(Kind.skips) }
-                    Text("habitPage.goal.weekly").tag(Kind.goal)
+                PageChoiceMenu(title: "habitPage.goal.rule", selection: Binding(get: { kind }, set: set),
+                               options: options.harmful ? [Kind.none, .goal] : Kind.allCases) { choice in
+                    switch choice {
+                    case .none: L10n.string("habitPage.goal.none")
+                    case .skips: L10n.string("habitPage.goal.skips")
+                    case .goal: L10n.string("habitPage.goal.weekly")
+                    }
                 }
-                .labelsHidden()
             }
             switch options.skipRule {
             case .none:
