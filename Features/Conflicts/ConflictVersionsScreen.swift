@@ -16,6 +16,7 @@ struct ConflictVersionsScreen: View {
     @State private var pendingResolution: String?
     @State private var confirmsResolution = false
     @State private var draft: String?
+    @State private var isChoosingVersion = false
     @State private var isEditing = false
     @State private var isSaving = false
 
@@ -31,9 +32,12 @@ struct ConflictVersionsScreen: View {
                 }
             }
             .toolbar {
-                if isEditing {
+                if isEditing || isChoosingVersion {
                     ToolbarItem(placement: .topBarTrailing) {
-                        Button("conflicts.merge.compare") { isEditing = false }
+                        Button("conflicts.merge.compare") {
+                            isChoosingVersion = false
+                            isEditing = false
+                        }
                     }
                 } else if draft != nil {
                     ToolbarItem(placement: .topBarTrailing) {
@@ -69,6 +73,8 @@ struct ConflictVersionsScreen: View {
                 ContentUnavailableView("conflicts.noLongerConflicted", systemImage: "checkmark.icloud")
             } else if isEditing {
                 mergeEditor(canSave: comparison.canResolve)
+            } else if isChoosingVersion {
+                versionPicker(comparison)
             } else {
                 VStack(spacing: 0) {
                     if !comparison.canResolve {
@@ -79,9 +85,10 @@ struct ConflictVersionsScreen: View {
                         }
                         .padding(tokens.space(.chipHorizontal))
                     }
-                    ConflictDiffView(comparison: comparison, calendar: model.calendar) { version in
-                        versionActions(version, canResolve: comparison.canResolve)
-                    }
+                    Button("conflicts.chooseVersion") { isChoosingVersion = true }
+                        .buttonStyle(.borderedProminent)
+                        .padding(tokens.space(.chipHorizontal))
+                    ConflictDiffView(comparison: comparison, calendar: model.calendar)
                 }
             }
         }
@@ -97,18 +104,38 @@ struct ConflictVersionsScreen: View {
         reload += 1
     }
 
-    @ViewBuilder private func versionActions(_ version: NoteVersion, canResolve: Bool) -> some View {
-        if canResolve, let text = version.text {
-            Button("conflicts.keep") { confirmResolution(text) }
-                .accessibilityIdentifier("conflict.keep")
-            Button("conflicts.merge.start") {
-                draft = text
-                isEditing = true
+    private func versionPicker(_ comparison: ConflictComparison) -> some View {
+        List {
+            ForEach(comparison.versions) { version in
+                Section {
+                    if let text = version.text {
+                        Button("conflicts.keep") { confirmResolution(text) }
+                            .disabled(!comparison.canResolve)
+                        Button("conflicts.merge.start") {
+                            isChoosingVersion = false
+                            draft = text
+                            isEditing = true
+                        }
+                        .disabled(!comparison.canResolve)
+                    } else {
+                        Text(version.contents == .missing ? "conflicts.missingVersion" : "conflicts.unavailableVersion")
+                    }
+                } header: {
+                    VStack(alignment: .leading) {
+                        Text(verbatim: version.conflictTitle)
+                        if let modified = version.modified {
+                            Text(DateText.format(modified, Date.FormatStyle(date: .abbreviated, time: .standard), calendar: model.calendar))
+                        }
+                    }
+                }
             }
-        } else if version.contents == .missing {
-            Text("conflicts.missingVersion")
-        } else {
-            Button("conflicts.retry", action: reloadVersions)
+            if !comparison.canResolve {
+                Section {
+                    retryButton
+                } footer: {
+                    Text("conflicts.unavailableHint")
+                }
+            }
         }
     }
 

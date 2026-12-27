@@ -1,11 +1,10 @@
 import SwiftUI
 
-struct ConflictDiffView<VersionActions: View>: View {
+struct ConflictDiffView: View {
     @Environment(\.tokens) private var tokens
     @Environment(\.displayScale) private var displayScale
     let comparison: ConflictComparison
     let calendar: Calendar
-    @ViewBuilder let versionActions: (NoteVersion) -> VersionActions
 
     var body: some View {
         GeometryReader { geometry in
@@ -43,7 +42,7 @@ struct ConflictDiffView<VersionActions: View>: View {
                 let version = comparison.versions[index]
                 HStack(alignment: .top, spacing: tokens.space(.chipGap)) {
                     VStack(alignment: .leading, spacing: tokens.space(.titleDetailGap)) {
-                        Text(verbatim: title(version))
+                        Text(verbatim: version.conflictTitle)
                             .font(.headline)
                             .lineLimit(2)
                         if let modified = version.modified {
@@ -59,18 +58,6 @@ struct ConflictDiffView<VersionActions: View>: View {
                             Text("conflicts.noFinalNewline").secondaryText(.hint)
                         }
                     }
-                    Spacer(minLength: 0)
-                    Menu {
-                        versionActions(version)
-                    } label: {
-                        Label("conflicts.versionActions", systemImage: "ellipsis.circle")
-                            .labelStyle(.iconOnly)
-                            .frame(width: tokens.bar(.uprightBarButton), height: tokens.bar(.uprightBarButton))
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .foregroundStyle(tokens.color(.systemBlue))
-                    .accessibilityIdentifier("conflict.versionActions.\(index)")
                 }
                 .padding(tokens.space(.chipHorizontal))
                 .frame(width: width, alignment: .topLeading)
@@ -121,10 +108,6 @@ struct ConflictDiffView<VersionActions: View>: View {
             .allowsHitTesting(false)
     }
 
-    private func title(_ version: NoteVersion) -> String {
-        version.isCurrent ? L10n.string("conflicts.current") : L10n.format("conflicts.other", version.device ?? L10n.string("conflicts.unknownDevice"))
-    }
-
     private func lineLabel(_ line: ConflictDiff.Line?) -> String {
         let digits = comparison.diff.lineNumberDigits
         guard let line else { return String(repeating: " ", count: digits + 2) }
@@ -152,5 +135,11 @@ struct ConflictDiffView<VersionActions: View>: View {
         case .modified: tokens.color(.warning)
         default: tokens.color(.secondaryText)
         }
+    }
+}
+
+extension NoteVersion {
+    var conflictTitle: String {
+        isCurrent ? L10n.string("conflicts.current") : L10n.format("conflicts.other", device ?? L10n.string("conflicts.unknownDevice"))
     }
 }
