@@ -43,14 +43,20 @@ struct UserNotificationScheduler: NotificationScheduling {
     }
 
     func registerCategories(_ registry: ActionRegistry, habitActionsEnabled: Bool, snoozeTitle: String) {
-        func category(_ id: String, _ menu: ActionMenu, allowsMarks: Bool = true, deleteEventTitle: String? = nil) -> UNNotificationCategory {
-            let actions = registry.actions(in: menu).filter { allowsMarks || !$0.id.setsHabitMark }.map { definition in
+        func category(_ id: String, _ menu: ActionMenu, deleteEventTitle: String? = nil) -> UNNotificationCategory {
+            let actions = registry.actions(in: menu).compactMap { definition -> UNNotificationAction? in
+                let isQuantity = id == NotificationPayload.quantityHabitCategory
+                if isQuantity, definition.id.setsHabitMark, definition.id != .done { return nil }
                 let icon: UNNotificationActionIcon
                 if registry.menus[menu].habitMarks, let mark = HabitMarkIcon.icon(for: definition.id) {
                     icon = HabitMarkIcon.symbol(for: definition.id).map { UNNotificationActionIcon(systemImageName: icons[$0]) }
                         ?? UNNotificationActionIcon(templateImageName: icons[mark])
                 } else {
                     icon = UNNotificationActionIcon(systemImageName: definition.icon)
+                }
+                if isQuantity, definition.id == .done {
+                    return UNNotificationAction(identifier: NotificationPayload.setQuantityAction,
+                                                title: actionTitle("notification.setQuantity"), options: [.foreground], icon: icon)
                 }
                 let titleKey = definition.id == .deleteEvent ? deleteEventTitle ?? definition.title : definition.title
                 return UNNotificationAction(identifier: definition.id.rawValue,
@@ -60,13 +66,13 @@ struct UserNotificationScheduler: NotificationScheduling {
             }
             return UNNotificationCategory(identifier: id, actions: actions, intentIdentifiers: [], options: [.customDismissAction])
         }
-        func habitCategory(_ id: String, allowsMarks: Bool) -> UNNotificationCategory {
-            habitActionsEnabled ? category(id, .habitNotification, allowsMarks: allowsMarks)
+        func habitCategory(_ id: String) -> UNNotificationCategory {
+            habitActionsEnabled ? category(id, .habitNotification)
                 : UNNotificationCategory(identifier: id, actions: [], intentIdentifiers: [], options: [.customDismissAction])
         }
         center.setNotificationCategories([
-            habitCategory(NotificationPayload.habitCategory, allowsMarks: true),
-            habitCategory(NotificationPayload.quantityHabitCategory, allowsMarks: false),
+            habitCategory(NotificationPayload.habitCategory),
+            habitCategory(NotificationPayload.quantityHabitCategory),
             category(NotificationPayload.taskCategory, .taskNotification),
             category(NotificationPayload.reminderCategory, .reminderNotification),
             category(NotificationPayload.eventCategory, .eventNotification),

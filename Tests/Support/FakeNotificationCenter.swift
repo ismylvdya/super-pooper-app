@@ -6,9 +6,11 @@ import Foundation
 /// their time; an identifier added again replaces the pending request, as in iOS.
 final class FakeNotificationCenter: NotificationCenterClient, @unchecked Sendable {
     private let lock = NSLock()
+    private var categoryStore: Set<UNNotificationCategory> = []
     private var pendingStore: [UNNotificationRequest] = []
     private var deliveredStore: [UNNotificationRequest] = []
 
+    var categories: Set<UNNotificationCategory> { lock.withLock { categoryStore } }
     var pending: [UNNotificationRequest] { lock.withLock { pendingStore } }
     var delivered: [UNNotificationRequest] { lock.withLock { deliveredStore } }
 
@@ -35,7 +37,9 @@ final class FakeNotificationCenter: NotificationCenterClient, @unchecked Sendabl
 
     func authorizationStatus() async -> UNAuthorizationStatus { .authorized }
     func requestAuthorization(options: UNAuthorizationOptions) async throws -> Bool { true }
-    func setNotificationCategories(_ categories: Set<UNNotificationCategory>) {}
+    func setNotificationCategories(_ categories: Set<UNNotificationCategory>) {
+        lock.withLock { categoryStore = categories }
+    }
     func pendingRequests() async -> [UNNotificationRequest] { pending }
     func deliveredRequests() async -> [UNNotificationRequest] { delivered }
 

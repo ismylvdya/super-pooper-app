@@ -21,6 +21,19 @@ struct NotificationResponseTests {
             == .putBack(opening: DeepLink.habit("Water")))
     }
 
+    @Test func setQuantityOpensOnlyTheHabitPage() async throws {
+        let recorder = RecordingNotifications()
+        let model = try #require(PreviewModel.make(notifications: recorder)).model
+        var opened: [URL] = []
+        let handler = NotificationResponseHandler(model: model, router: router) { opened.append($0) }
+        let action = NotificationPayload.setQuantityAction
+        await handler.handle(action: action, request: request(["kind": "habit", "task": "Water 💧"]))
+        #expect(opened == [try #require(DeepLink.habit("Water 💧"))])
+        #expect(await recorder.log.isEmpty)
+        #expect(router.route(action: action, info: ["kind": "habit"]) == .ignore)
+        #expect(router.route(action: action, info: ["kind": "task", "task": "Water"]) == .ignore)
+    }
+
     @Test func theButtonsOfRemindersAndEvents() {
         #expect(router.route(action: "done", info: ["kind": "reminder", "reminder": "REM-1"]) == .completeReminder(id: "REM-1"))
         let event: [AnyHashable: Any] = ["kind": "event", "event": "EV-1", "eventStart": start.timeIntervalSince1970]

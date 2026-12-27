@@ -18,6 +18,19 @@ struct NotificationSchedulerTests {
                                   bodyText: { _ in "" }, actionTitle: { $0 }, center: center)
     }
 
+    @Test func quantityNotificationOffersAnActionThatOpensTheApp() throws {
+        scheduler.registerCategories(TestConfig.actions, habitActionsEnabled: true, snoozeTitle: "Snooze for 30 min")
+        let quantity = try #require(center.categories.first { $0.identifier == NotificationPayload.quantityHabitCategory })
+        let action = try #require(quantity.actions.first)
+        #expect(action.identifier == NotificationPayload.setQuantityAction)
+        #expect(action.title == "notification.setQuantity")
+        #expect(action.options.contains(.foreground))
+        #expect(!quantity.actions.contains { $0.identifier == ActionID.done.rawValue })
+
+        let ordinary = try #require(center.categories.first { $0.identifier == NotificationPayload.habitCategory })
+        #expect(ordinary.actions.first?.identifier == ActionID.done.rawValue)
+    }
+
     /// The app's sync at `time` on `day` (Wednesday).
     private func sync(_ tasks: [TaskItem], at time: String, on day: String = TestCalendar.wednesday) async {
         let context = TestCalendar.context(day, time)

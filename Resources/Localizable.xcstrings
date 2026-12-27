@@ -7124,6 +7124,17 @@
         }
       }
     },
+    "notification.setQuantity": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Set quantity"
+          }
+        }
+      }
+    },
     "notification.signing.placeholder": {
       "extractionState": "manual",
       "localizations": {

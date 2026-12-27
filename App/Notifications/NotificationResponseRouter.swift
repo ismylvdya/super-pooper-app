@@ -6,6 +6,7 @@ enum NotificationResponse: Equatable {
     /// Swiped away or tapped: the item stays in the day and the notification comes back silently until it is marked. A
     /// tap on an event alert opens Calendar on its day, on a reminder its list in Reminders.
     case putBack(opening: URL?)
+    case openHabit(URL)
     case completeReminder(id: String)
     /// Delete event on an event alert: the occurrence that alert belongs to.
     case deleteEvent(identifier: String, start: Date)
@@ -26,6 +27,12 @@ struct NotificationResponseRouter {
         if action == UNNotificationDismissActionIdentifier || action == UNNotificationDefaultActionIdentifier {
             let opens = action == UNNotificationDefaultActionIdentifier ? NotificationTapTarget.url(for: info, links: links) : nil
             return .putBack(opening: opens)
+        }
+        if action == NotificationPayload.setQuantityAction {
+            guard info[NotificationPayload.kindKey] as? String == PlannedNotification.Kind.habit.rawValue,
+                  let name = info[NotificationPayload.taskKey] as? String, !name.isEmpty,
+                  let url = DeepLink.habit(name) else { return .ignore }
+            return .openHabit(url)
         }
         if action == ActionID.dismissAlert.rawValue { return .dismiss }
         let day = (info[NotificationPayload.dayKey] as? String).flatMap(LocalDate.init(isoString:))

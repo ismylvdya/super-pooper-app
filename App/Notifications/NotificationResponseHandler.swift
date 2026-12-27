@@ -22,6 +22,8 @@ final class NotificationResponseHandler {
         case .putBack(let url):
             await model.restoreNotification(request)
             if let url { await open(url) }
+        case .openHabit(let url):
+            await open(url)
         case .completeReminder(let id):
             await model.ensureLoaded()
             await model.completeReminder(id: id)

@@ -15,6 +15,7 @@ enum NotificationPayload {
     static let keyKey = "key"
     static let habitCategory = "habit"
     static let quantityHabitCategory = "habit.quantity"
+    static let setQuantityAction = "habit.setQuantity"
     static let taskCategory = "task"
     static let reminderCategory = "reminder"
     static let eventCategory = "event"

@@ -108,11 +108,18 @@ final class AppContainer {
 
         let banners = BannerCenter()
         self.banners = banners
-        self.router = Router()
+        let router = Router()
+        self.router = router
         self.model = AppModel(config: config, services: services, appEvents: BannerPresenter(banners: banners), clock: clock,
                               calendar: calendar)
         notificationResponses = NotificationResponseHandler(model: model, router: NotificationResponseRouter(links: config.rules.eventLinks),
-                                                            open: { await UIApplication.shared.open($0) })
+                                                            open: { url in
+            if url.scheme == DeepLink.scheme {
+                router.handle(url)
+            } else {
+                await UIApplication.shared.open(url)
+            }
+        })
         Haptics.isEnabled = config.flags.haptics
         Haptics.styles = config.actions.haptics
         notifications.registerCategories(config.actions, habitActionsEnabled: config.flags.habitNotificationActions,
