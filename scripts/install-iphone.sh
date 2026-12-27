@@ -1,6 +1,6 @@
 #!/bin/bash
 # Ставит актуальное приложение на айфон по USB или Wi-Fi:
-#   1. обновляет main с GitHub, проверяет и вливает ветки из очереди;
+#   1. подтягивает main с GitHub;
 #   2. выбирает сопряжённый айфон, сначала по USB, затем по Wi-Fi;
 #   3. собирает подписанный Release и ставит поверх старой версии.
 # Использование: scripts/install-iphone.sh [--refresh-signing]
@@ -22,9 +22,14 @@ case "${1:-}" in
   *) fail "использование: scripts/install-iphone.sh [--refresh-signing]" ;;
 esac
 
-# 1. Update main and integrate branches queued for installation.
-step "Сверяю $BRANCH с GitHub и проверяю очередь"
-scripts/iphone-queue.sh integrate || fail "не удалось подготовить main к установке"
+# 1. Обновление исходников
+[ "$(git branch --show-current)" = "$BRANCH" ] || fail "запусти установку из основного клона на $BRANCH"
+[ -z "$(git status --porcelain)" ] || fail "в $BRANCH есть незакоммиченные правки"
+
+step "Подтягиваю $BRANCH с GitHub"
+git pull --ff-only origin "$BRANCH" || fail "не удалось обновить $BRANCH"
+[ "$(git rev-parse HEAD)" = "$(git rev-parse "origin/$BRANCH")" ] \
+  || fail "локальная $BRANCH отличается от GitHub"
 
 # 2. Айфон и соединение
 DEVICES_JSON="$(mktemp)"
