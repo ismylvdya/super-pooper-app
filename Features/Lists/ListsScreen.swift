@@ -44,19 +44,8 @@ struct ListsScreen: View {
                     }
                 }
             }
-            if model.config.flags.archive || model.hasTrash {
-                PlateSection(header: nil) {
-                    if model.config.flags.archive {
-                        SettingsLink(route: .archive, icon: .archive, title: "archive.title", value: "\(model.archivedNotesCount)")
-                    }
-                    if model.hasTrash {
-                        SettingsLink(route: .trash, icon: .trash, title: "trash.title", value: model.trashCount.map(String.init))
-                    }
-                }
-            }
         }
         .task {
-            await model.refreshTrash()
             await model.loadFiledTasks()
         }
         .syncsOnPull { await model.loadFiledTasks() }

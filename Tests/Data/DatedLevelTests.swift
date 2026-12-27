@@ -42,7 +42,7 @@ struct DatedLevelTests {
         """.write(to: file, atomically: true, encoding: .utf8)
         let tasks = try await store().load().tasks
         let plan = DayScenario(tasks: tasks).build(at: TestCalendar.context(TestCalendar.wednesday, "08:00"))
-        #expect(plan.dayNames == ["Dentist", "Paint"] as Set)
+        #expect(plan.dayNames == ["Dentist"] as Set)
         #expect(tasks.first { $0.name == "Later" }?.status == .halfYear)
         #expect(tasks.first { $0.name == "Ideas" }?.status == .someday)
     }

@@ -22,9 +22,10 @@ struct DayBuilder: Sendable {
         }
         for task in inputs.tasks {
             let owner = steps.projectOf[task.name] == nil ? families.placementOwner(of: task) : nil
+            let ownDateMatches = task.ownDue.map { context.logicalDay(of: $0) == context.today } ?? true
             let inDay = !families.isBlocked(task, on: context.today, skipped: inputs.skipped)
                 && !inputs.skipped.containsNoteName(task.name)
-                && (owner.map(appears) ?? appears(task))
+                && (appears(task) || (ownDateMatches && owner.map(appears) == true))
             let taskProblems = dayProblems.problems(of: task)
             // Problems of done or archived tasks are not reported.
             if inDay || (task.isHabit && !task.isArchived) || !task.status.isCompleted {

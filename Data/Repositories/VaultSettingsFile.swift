@@ -16,8 +16,12 @@ struct VaultSettingsFile: SettingsNoteRepository {
             guard var object = try JSONSerialization.jsonObject(with: json) as? [String: Any] else {
                 throw TaskStoreError.brokenFrontmatter(fileName)
             }
-            guard var pool = object["pool"] as? [String: Any], pool.removeValue(forKey: "criteria") != nil else { return json }
-            object["pool"] = pool
+            var changed = json.first != 10
+            if var pool = object["pool"] as? [String: Any], pool.removeValue(forKey: "criteria") != nil {
+                object["pool"] = pool
+                changed = true
+            }
+            guard changed else { return json }
             let migrated = try JSONSerialization.data(withJSONObject: object)
             try write(migrated, to: url)
             return migrated
@@ -40,7 +44,7 @@ struct VaultSettingsFile: SettingsNoteRepository {
     private func write(_ json: Data, to url: URL) throws {
         let object = try JSONSerialization.jsonObject(with: json)
         let pretty = try JSONSerialization.data(withJSONObject: object, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes])
-        let text = String(decoding: pretty, as: UTF8.self) + "\n"
+        let text = "\n" + String(decoding: pretty, as: UTF8.self) + "\n"
         try fileSystem.write(text, to: url)
         guard fileSystem.isWritten(text, at: url) else { throw TaskStoreError.notConfirmed(fileName) }
     }

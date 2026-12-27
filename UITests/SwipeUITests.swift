@@ -39,30 +39,26 @@ final class SwipeUITests: XCTestCase {
         XCTAssertTrue(banner.waitForExistence(timeout: 15), "banner \(text)", file: file, line: line)
     }
 
-    func testRightSwipeLeavesOpenTaskAndLeftSwipeOffersUndo() {
+    func testRightSwipeLeavesOpenTaskAndLeftSwipeAsksForDeletion() {
         launch("superpooper://lists/thisWeek")
         let task = find("Разобрать почту")
         swipe(task, right: true)
         XCTAssertTrue(task.isHittable)
         swipe(task)
-        expectBanner("to trash")
-        XCTAssertTrue(app.buttons["banner.undo"].exists)
-        XCTAssertFalse(app.alerts.firstMatch.exists)
+        let alert = app.alerts.firstMatch
+        XCTAssertTrue(alert.waitForExistence(timeout: 5))
+        alert.buttons["Delete"].tap()
         XCTAssertTrue(task.waitForNonExistence(timeout: 5))
     }
 
-    func testDoneListDeleteOffersUndo() {
+    func testDeletingAFiledTaskAsksForConfirmation() {
         launch("superpooper://lists/done")
         let old = find("Старая сделанная задача")
-        swipe(old, right: true)
-        XCTAssertTrue(old.isHittable)
         swipe(old)
-        XCTAssertFalse(app.alerts.firstMatch.waitForExistence(timeout: 1))
-        let undo = app.buttons["banner.undo"]
-        XCTAssertTrue(undo.waitForExistence(timeout: 10))
+        let alert = app.alerts.firstMatch
+        XCTAssertTrue(alert.waitForExistence(timeout: 5))
+        alert.buttons["Delete"].tap()
         XCTAssertTrue(old.waitForNonExistence(timeout: 5))
-        undo.tap()
-        XCTAssertTrue(row("Старая сделанная задача").waitForExistence(timeout: 10))
     }
 
     func testDoneListReturnsFiledTasksFromTheMenu() {
@@ -92,32 +88,8 @@ final class SwipeUITests: XCTestCase {
         XCTAssertTrue(setAside.waitForNonExistence(timeout: 10))
     }
 
-    func testArchiveLeftSwipeMovesTheTaskToTrash() {
-        launch("superpooper://archive")
-        let task = find("Архивная задача")
-        swipe(task, right: true)
-        XCTAssertTrue(task.isHittable)
-        swipe(task)
-        expectBanner("to trash")
-        XCTAssertTrue(task.waitForNonExistence(timeout: 10))
-    }
-
-    func testTrashRestoresWithRightSwipeAndAsksBeforeDeleting() {
+    func testArchivedTaskIsAvailableInNextActions() {
         launch("superpooper://lists/thisWeek")
-        let task = find("Связь на несуществующую")
-        swipe(task)
-        expectBanner("to trash")
-        app.terminate()
-
-        launch("superpooper://trash")
-        let trashed = find("Связь на несуществующую")
-        swipe(trashed)
-        let alert = app.alerts.firstMatch
-        XCTAssertTrue(alert.waitForExistence(timeout: 5))
-        XCTAssertTrue(alert.buttons["Permanently delete"].exists)
-        alert.buttons["Cancel"].tap()
-        swipe(trashed, right: true)
-        expectBanner("Restored")
-        XCTAssertTrue(trashed.waitForNonExistence(timeout: 10))
+        XCTAssertTrue(find("Архивная задача").exists)
     }
 }

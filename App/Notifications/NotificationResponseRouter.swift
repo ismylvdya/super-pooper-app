@@ -52,6 +52,7 @@ struct NotificationResponseRouter {
         }
         guard let chosen = ActionID(rawValue: action),
               let taskName = info[NotificationPayload.taskKey] as? String, !taskName.isEmpty else { return .ignore }
-        return .perform(chosen, taskName: taskName, day: day)
+        let occurrenceDay = (info[NotificationPayload.occurrenceDayKey] as? String).flatMap(LocalDate.init(isoString:))
+        return .perform(chosen, taskName: taskName, day: occurrenceDay ?? day)
     }
 }

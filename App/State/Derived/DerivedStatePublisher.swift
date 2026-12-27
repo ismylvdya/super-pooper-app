@@ -125,28 +125,34 @@ final class DerivedStatePublisher {
         await queue.run { await notifications.restore(request) }
     }
 
-    /// A notification snoozed from its button leaves Notification Center and comes again after
-    /// the minutes the settings say, while its day lasts and its item stays open. A task gets that moment as its time
-    /// (`writeTime`), since a task's time and its notification are one thing, written in its line; a habit's block moves on
-    /// today's timeline only (`NotificationSnoozing.moves`), its times being for every day; an event's or reminder's
-    /// notification just comes again (`NotificationSnooze`). Returns when the plan with it is scheduled, so the app is not
-    /// suspended before.
-    func snooze(key: String, day: LocalDate, shown identifier: String, minutes: Int, writeTime: (String, Date) async -> Void) async {
+    /// Notification actions only replan the alert. AlarmKit snooze reschedules its alarm through the existing timeline path.
+    func snooze(key: String, day: LocalDate, shown identifier: String, minutes: Int, fromAlarm: Bool,
+                writeTime: (String, Date) async -> Void) async {
         let context = self.day.context()
         guard !StaleNotifications.isOver(day, today: context.today) else { return }
         let until = context.now.addingTimeInterval(Double(minutes) * 60)
         let inputs = notificationInputs(context: context)
-        let snoozed = inputs.all().first { $0.key == key && $0.day == day }
-        let task = snoozed?.taskName.flatMap { name in inputs.tasks.first { $0.name.isSameNoteName(as: name) } }
-        if let snoozed, let task, NotificationSnoozing.writesTime(snoozed, until: until, context: context) {
+        let saved = currentSnoozes(in: context)
+        let deferred = saved.first {
+            $0.key == key && context.logicalDay(of: $0.until) == day
+                && NotificationIdentifier.shown(identifier).hasPrefix(NotificationPayload.prefix + "snooze|")
+        }
+        guard let original = deferred?.alert ?? inputs.all().first(where: { $0.key == key && $0.day == day }) else { return }
+        let task = original.taskName.flatMap { name in inputs.tasks.first { $0.name.isSameNoteName(as: name) } }
+        if fromAlarm, let task, NotificationSnoozing.writesTime(original, until: until, context: context) {
             await writeTime(task.name, until)
-        } else if let snoozed, let task, let moves = NotificationSnoozing.moves(snoozing: snoozed, of: task, until: until,
-                                                                         today: inputs.todayTimes, context: context) {
+        } else if fromAlarm, let task, let moves = NotificationSnoozing.moves(snoozing: original, of: task, until: until,
+                                                                              today: inputs.todayTimes, context: context) {
             self.day.setTimeMoves(moves)
             widgets.reloadAll()
         } else {
-            let snooze = NotificationSnooze(key: key, day: day, until: until)
-            try? snoozeStore.save(NotificationSnoozing.adding(snooze, to: snoozeStore.load(), today: context.today))
+            let snooze = NotificationSnooze(key: key, day: original.day, until: until, alert: fromAlarm ? nil : original)
+            do {
+                try snoozeStore.save(NotificationSnoozing.adding(snooze, to: saved, context: context))
+            } catch {
+                appEvents.send(.failure(AppFailure(error)))
+                return
+            }
         }
         let notifications = notifications
         await queue.run { await notifications.remove(shown: identifier) }
@@ -160,7 +166,7 @@ final class DerivedStatePublisher {
         let context = self.day.context()
         guard !StaleNotifications.isOver(day, today: context.today) else { return }
         let snooze = NotificationSnooze(key: key, day: day, until: context.now)
-        try? snoozeStore.save(NotificationSnoozing.adding(snooze, to: snoozeStore.load(), today: context.today))
+        try? snoozeStore.save(NotificationSnoozing.adding(snooze, to: snoozeStore.load(), context: context))
         stoppedAlarms.append(snooze)
         await replanNotifications()
     }
@@ -211,17 +217,31 @@ final class DerivedStatePublisher {
             pending: Dictionary(planned.map { ($0.key, $0.fireDate) }, uniquingKeysWith: min),
             known: Array(Set(all.map(\.key)))))
         // A snooze may be an alarm's own, stopped with its slider: its item has no notification of its own otherwise.
-        let snoozed = NotificationSnoozing.notifications(currentSnoozes(today: context.today), valid: stillValid, context: context)
+        let savedSnoozes = currentSnoozes(in: context)
+        let snoozed = NotificationSnoozing.notifications(savedSnoozes, valid: stillValid, context: context) { alert in
+            switch alert.kind {
+            case .task, .habit:
+                return inputs.tasks.contains { $0.name.isSameNoteName(as: alert.taskName ?? "") && !$0.isArchived && !$0.isDone(on: alert.day) }
+            case .reminder:
+                return inputs.reminders.contains { $0.id == alert.reminderID && !$0.isCompleted }
+            case .event:
+                return true
+            }
+        }
+        let muted = Set(savedSnoozes.filter { $0.alert != nil }.map { NotificationSnooze.Slot(key: $0.key, day: $0.day) })
+        let unsnoozed = { (alert: PlannedNotification) in
+            !muted.contains(NotificationSnooze.Slot(key: alert.key, day: alert.day))
+        }
         let interval = settings.notifications.overdueRepeatMinutes
         let again = settings.notifications.repeatsOverdue
-            ? OverdueRepeats.plan(valid, minutes: interval > 0 ? interval : config.defaultSettings.values.notifications.overdueRepeatMinutes,
+            ? OverdueRepeats.plan(valid.filter(unsnoozed), minutes: interval > 0 ? interval : config.defaultSettings.values.notifications.overdueRepeatMinutes,
                                   context: context)
             : []
         // A stopped alarm's notification is shown now, once; the snooze keeps it in Notification Center after that.
         let stopped = snoozed.filter { notification in stoppedAlarms.contains { $0.key == notification.key && $0.day == notification.day } }
         stoppedAlarms = []
-        await notifications.sync(planned: planned + snoozed.filter { $0.fireDate > context.now },
-                                 stillValid: valid + late + snoozed, now: late + stopped, overdue: again)
+        await notifications.sync(planned: planned.filter(unsnoozed) + snoozed.filter { $0.fireDate > context.now },
+                                 stillValid: valid.filter(unsnoozed) + late.filter(unsnoozed) + snoozed, now: late.filter(unsnoozed) + stopped, overdue: again)
     }
 
     /// What the notifications are planned from now.
@@ -240,9 +260,9 @@ final class DerivedStatePublisher {
     }
 
     /// The snoozes of today; those of days that are over are forgotten.
-    private func currentSnoozes(today: LocalDate) -> [NotificationSnooze] {
+    private func currentSnoozes(in context: DayContext) -> [NotificationSnooze] {
         let stored = snoozeStore.load()
-        let current = NotificationSnoozing.current(stored, today: today)
+        let current = NotificationSnoozing.current(stored, context: context)
         if current.count != stored.count { try? snoozeStore.save(current) }
         return current
     }

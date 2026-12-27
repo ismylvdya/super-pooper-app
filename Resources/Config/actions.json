@@ -292,7 +292,7 @@
       "groups": [
         ["openInObsidian"],
         ["start", "done"],
-        ["archive", "restoreFromArchive", "delete"]
+        ["delete"]
       ]
     },
     "habitNotification": {
@@ -332,7 +332,7 @@
       "groups": [
         ["openInObsidian"],
         ["partial", "done", "twice"],
-        ["archive", "restoreFromArchive", "delete"]
+        ["delete"]
       ]
     },
     "habitArchiveRow": {

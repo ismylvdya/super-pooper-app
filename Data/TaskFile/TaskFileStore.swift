@@ -10,6 +10,7 @@ actor TaskFileStore: TaskStore {
     struct Snapshot {
         var document: TaskDocument
         var habits: [String: HabitFile]
+        var historyIDs: Set<String> = []
         var names: [String: String] = [:]
         let source: [URL: String]
         var original: TaskDocument
@@ -171,16 +172,37 @@ actor TaskFileStore: TaskStore {
         let habits = try await readHabits(root: root)
         source.merge(habits.source) { _, newer in newer }
         requiresMigration = requiresMigration || text.map { !TaskDocument.hasCurrentIndex($0, format: format) } == true
-        var snapshot = Snapshot(document: document, habits: habits.files, source: source, original: document,
-                                requiresMigration: requiresMigration, hasInlineArchive: hasInlineArchive)
         let deleted = (try? fileSystem.contents(of: habitsTrash(root: root))) ?? []
         let deletedIDs = deleted.compactMap { url -> String? in
             let name = ICloudPlaceholder.realName(of: url.lastPathComponent) ?? url.lastPathComponent
             guard (name as NSString).pathExtension == "json" else { return nil }
             return (name as NSString).deletingPathExtension
         }
-        TaskLineIDs.assign(to: &snapshot.document, habits: Set(snapshot.habits.keys).union(deletedIDs))
-        snapshot.original = snapshot.document
+        let folder = habitsFolder(root: root)
+        let files = fileSystem.fileExists(folder) ? try fileSystem.contents(of: folder) : []
+        var ids = Set(habits.files.keys).union(deletedIDs)
+        for url in files {
+            let name = ICloudPlaceholder.realName(of: url.lastPathComponent) ?? url.lastPathComponent
+            if name.hasSuffix(format.habitHistorySuffix) { ids.insert(String(name.dropLast(format.habitHistorySuffix.count))) }
+        }
+        let legacyRows = document.historyRows(ids: ids)
+        for id in ids.sorted() {
+            let history = historyURL(for: id, root: root)
+            try await ensureDownloaded(history)
+            guard let csv = try existingText(at: history) else { continue }
+            guard let rows = HabitHistoryCSV.decode(csv, id: id, name: habits.files[id]?.name ?? id, format: format) else {
+                throw TaskStoreError.brokenFrontmatter(history.lastPathComponent)
+            }
+            source[history] = csv
+            let legacyDays = Set(legacyRows[id, default: []].compactMap(\.completed))
+            for row in rows where row.completed.map(legacyDays.contains) != true { document.insert(row, into: .done) }
+        }
+        let doneText = source[done]
+        requiresMigration = requiresMigration || !legacyRows.isEmpty
+            || (doneText.map { document.withoutHistory(ids: ids).archiveText(in: .done, format: format, preserving: $0) != $0 } ?? false)
+        TaskLineIDs.assign(to: &document, habits: ids, habitNames: habits.files.mapValues(\.name))
+        var snapshot = Snapshot(document: document, habits: habits.files, historyIDs: ids, source: source, original: document,
+                                requiresMigration: requiresMigration, hasInlineArchive: hasInlineArchive)
         snapshot.indexNames()
         return snapshot
     }
@@ -230,7 +252,7 @@ actor TaskFileStore: TaskStore {
         var source: [URL: String] = [:]
         for url in try fileSystem.contents(of: folder) where url.lastPathComponent.contains(".json") {
             let name = url.lastPathComponent
-            let real = ICloudPlaceholder.realName(of: name).map { folder.appendingPathComponent($0) } ?? url
+            let real = folder.appendingPathComponent(ICloudPlaceholder.realName(of: name) ?? name, isDirectory: false)
             try await ensureDownloaded(real)
             let text = try fileSystem.read(real).text
             source[real] = text
@@ -241,7 +263,7 @@ actor TaskFileStore: TaskStore {
     }
 
     /// iCloud may keep a file not brought down as a placeholder beside it (`.name.icloud`) or as a file without its data.
-    private func ensureDownloaded(_ url: URL) async throws {
+    func ensureDownloaded(_ url: URL) async throws {
         let placeholder = url.deletingLastPathComponent().appendingPathComponent("." + url.lastPathComponent + ".icloud")
         let isHere = { [fileSystem, ubiquity] in !fileSystem.fileExists(placeholder) && ubiquity.isDownloaded(url) }
         guard !isHere() else { return }
@@ -280,16 +302,14 @@ actor TaskFileStore: TaskStore {
                     pendingMarkdownWrite = nil
                 }
                 do {
-                    try await migrateHabitSettings(snapshot, root: root)
-                    if snapshot.habits.values.contains(where: { $0.parent != nil }) {
+                    if try await migrateHabitSettings(snapshot, root: root) {
                         snapshot = try await read(root: root)
                     }
+                    try await migrateRetiredLists(&snapshot, root: root)
                     makeListsProjects(&snapshot, root: root)
-                    let migratedSubhabits = makeSubhabitsTasks(&snapshot, root: root)
                     _ = normalize(&snapshot)
                     let updatesMarkdown = snapshot.requiresMigration || snapshot.document != snapshot.original
                     if updatesMarkdown { try await write(snapshot.document, basedOn: snapshot, root: root) }
-                    try archiveMigratedSubhabits(migratedSubhabits, basedOn: snapshot, root: root)
                     if updatesMarkdown { snapshot = try await read(root: root) }
                 } catch TaskStoreError.staleWrite {
                     snapshot = try await read(root: root)
@@ -357,10 +377,29 @@ actor TaskFileStore: TaskStore {
     }
 
     func habit(of file: HabitFile, snapshot: Snapshot) -> TaskItem {
-        let records = snapshot.document.habitRecords(of: file.id, tracksQuantity: file.options.quantityTracking != nil)
-        var item = file.item(parentName: file.parent.flatMap { snapshot.names[$0] }, marks: records.marks, quantities: records.quantities)
+        var records = snapshot.document.habitRecords(of: file.id, tracksQuantity: file.options.quantityTracking != nil)
         let line = snapshot.document.openLine(of: file.id)
-        item.isOverdue = line?.isOverdue == true && line?.date == today()
+        if let line, let liveDay = logicalDay(of: line), liveDay == today() {
+            switch line.habitResultBox {
+            case .open: break
+            case .started:
+                if file.options.quantityTracking != nil { records.quantities[liveDay] = .partial }
+                else { records.marks[liveDay] = .partial }
+            case .done:
+                if let amount = line.quantityAmount { records.quantities[liveDay] = .amount(amount) }
+                else if file.options.quantityTracking == nil { records.marks[liveDay] = .done }
+                else { records.quantities[liveDay] = .amount(HabitQuantity.minimum) }
+            case .twice: records.marks[liveDay] = .twice
+            }
+        }
+        var item = file.item(parentName: file.parent.flatMap { snapshot.names[$0] }, marks: records.marks, quantities: records.quantities)
+        if let line, let id = line.id, let location = place(of: id, in: snapshot.document) {
+            item.projects = (location.parentEntry?.name ?? line.parent.flatMap { snapshot.names[$0] }).map { [$0] } ?? []
+            item.subtaskOrder = location.parentEntry == nil ? nil : location.index
+            item.poolSection = line.poolSection
+            item.isInTodayPool = line.inTodayPool
+        }
+        item.isOverdue = line?.isOverdue == true && line.map(logicalDay(of:)) == today()
         item.nextLine = line?.date.map { TaskDue(day: $0, time: line?.time) }
         return item
     }
@@ -372,36 +411,57 @@ actor TaskFileStore: TaskStore {
         let before = snapshot.document
         let day = today()
         let habits = Set(snapshot.habits.keys)
-        var ticked: [String] = []
+        let previousDay = snapshot.document.recordedDay(format: format)
+        var live: [TaskEntry] = []
         snapshot.document.walk { entry, section, _, _ in
-            if let id = entry.id, habits.contains(id), section == .soon, entry.box != .open, entry.completed == nil { ticked.append(id) }
+            if let id = entry.id, habits.contains(id), section != .done, section != .trash, section != .archive, entry.completed == nil { live.append(entry) }
         }
-        for id in ticked {
-            guard let taken = removeHabitLine(id, from: &snapshot.document), let habit = snapshot.habits[id] else { continue }
-            if let range = habit.options.quantityTracking {
-                if let amount = taken.quantityAmount, range.accepts(amount) {
-                    snapshot.document.setQuantity(.amount(amount), on: day, habit: id, name: habit.name)
-                } else if taken.habitResultBox == .started {
-                    snapshot.document.setQuantity(.partial, on: day, habit: id, name: habit.name)
+        for line in live {
+            guard let id = line.id, let file = snapshot.habits[id] else { continue }
+            if let previousDay = previousDay ?? line.date, previousDay < day, line.box != .open {
+                if file.options.quantityTracking != nil {
+                    let quantity: HabitQuantityEntry? = line.quantityAmount.map(HabitQuantityEntry.amount)
+                        ?? (line.habitResultBox == .started ? .partial : nil)
+                    if let quantity { snapshot.document.setQuantity(quantity, on: previousDay, habit: id, name: file.name) }
+                    else if line.box == .done { snapshot.document.setQuantity(.amount(HabitQuantity.minimum), on: previousDay, habit: id, name: file.name) }
+                } else {
+                    let mark: HabitMark = line.box == .twice ? .twice : line.box == .done ? .done : .partial
+                    snapshot.document.setMark(mark, on: previousDay, habit: id, name: file.name)
                 }
-            } else {
-                snapshot.document.setMark(taken.box == .done ? .done : .partial, on: day, habit: id, name: habit.name)
+                snapshot.document.update(id: id) { $0.box = .open; $0.quantity = nil }
+            } else if line.box != .open, logicalDay(of: line) != day {
+                snapshot.document.update(id: id) { line in
+                    line.date = day
+                    line.time = nil
+                    line.zone = nil
+                    line.alarm = nil
+                }
             }
-        }
-        snapshot.document.forEachOpenLine { entry, _ in
-            if entry.id.map(habits.contains) ?? false {
-                entry.inTodayPool = false
-                entry.poolSection = nil
+
+            let legacy = snapshot.document.habitRecords(of: id, tracksQuantity: file.options.quantityTracking != nil)
+            if let quantity = legacy.quantities[day] {
+                recordHabit(quantity.mark, quantity: quantity, tracksQuantity: true, day: day, file: file, snapshot: &snapshot)
+            } else if let mark = legacy.marks[day], file.options.quantityTracking == nil {
+                recordHabit(mark, day: day, file: file, snapshot: &snapshot)
             }
         }
         if !snapshot.document.prelude.contains(dayMarker) {
+            gatherSubtasks(&snapshot.document, habits: habits, newDay: true)
             turnDay(&snapshot, to: day)
             setDayMarker(in: &snapshot.document)
         }
-        for file in snapshot.habits.values.sorted(by: { $0.name < $1.name }) {
-            reconcileArchive(for: file, snapshot: &snapshot)
+        snapshot.document.forEachOpenLine { entry, _ in
+            guard entry.inTodayPool, let date = logicalDay(of: entry), date != day || entry.time != nil else { return }
+            entry.inTodayPool = false
+            entry.poolSection = nil
         }
         gatherSubtasks(&snapshot.document, habits: habits)
+        var checked: [String] = []
+        snapshot.document.walk { entry, section, _, _ in
+            if section != .done, section != .archive, section != .trash, let id = entry.id,
+               snapshot.habits[id] == nil, entry.box == .done { checked.append(id) }
+        }
+        for id in checked { completeCheckedSubtree(of: id, in: &snapshot) }
         carryMissedHabits(&snapshot, to: day)
         return snapshot.document != before
     }
@@ -418,6 +478,10 @@ actor TaskFileStore: TaskStore {
     private func turnDay(_ snapshot: inout Snapshot, to day: LocalDate) {
         let habits = Set(snapshot.habits.keys)
         let lasting = Set(format.pool.lastingSections)
+        var alreadyPooled: Set<String> = []
+        snapshot.document.walk { entry, section, parent, _ in
+            if section == .soon, parent == nil, entry.inTodayPool, let id = entry.id { alreadyPooled.insert(id) }
+        }
         snapshot.document.forEachOpenLine { entry, section in
             guard !(entry.id.map(habits.contains) ?? false), section != .archive else { return }
             entry.inTodayPool = false
@@ -431,14 +495,19 @@ actor TaskFileStore: TaskStore {
         snapshot.indexNames()
         let items = items(of: snapshot)
         let due = TodayPool.dayTurn(items, today: day, boundary: boundary())
-        for item in items where due.contains(item.name) {
+        for item in items.reversed() where due.contains(item.name) {
             snapshot.document.update(id: item.id.value) { $0.inTodayPool = true }
-            // The pool is Next actions': a task of Soon or Someday due today moves there, naming its parent if it had one.
-            guard !item.status.isThisWeek, let place = place(of: item.id.value, in: snapshot.document),
+            guard let place = place(of: item.id.value, in: snapshot.document),
+                  place.section != .soon || place.parent == nil && !alreadyPooled.contains(item.id.value),
                   var taken = snapshot.document.remove(where: { $0.id == item.id.value })?.entry else { continue }
             taken.parent = place.parent ?? place.tag
-            snapshot.document.insert(taken, into: .soon)
+            snapshot.document.insert(taken, into: .soon, atTop: true)
         }
+        var staleParentTags: [String] = []
+        snapshot.document.walk { entry, _, parent, _ in
+            if parent != nil, entry.parent != nil, let id = entry.id { staleParentTags.append(id) }
+        }
+        for id in staleParentTags { snapshot.document.update(id: id) { $0.parent = nil } }
         // What the review planned yesterday kept out of today has stayed out: its mark goes.
         snapshot.document.forEachOpenLine { entry, _ in entry.notTomorrow = false }
     }

@@ -99,7 +99,7 @@ struct SubtasksSection: View {
     private var tree: [DayItem] {
         var rows: [DayItem] = []
         func add(under parent: String, depth: Int) {
-            for subtask in model.subtasks(of: parent) where !rows.contains(where: { $0.id == subtask.name }) {
+            for subtask in model.subtasks(of: parent) where !subtask.isDone(on: model.context().today) && !rows.contains(where: { $0.id == subtask.name }) {
                 var item = DayItem(listed: subtask)
                 item.depth = depth
                 rows.append(item)

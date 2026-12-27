@@ -3,22 +3,9 @@ import Foundation
 /// A habit's one open line, in Next actions: on today on a day it comes up and is not closed, otherwise on the nearest
 /// day its rule has. The settings stay in its JSON file; the line says what stands for the nearest day (`docs/BACKEND.md`).
 extension TaskFileStore {
-    func reconcileArchive(for file: HabitFile, snapshot: inout Snapshot) {
-        if file.isArchived {
-            guard place(of: file.id, in: snapshot.document)?.section != .archive else { return }
-            let line = removeHabitLine(file.id, from: &snapshot.document)
-            var entry = habitLine(file, item: habit(of: file, snapshot: snapshot), date: nil, time: nil)
-            entry.children = line?.children ?? []
-            collectLinkedChildren(of: &entry, from: &snapshot.document)
-            snapshot.document.insert(entry, into: .archive)
-        } else if let archived = snapshot.document.remove(in: .archive, where: { $0.id == file.id }) {
-            snapshot.document.insert(archived.entry, into: .soon)
-        }
-    }
-
     /// The habit's rule as a schedule; nil for what has no line: archived, a subtask, or a rule the app cannot read.
     func schedule(of file: HabitFile, snapshot: Snapshot) -> (item: TaskItem, schedule: TaskSchedule)? {
-        guard !file.isArchived, file.parent == nil else { return nil }
+        guard !file.isArchived else { return nil }
         let item = habit(of: file, snapshot: snapshot)
         guard item.recurrence != nil else { return nil }
         let days = DayBoundary(calendar: .current, boundary: .midnight)
@@ -43,6 +30,9 @@ extension TaskFileStore {
             }
             var replacement = habitLine(file, item: item, date: next, time: carried ? nil : file.reminderTimes.first, isOverdue: carried)
             replacement.children = line.children
+            replacement.parent = line.parent
+            replacement.inTodayPool = !carried ? next == day && replacement.time == nil && line.inTodayPool : true
+            replacement.poolSection = replacement.inTodayPool ? line.poolSection : nil
             snapshot.document.update(id: file.id) { $0 = replacement }
         }
     }
@@ -51,7 +41,7 @@ extension TaskFileStore {
     func habitLine(_ file: HabitFile, item: TaskItem, date: LocalDate?, time: LocalTime?, isOverdue: Bool = false) -> TaskEntry {
         var entry = TaskEntry(name: file.name)
         entry.id = file.id
-        entry.date = date
+        entry.date = date.map { day in time.map { $0 < boundary() ? day.adding(days: 1) : day } ?? day }
         entry.time = time
         entry.zone = time == nil ? nil : file.timeZone
         entry.isHigh = file.isHighPriority
@@ -76,12 +66,16 @@ extension TaskFileStore {
     func waitingHabitLines(except placed: Set<String>, skipped: [String], snapshot: Snapshot, today day: LocalDate) -> [TaskEntry] {
         let tomorrow = day.adding(days: 1)
         return snapshot.habits.values.sorted { $0.name < $1.name }.compactMap { file in
-            guard !placed.contains(file.id), let (item, schedule) = schedule(of: file, snapshot: snapshot) else { return nil }
-            let next = schedule.recurrence?.firstDay(onOrAfter: tomorrow)
-            if next != tomorrow, skipped.containsNoteName(file.name), !isClosed(item, on: day) {
-                return habitLine(file, item: item, date: tomorrow, time: nil, isOverdue: true)
-            }
-            return next.map { habitLine(file, item: item, date: $0, time: file.reminderTimes.first) }
+            guard !placed.contains(file.id) else { return nil }
+            if let line = snapshot.document.openLine(of: file.id), logicalDay(of: line) == day, line.box != .open { return line }
+            let item = habit(of: file, snapshot: snapshot)
+            let next = schedule(of: file, snapshot: snapshot)?.schedule.recurrence?.firstDay(onOrAfter: tomorrow)
+            let deferred = next != tomorrow && skipped.containsNoteName(file.name) && !isClosed(item, on: day)
+            let date = deferred ? tomorrow : next
+            guard date != nil || file.parent != nil else { return nil }
+            var line = habitLine(file, item: item, date: date, time: deferred ? nil : file.reminderTimes.first, isOverdue: deferred)
+            line.parent = file.parent
+            return line
         }
     }
 }

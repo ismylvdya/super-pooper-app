@@ -23,7 +23,7 @@ extension AppModel {
     /// How many subtasks an action on the note takes along (Delete, Done; the delete confirmation says so).
     func subtasksGoingAlong(with name: String, action: ActionID) -> Int {
         guard let change = action.subtaskChange, let task = task(named: name) else { return 0 }
-        return SubtaskCascade.subtasks(of: task, in: tasks, change: change).count
+        return SubtaskCascade.subtasks(of: task, in: tasks, change: change).filter { task.isHabit || !$0.isHabit }.count
     }
 
     // MARK: - Lists tab

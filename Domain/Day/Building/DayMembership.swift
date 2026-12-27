@@ -10,10 +10,12 @@ struct DayMembership: Sendable {
     func isInDay(_ task: TaskItem, skipped: Set<String>) -> Bool {
         if task.isHabit {
             guard task.isInTodayHabits, !skipped.containsNoteName(task.name) else { return false }
-            return comesUpToday(task) || task.dayMark(on: context.today) != nil
+            let poolDate = task.nextLine.map { context.logicalDay(of: $0) == context.today } ?? true
+            return task.isInTodayPool && poolDate || comesUpToday(task) || task.dayMark(on: context.today) != nil
         }
         let isOpen = TaskStatus.open.contains(task.status)
-        return (task.status.isThisWeek && task.isInTodayPool) || (isOpen && isTimedToday(task))
+        let matchesPoolDate = task.due.map { context.logicalDay(of: $0) == context.today } ?? true
+        return (task.status.isThisWeek && task.isInTodayPool && matchesPoolDate) || (isOpen && isTimedToday(task))
             || (task.status == .done && task.completedDate == context.today)
     }
 

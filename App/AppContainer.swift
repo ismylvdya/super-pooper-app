@@ -78,7 +78,7 @@ final class AppContainer {
            pointSize: config.tokens.size(.notificationIcon), image: notificationImage))
         let services = AppServices(
             vault: vaultLocation, tasks: tasks,
-            trash: tasks,
+            trash: nil,
             versions: tasks, links: tasks, backups: tasks, folder: tasks,
             mirroring: tasks,
             settingsNote: VaultSettingsFile(location: vaultLocation, fileSystem: fileSystem, fileName: config.rules.vault.settingsFile),

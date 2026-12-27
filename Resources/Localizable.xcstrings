@@ -506,7 +506,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Moved “%@” to trash."
+            "value": "Deleted “%@”."
           }
         }
       }
@@ -1171,7 +1171,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "“%@” will be moved to Trash in the tasks file."
+            "value": "“%@” will be permanently deleted."
           }
         }
       }
@@ -3363,6 +3363,39 @@
           "stringUnit": {
             "state": "translated",
             "value": "Sync All"
+          }
+        }
+      }
+    },
+    "lists.doneFile": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Done.md"
+          }
+        }
+      }
+    },
+    "lists.donePendingSubtasks": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Subtasks with unchecked parents"
+          }
+        }
+      }
+    },
+    "lists.doneUndated": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Undated"
           }
         }
       }

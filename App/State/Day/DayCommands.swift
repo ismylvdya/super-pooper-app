@@ -38,11 +38,11 @@ final class DayCommands {
     /// into today's pool, as from a backlog page.
     func returnToToday(_ name: String) async {
         guard let task = tasks.task(named: name) else { return }
-        if task.isHabit || TaskFamilies(tasks.tasks).placementOwner(of: task) != nil {
+        if task.isHabit {
             day.unskip(name)
-            if !task.isHabit, task.isOverdue, task.ownDue?.day == day.context().today { await write(task, [.overdue(false)]) }
             await derived.publish()
         } else {
+            day.unskip(name)
             let today = day.context().today
             let changes: [TaskEdit] = task.isOverdue && task.ownDue?.day == today ? [.overdue(false)] : []
             await relocateTask(name, to: .pool(day: today, section: nil, order: []), fromScheduled: false,
@@ -53,7 +53,6 @@ final class DayCommands {
     /// Not today for a task (`NotToday`).
     func notToday(_ name: String, on day: LocalDate?) async {
         guard isToday(day), let task = tasks.task(named: name), let local = localTask(named: name) else { return }
-        if TaskFamilies(tasks.tasks).placementOwner(of: task) != nil { self.day.skip(name) }
         await write(task, NotToday.changes(for: local, context: self.day.context()))
     }
 

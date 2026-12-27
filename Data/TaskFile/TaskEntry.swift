@@ -3,7 +3,7 @@ import Foundation
 /// One line of the tasks file: `- [ ] Name 📅 2026-11-04 ⏰ 14:00 ⚠️ 🆔 a1b2c3`, the lines indented under it that are
 /// not checkboxes (its text), and the checkboxes indented under it (its subtasks).
 struct TaskEntry: Equatable, Sendable {
-    enum Box: Equatable, Sendable { case open, started, done }
+    enum Box: Equatable, Sendable { case open, started, done, twice }
 
     var box: Box = .open
     var name: String
@@ -67,6 +67,7 @@ extension TaskEntry {
         case format.boxes.open: box = .open
         case format.boxes.started: box = .started
         case format.boxes.done: box = .done
+        case format.boxes.twice: box = .twice
         default: return nil
         }
         var tokens = String(characters.dropFirst(6)).split(separator: " ", omittingEmptySubsequences: false).map(String.init)
@@ -138,12 +139,13 @@ extension TaskEntry {
     }
 
     /// The line without its indent.
-    func line(format: TaskFileFormat) -> String {
+    func line(format: TaskFileFormat, writesPoolTags: Bool = true) -> String {
         let markers = format.markers
         let symbol = switch habitResultBox {
         case .open: format.boxes.open
         case .started: format.boxes.started
         case .done: format.boxes.done
+        case .twice: format.boxes.twice
         }
         var parts = ["- [\(symbol)]", name]
         func add(_ marker: String, _ value: String?) { if let value { parts += [marker, value] } }
@@ -164,9 +166,9 @@ extension TaskEntry {
         if showsAsProject { parts.append(markers.project) }
         add(markers.repeats, repeats)
         if isOverdue { parts.append(markers.overdue) }
-        if inTodayPool { add(format.pool.marker, format.pool.tag) }
+        if writesPoolTags, inTodayPool { add(format.pool.marker, format.pool.tag) }
         if notTomorrow { add(format.pool.marker, format.pool.notTomorrowTag) }
-        if let poolSection { add(format.pool.marker, format.pool.sectionPrefix + poolSection) }
+        if writesPoolTags, let poolSection { add(format.pool.marker, format.pool.sectionPrefix + poolSection) }
         add(markers.quantity, quantityAmount.map(String.init))
         add(markers.completed, completed?.isoString)
         add(markers.deleted, deleted?.isoString)

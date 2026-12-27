@@ -6,19 +6,29 @@ extension DayCommands {
     /// Today's look as it was changed elsewhere (by hand in the file, on another device): the habits kept out of today
     /// become the app's.
     func applyLook(_ look: DayLook) {
+        let skipped = Set(look.skipped.map(\.noteName))
+        for name in day.skippedNames where !skipped.contains(name.noteName) { day.unskip(name) }
         for name in look.skipped { day.skip(name) }
     }
 
     /// The sections the tasks' lines name (`PoolSectionTag`): a section of today no section has yet is made, and a task
     /// stands where its line says — the app keeps a section of its own only for a habit, which has no tag.
-    func takeSectionTags() {
+    func takeSectionTags(headings: [String]? = nil) {
         let today = day.context().today
         let definitions = sections.definitions
-        let tags = Array(Set(tasks.tasks.filter { !$0.isHabit && $0.isInTodayPool }.compactMap(\.poolSection))).sorted()
-        let habits = Set(tasks.tasks.filter(\.isHabit).map(\.name.noteName))
+        let tags = Array(Set(tasks.tasks.filter(\.isInTodayPool).compactMap(\.poolSection))).sorted()
         sections.update(on: today) { current in
             current = current.addingTagged(tags, definitions: definitions, makeID: { UUID().uuidString })
-            current.membership = current.membership.filter { habits.contains($0.key.noteName) }
+            if let headings, !headings.isEmpty {
+                let ordered = headings.map { title in
+                    let tag = PoolSectionTag.tag(ofTitle: title)
+                    return PoolSectionTag.section(named: tag, in: current, definitions: definitions)
+                        ?? DaySection(id: UUID().uuidString, title: title, isCustom: true)
+                }
+                let ids = Set(ordered.map(\.id))
+                current.order = ordered + current.order.filter { !ids.contains($0.id) }
+            }
+            current.membership = [:]
         }
     }
 

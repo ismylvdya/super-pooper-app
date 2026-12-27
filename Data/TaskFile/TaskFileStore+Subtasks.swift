@@ -18,12 +18,13 @@ extension TaskFileStore {
     }
 
     /// Recover tagged children in the same section. Their own dates and times stay on their own lines.
-    func gatherSubtasks(_ document: inout TaskDocument, habits: Set<String>) {
+    func gatherSubtasks(_ document: inout TaskDocument, habits: Set<String>, newDay: Bool = false) {
         var strays: [(id: String, parent: String)] = []
         document.walk { entry, section, parent, _ in
             guard parent == nil, section != .done, section != .trash,
                   let id = entry.id, !habits.contains(id), let owner = entry.parent, owner != id,
-                  let home = place(of: owner, in: document), home.section == section else { return }
+                  let home = place(of: owner, in: document), home.section == section,
+                  newDay || section != .soon || home.entry.inTodayPool == entry.inTodayPool else { return }
             strays.append((id, owner))
         }
         for stray in strays {
@@ -39,15 +40,6 @@ extension TaskFileStore {
 }
 
 extension TaskFileStore {
-    func recoverNames(in entry: inout TaskEntry, snapshot: inout Snapshot) {
-        entry.name = UniqueName.free(entry.name) { snapshot.isTaken($0) }
-        let id = TaskLineIDs.open(entry.name)
-        entry.id = id
-        entry.deleted = nil
-        snapshot.names[id] = entry.name
-        for index in entry.children.indices { recoverNames(in: &entry.children[index], snapshot: &snapshot) }
-    }
-
     /// Collects both indented children and older children kept on their own line with a parent tag.
     func collectLinkedChildren(of entry: inout TaskEntry, from document: inout TaskDocument) {
         guard let id = entry.id else { return }

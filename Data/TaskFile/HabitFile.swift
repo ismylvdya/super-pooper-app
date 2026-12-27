@@ -86,7 +86,7 @@ struct HabitFile: Codable, Equatable, Sendable {
     func text(pretty: Bool = true) throws -> String {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
-        return String(decoding: try encoder.encode(self), as: UTF8.self) + "\n"
+        return "\n" + String(decoding: try encoder.encode(self), as: UTF8.self) + "\n"
     }
 }
 
@@ -105,6 +105,8 @@ extension TaskDocument {
                 } else {
                     counts[day, default: (0, 0)].done += 1
                 }
+            case .twice:
+                counts[day, default: (0, 0)].done += 2
             case .started:
                 let newest = quantityDays.insert(day).inserted
                 if tracksQuantity {
@@ -133,9 +135,7 @@ extension TaskDocument {
         switch mark {
         case .done: insertMark(line(.done))
         case .partial: insertMark(line(.started))
-        case .twice:
-            insertMark(line(.done))
-            insertMark(line(.done))
+        case .twice: insertMark(line(.twice))
         }
     }
 

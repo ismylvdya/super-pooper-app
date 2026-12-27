@@ -8,7 +8,7 @@ extension TaskDocument {
     @discardableResult
     mutating func makeHeadingsProjects(isTaken: (String) -> Bool) -> Bool {
         var changed = false
-        for index in sections.indices where sections[index].kind != nil {
+        for index in sections.indices where sections[index].kind == .someday {
             var made = false
             var loose: [TaskEntry] = []
             for group in sections[index].groups {

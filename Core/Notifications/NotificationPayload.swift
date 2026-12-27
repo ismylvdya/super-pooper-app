@@ -6,6 +6,7 @@ enum NotificationPayload {
     static let prefix = "sp|"
     static let kindKey = "kind"
     static let taskKey = "task"
+    static let occurrenceDayKey = "occurrenceDay"
     static let dayKey = "day"
     static let reminderKey = "reminder"
     static let eventKey = "event"

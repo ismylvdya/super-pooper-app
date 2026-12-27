@@ -39,9 +39,9 @@ struct DayMembershipTests {
 
     /// A task dated an earlier day that was not done stays in the pool every day until it is handled.
     @Test(arguments: ["2026-10-20", "2026-10-14T09:00"])
-    func anOverdueTaskStaysInThePool(due: String) {
+    func aTaskWithAnEarlierDateStaysOutsideTodaysPool(due: String) {
         let task = makeTask("Overdue") { $0.due = TaskDue(due) }
-        #expect(DayScenario(tasks: [task]).build().poolNames == ["Overdue"])
+        #expect(DayScenario(tasks: [task]).build().poolNames.isEmpty)
     }
 
     // MARK: - Recurring tasks
@@ -102,7 +102,7 @@ struct DayMembershipTests {
     /// brought it from Someday).
     @Test func notTodayTakesTheMarkAndKeepsTheDate() {
         let context = TestCalendar.context()
-        let dated = makeTask("Dated", status: .someday) { $0.due = TaskDue(day: context.today.adding(days: -2)) }
+        let dated = makeTask("Dated", status: .someday) { $0.due = TaskDue(day: context.today) }
         #expect(dated.isInTodayPool, "the day's turn brought it in")
         let moved = dated.applying(NotToday.changes(for: dated, context: context))
         #expect(moved.due == dated.due && moved.status == .thisWeek && !moved.isInTodayPool)

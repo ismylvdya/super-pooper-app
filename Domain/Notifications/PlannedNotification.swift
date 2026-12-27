@@ -1,8 +1,8 @@
 import Foundation
 
 /// A local notification the app wants to have pending.
-struct PlannedNotification: Hashable, Sendable {
-    enum Kind: String, Sendable {
+struct PlannedNotification: Codable, Hashable, Sendable {
+    enum Kind: String, Codable, Sendable {
         case habit
         case task
         case reminder
@@ -27,6 +27,7 @@ struct PlannedNotification: Hashable, Sendable {
     let taskName: String?
     /// The day the notification belongs to (habit marks are written for this day).
     let day: LocalDate
+    var occurrenceDay: LocalDate? = nil
     /// The Reminders item a reminder notification completes.
     var reminderID: String? = nil
     /// The same alert across moves (an event's start or a task's time may change; this does not).
@@ -67,9 +68,9 @@ struct PlannedNotification: Hashable, Sendable {
 
     /// The same notification again at `moment` (snoozed): the same title, text and buttons, at that moment wherever the
     /// phone is, under an id of its own, so it never takes the place of a habit slot's pending request.
-    func snoozed(until moment: Date) -> PlannedNotification {
+    func snoozed(until moment: Date, deliveryDay: LocalDate? = nil) -> PlannedNotification {
         PlannedNotification(id: "snooze|\(key)|\(day.isoString)", kind: kind, title: title, fireDate: moment, taskName: taskName,
-                            day: day, reminderID: reminderID, key: key, slot: slot, start: start, eventID: eventID, isRecurringEvent: isRecurringEvent, colorHex: colorHex,
+                            day: deliveryDay ?? day, occurrenceDay: occurrenceDay ?? day, reminderID: reminderID, key: key, slot: slot, start: start, eventID: eventID, isRecurringEvent: isRecurringEvent, colorHex: colorHex,
                             isAbsolute: true, isRepeatable: isRepeatable, tracksQuantity: tracksQuantity)
     }
 }
