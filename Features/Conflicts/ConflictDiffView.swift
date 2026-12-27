@@ -2,61 +2,91 @@ import SwiftUI
 
 struct ConflictDiffView: View {
     @Environment(\.tokens) private var tokens
+    @Environment(\.rules) private var rules
     @Environment(\.displayScale) private var displayScale
     let comparison: ConflictComparison
     let calendar: Calendar
+    let keepVersion: (String) -> Void
+    @State private var pager = TodayPager()
+
+    private var pageCount: Int { max(1, comparison.versions.count - 1) }
 
     var body: some View {
         GeometryReader { geometry in
-            let width = max(tokens.space(.conflictColumnMinimum), geometry.size.width / 2)
+            let width = geometry.size.width / 2
             let totalWidth = width * CGFloat(comparison.versions.count)
-            ScrollView(.horizontal) {
-                VStack(alignment: .leading, spacing: 0) {
-                    headers(width: width)
-                    Divider()
-                    ScrollView(.vertical) {
-                        LazyVStack(alignment: .leading, spacing: 0) {
-                            if comparison.diff.hasChanges {
-                                ForEach(comparison.diff.rows.indices, id: \.self) { index in
-                                    row(comparison.diff.rows[index], width: width)
-                                }
-                            } else {
-                                Text(comparison.canResolve ? "conflicts.noChanges" : "conflicts.noReadableChanges")
-                                    .secondaryText(.hint)
-                                    .padding(tokens.space(.chipHorizontal))
+            let offset = CGFloat(pager.page) * width - pager.pageDrag
+            let clampedOffset = min(max(offset, 0), CGFloat(pageCount - 1) * width)
+            VStack(alignment: .leading, spacing: 0) {
+                headers(width: width)
+                Divider()
+                ScrollView(.vertical) {
+                    LazyVStack(alignment: .leading, spacing: 0) {
+                        if comparison.diff.hasChanges {
+                            ForEach(comparison.diff.rows.indices, id: \.self) { index in
+                                row(comparison.diff.rows[index], width: width)
                             }
+                        } else {
+                            Text(comparison.canResolve ? "conflicts.noChanges" : "conflicts.noReadableChanges")
+                                .secondaryText(.hint)
+                                .padding(tokens.space(.chipHorizontal))
                         }
-                        .frame(width: totalWidth, alignment: .leading)
-                        .padding(.bottom, tokens.space(.scrollEndRoom))
                     }
+                    .frame(width: totalWidth, alignment: .leading)
                 }
-                .frame(width: totalWidth, height: geometry.size.height)
+                .scrollBounceBehavior(.basedOnSize)
             }
-            .defaultScrollAnchor(.leading)
+            .frame(width: totalWidth, height: geometry.size.height)
+            .offset(x: -clampedOffset)
+            .frame(width: geometry.size.width, alignment: .leading)
+            .clipped()
+            .contentShape(Rectangle())
+            .background(pagePan(width: width))
         }
+        .onChange(of: pageCount) { _, count in
+            if pager.page >= count { pager.resetPage() }
+        }
+    }
+
+    private func pagePan(width: CGFloat) -> TasksPagePan {
+        TasksPagePan(axisRatio: rules.gestures.daySwipeAxisRatio, canBegin: {
+            pageCount > 1 && width > 0
+        }, onChange: { offset in
+            guard offset != 0 || pager.isSwipingSideways else { return }
+            pager.swipeChanged(CGSize(width: offset, height: 0), containerWidth: width,
+                               pageCount: pageCount, gestures: rules.gestures)
+        }, onEnd: { offset, projected, speed in
+            pager.swipeEnded(CGSize(width: offset, height: 0), predicted: CGSize(width: projected, height: 0),
+                             velocity: CGSize(width: speed, height: 0), containerWidth: width, pageCount: pageCount,
+                             gestures: rules.gestures, duration: tokens.duration(.animation))
+        }, onCancel: pager.endSwipe)
     }
 
     private func headers(width: CGFloat) -> some View {
         HStack(alignment: .top, spacing: 0) {
             ForEach(comparison.versions.indices, id: \.self) { index in
                 let version = comparison.versions[index]
-                HStack(alignment: .top, spacing: tokens.space(.chipGap)) {
-                    VStack(alignment: .leading, spacing: tokens.space(.titleDetailGap)) {
-                        Text(verbatim: version.conflictTitle)
-                            .font(.headline)
-                            .lineLimit(2)
-                        if let modified = version.modified {
-                            Text(DateText.format(modified, Date.FormatStyle(date: .abbreviated, time: .standard), calendar: calendar))
-                                .secondaryText(.hint)
-                                .lineLimit(1)
-                        }
-                        if version.contents == .missing {
-                            Text("conflicts.missingVersion").secondaryText(.hint)
-                        } else if version.contents == .unavailable {
-                            Text("conflicts.unavailableVersion").secondaryText(.hint)
-                        } else if comparison.diff.differsAtEndOfFile, version.text?.last?.isNewline != true {
-                            Text("conflicts.noFinalNewline").secondaryText(.hint)
-                        }
+                VStack(alignment: .leading, spacing: tokens.space(.titleDetailGap)) {
+                    Text(verbatim: version.conflictTitle)
+                        .font(.headline)
+                        .lineLimit(2)
+                    Button("conflicts.keep") {
+                        if let text = version.text { keepVersion(text) }
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(!comparison.canResolve || version.text == nil)
+                    .accessibilityIdentifier("conflict.keep.\(index)")
+                    if let modified = version.modified {
+                        Text(DateText.format(modified, Date.FormatStyle(date: .abbreviated, time: .standard), calendar: calendar))
+                            .secondaryText(.hint)
+                            .lineLimit(1)
+                    }
+                    if version.contents == .missing {
+                        Text("conflicts.missingVersion").secondaryText(.hint)
+                    } else if version.contents == .unavailable {
+                        Text("conflicts.unavailableVersion").secondaryText(.hint)
+                    } else if comparison.diff.differsAtEndOfFile, version.text?.last?.isNewline != true {
+                        Text("conflicts.noFinalNewline").secondaryText(.hint)
                     }
                 }
                 .padding(tokens.space(.chipHorizontal))

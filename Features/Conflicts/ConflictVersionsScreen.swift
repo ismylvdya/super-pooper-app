@@ -16,7 +16,6 @@ struct ConflictVersionsScreen: View {
     @State private var pendingResolution: String?
     @State private var confirmsResolution = false
     @State private var draft: String?
-    @State private var isChoosingVersion = false
     @State private var isEditing = false
     @State private var isSaving = false
 
@@ -32,16 +31,13 @@ struct ConflictVersionsScreen: View {
                 }
             }
             .toolbar {
-                if isEditing || isChoosingVersion {
+                if isEditing {
                     ToolbarItem(placement: .topBarTrailing) {
-                        Button("conflicts.merge.compare") {
-                            isChoosingVersion = false
-                            isEditing = false
-                        }
+                        Button("conflicts.merge.compare") { isEditing = false }
                     }
-                } else if draft != nil {
+                } else if case .ready(let comparison) = review, comparison.canResolve, comparison.versions.count > 1 {
                     ToolbarItem(placement: .topBarTrailing) {
-                        Button("conflicts.merge") { isEditing = true }
+                        mergeMenu(comparison)
                     }
                 }
             }
@@ -73,8 +69,6 @@ struct ConflictVersionsScreen: View {
                 ContentUnavailableView("conflicts.noLongerConflicted", systemImage: "checkmark.icloud")
             } else if isEditing {
                 mergeEditor(canSave: comparison.canResolve)
-            } else if isChoosingVersion {
-                versionPicker(comparison)
             } else {
                 VStack(spacing: 0) {
                     if !comparison.canResolve {
@@ -85,10 +79,7 @@ struct ConflictVersionsScreen: View {
                         }
                         .padding(tokens.space(.chipHorizontal))
                     }
-                    Button("conflicts.chooseVersion") { isChoosingVersion = true }
-                        .buttonStyle(.borderedProminent)
-                        .padding(tokens.space(.chipHorizontal))
-                    ConflictDiffView(comparison: comparison, calendar: model.calendar)
+                    ConflictDiffView(comparison: comparison, calendar: model.calendar, keepVersion: confirmResolution)
                 }
             }
         }
@@ -104,36 +95,26 @@ struct ConflictVersionsScreen: View {
         reload += 1
     }
 
-    private func versionPicker(_ comparison: ConflictComparison) -> some View {
-        List {
-            ForEach(comparison.versions) { version in
-                Section {
+    private func mergeMenu(_ comparison: ConflictComparison) -> some View {
+        Menu("conflicts.merge") {
+            if draft != nil {
+                Button("conflicts.merge") { isEditing = true }
+            }
+            Section("conflicts.merge.start") {
+                ForEach(comparison.versions.indices, id: \.self) { index in
+                    let version = comparison.versions[index]
                     if let text = version.text {
-                        Button("conflicts.keep") { confirmResolution(text) }
-                            .disabled(!comparison.canResolve)
-                        Button("conflicts.merge.start") {
-                            isChoosingVersion = false
+                        Button {
                             draft = text
                             isEditing = true
-                        }
-                        .disabled(!comparison.canResolve)
-                    } else {
-                        Text(version.contents == .missing ? "conflicts.missingVersion" : "conflicts.unavailableVersion")
-                    }
-                } header: {
-                    VStack(alignment: .leading) {
-                        Text(verbatim: version.conflictTitle)
-                        if let modified = version.modified {
-                            Text(DateText.format(modified, Date.FormatStyle(date: .abbreviated, time: .standard), calendar: model.calendar))
+                        } label: {
+                            Text(verbatim: version.conflictTitle)
+                            if let modified = version.modified {
+                                Text(DateText.format(modified, Date.FormatStyle(date: .abbreviated, time: .standard),
+                                                     calendar: model.calendar))
+                            }
                         }
                     }
-                }
-            }
-            if !comparison.canResolve {
-                Section {
-                    retryButton
-                } footer: {
-                    Text("conflicts.unavailableHint")
                 }
             }
         }
