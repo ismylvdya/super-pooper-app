@@ -278,6 +278,7 @@ struct UserNotificationScheduler: NotificationScheduling {
             NotificationPayload.kindKey: notification.kind.rawValue,
             NotificationPayload.taskKey: notification.taskName ?? "",
             NotificationPayload.dayKey: notification.day.isoString,
+            NotificationPayload.occurrenceDayKey: (notification.occurrenceDay ?? notification.day).isoString,
             NotificationPayload.reminderKey: notification.reminderID ?? "",
             NotificationPayload.eventKey: notification.eventID ?? "",
             NotificationPayload.eventStartKey: notification.start?.timeIntervalSince1970 ?? 0,

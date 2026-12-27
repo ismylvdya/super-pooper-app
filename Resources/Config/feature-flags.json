@@ -8,6 +8,6 @@
   "problemBadge": true,
   "backups": true,
   "haptics": true,
-  "archive": true,
+  "archive": false,
   "backgroundRefresh": true
 }

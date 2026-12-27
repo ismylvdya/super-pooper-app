@@ -61,8 +61,21 @@ struct NotificationSnoozeTests {
         let first = snooze(waterSlot, until: "10:05")
         let other = snooze("task|Позвонить", until: "10:10")
         let second = snooze(waterSlot, until: "11:05")
-        let snoozes = NotificationSnoozing.adding(second, to: [old, first, other], today: wednesday)
+        let snoozes = NotificationSnoozing.adding(second, to: [old, first, other], context: TestCalendar.context(TestCalendar.wednesday, "10:00"))
         #expect(snoozes == [other, second])
+    }
+
+    @Test func iosSnoozeCarriesAnOccurrenceAcrossTheLogicalBoundary() throws {
+        let start = TestCalendar.context("2026-10-22", "03:50")
+        let original = PlannedNotification(id: waterSlot, kind: .habit, title: water.name, fireDate: start.now,
+                                           taskName: water.name, day: start.today, key: waterSlot)
+        let until = TestCalendar.date("2026-10-22", "04:20")
+        let saved = NotificationSnooze(key: waterSlot, day: start.today, until: until, alert: original)
+        let after = TestCalendar.context("2026-10-22", "04:05")
+        #expect(NotificationSnoozing.current([saved], context: after) == [saved])
+        let repeated = try #require(NotificationSnoozing.notifications([saved], valid: [], context: after).first)
+        #expect(repeated.day == after.today && repeated.occurrenceDay == start.today && repeated.fireDate == until)
+        #expect(NotificationSnoozing.notifications([saved], valid: [], context: after, remainsOpen: { _ in false }).isEmpty)
     }
 
     // MARK: - A task's or habit's block moves

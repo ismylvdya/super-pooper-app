@@ -12,7 +12,7 @@ enum TodayPool {
         guard !task.isHabit, !task.showsAsProject, TaskStatus.open.contains(task.status), !waiting.contains(task.name) else { return false }
         guard let due = task.due else { return task.status.isThisWeek }
         let day = due.logicalDay(boundary: boundary)
-        return day < today || (day == today && due.time == nil)
+        return day == today && due.time == nil
     }
 
     /// What the day's turn of `today` puts the mark on, by name: `isDue` for each task, the waiting steps and what the
@@ -47,11 +47,14 @@ enum TodayPool {
     /// timeline instead), a later one takes it out, and a later level without such a date takes it out too. An edit that says so itself (`.inTodayPool`) decides.
     static func settled(_ task: TaskItem, was: TaskItem?, changes: [TaskEdit], today: LocalDate, boundary: LocalTime) -> TaskItem {
         var task = task
-        if task.isHabit { task.isInTodayPool = false }
+        if let due = task.due, due.logicalDay(boundary: boundary) != today {
+            task.isInTodayPool = false
+            return task
+        }
         guard !task.isHabit, !changes.contains(where: \.isTodayPool) else { return task }
         if task.due != was?.due, let due = task.due {
             let day = due.logicalDay(boundary: boundary)
-            task.isInTodayPool = day < today || (day == today && due.time == nil)
+            task.isInTodayPool = day == today && due.time == nil
             // The pool is Next actions': a task of Soon or Someday that comes into it moves there.
             if task.isInTodayPool, TaskStatus.open.contains(task.status) { task.status = .thisWeek }
         } else if task.status != was?.status, !task.status.isThisWeek, !task.status.isCompleted,

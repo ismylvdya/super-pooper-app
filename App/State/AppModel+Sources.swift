@@ -31,12 +31,12 @@ extension AppModel {
         await parts.derived.alarmStopped(key: key, day: day)
     }
 
-    /// Snooze on a notification: the one shown (`identifier`) goes, the same comes again later; a task takes that time.
+    /// Snooze on an iOS notification repeats its alert. An AlarmKit button uses the alarm schedule.
     func snoozeNotification(key: String, day: LocalDate, shown identifier: String, fromAlarm: Bool = false) async {
         let commands = parts.dayCommands
         let notifications = settings.notifications
         let minutes = fromAlarm ? notifications.alarmSnoozeMinutes : notifications.snoozeMinutes
-        await parts.derived.snooze(key: key, day: day, shown: identifier, minutes: minutes) { name, moment in
+        await parts.derived.snooze(key: key, day: day, shown: identifier, minutes: minutes, fromAlarm: fromAlarm) { name, moment in
             await commands.schedule(name, slot: nil, at: moment)
         }
     }

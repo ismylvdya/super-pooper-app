@@ -34,7 +34,7 @@ struct HabitSubtaskStoreTests {
 
     /// Made under a habit, a subtask is a task under its line; the mirror writes the line anew and the subtask stays under
     /// it, and goes along to the habit's next day once the habit is done.
-    @Test func aSubtaskGoesAlongWithItsHabitsLine() async throws {
+    @Test func completingAHabitFilesItsOrdinaryChild() async throws {
         let store = store()
         let run = try await habit(store, named: "Run")
         _ = try await store.load()
@@ -46,9 +46,9 @@ struct HabitSubtaskStoreTests {
         #expect(try text().contains("- [ ] Run 📅 \(today.isoString) 🔁 every-day 🆔 \(run.id.value)\n    - [ ] Shoes\n"))
         _ = try await store.apply([.mark(.done, on: today)], to: run)
         _ = try await store.mirror(DayMirror(sections: [], timed: [:]))
-        let tomorrow = today.adding(days: 1).isoString
-        #expect(try text().contains("- [ ] Run 📅 \(tomorrow) 🔁 every-day 🆔 \(run.id.value)\n    - [ ] Shoes\n"))
-        #expect(try await store.load().tasks.first { $0.name == "Shoes" }?.due == TaskDue(day: today.adding(days: 1)))
+        #expect(try text().contains("- [x] Run 📅 \(today.isoString)"))
+        #expect(!((try text()).contains("- [ ] Shoes")))
+        #expect(try await store.filedTasks().first { $0.name == "Shoes" }?.projects == ["Run"])
     }
 
     @Test(arguments: [false, true])
@@ -72,7 +72,7 @@ struct HabitSubtaskStoreTests {
 
     /// An older file's subtask of a habit was a habit itself: it becomes a task once, beside its habit naming it, and the
     /// mirror puts it under the habit's line.
-    @Test func anOlderSubhabitBecomesATask() async throws {
+    @Test func anOlderSubhabitKeepsItsIdentityAndMovesUnderItsParent() async throws {
         let store = store()
         let run = try await habit(store, named: "Run")
         let old = HabitFile(id: "sub1", item: TaskItem(id: TaskID("sub1"), name: "Stretch", status: .habit), parent: run.id.value, note: "slowly")
@@ -80,29 +80,26 @@ struct HabitSubtaskStoreTests {
         try old.text().write(to: habitsFolder.appendingPathComponent("sub1.json"), atomically: true, encoding: .utf8)
         let tasks = try await store.load().tasks
         let stretch = try #require(tasks.first { $0.name == "Stretch" })
-        #expect(!stretch.isHabit && stretch.projects == ["Run"])
+        #expect(stretch.isHabit && stretch.projects == ["Run"])
         #expect(try await store.text(of: stretch) == "slowly")
-        #expect(!FileManager.default.fileExists(atPath: habitsFolder.appendingPathComponent("sub1.json").path))
+        #expect(FileManager.default.fileExists(atPath: habitsFolder.appendingPathComponent("sub1.json").path))
         await store.accept(try #require(await store.currentLook()))
         _ = try await store.mirror(DayMirror(sections: [.init(title: "Day", names: ["Run"])], timed: [:]))
         let written = try text()
-        #expect(written.contains("🆔 \(run.id.value)\n    - [ ] Stretch\n        slowly\n"), Comment(rawValue: written))
+        #expect(written.contains("🆔 \(run.id.value)\n    - [ ] Stretch 🆔 sub1\n"), Comment(rawValue: written))
     }
 
     /// Deleted with its habit, a subtask goes to the trash too, not lost with the habit's line.
-    @Test func deletingAndRestoringAHabitKeepsItsFamily() async throws {
+    @Test func deletingAHabitErasesItsFamily() async throws {
         let store = store()
         let run = try await habit(store, named: "Run")
         _ = try await store.load()
         await store.accept(try #require(await store.currentLook()))
         _ = try await store.mirror(DayMirror(sections: [.init(title: "Day", names: ["Run"])], timed: [:]))
         _ = try await store.create(.subtask(of: run), named: "Shoes")
-        let deleted = try await store.delete(run)
+        _ = try await store.delete(run)
         #expect(try await store.load().tasks.isEmpty)
-        #expect(try await store.notes().map(\.name) == ["Run"])
-        _ = try await store.restore(try #require(deleted))
-        let tasks = try await store.load().tasks
-        #expect(tasks.first { $0.name == "Shoes" }?.projects == ["Run"])
+        #expect(!((try text()).contains("Shoes")))
     }
 
     /// The pool's order is the order of the lines (D-180): the mirror writes a habit's line anew in its place, and every

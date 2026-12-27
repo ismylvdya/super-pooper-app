@@ -48,7 +48,7 @@ struct ListsToProjectsTests {
         #expect(tasks.filter { $0.projects == ["Trip to Masha"] }.map(\.name).sorted() == ["Book a train", "Buy a gift"])
         #expect(tasks.first { $0.name == "Loose" }?.status == .someday)
         let text = try String(contentsOf: file, encoding: .utf8)
-        #expect(!text.contains("## Lists") && !text.contains("### "))
+        #expect(!text.contains("## Lists") && !text.contains("### Errands"))
         #expect(text.contains("- [ ] Trip to Masha 🗂️\n    - [ ] Book a train"))
         let backups = try FileManager.default.contentsOfDirectory(atPath: folder.appendingPathComponent("Backups").path)
         #expect(!backups.isEmpty)

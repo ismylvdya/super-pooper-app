@@ -10,6 +10,7 @@ struct DayLook: Codable, Equatable, Sendable {
     var times: [String: LocalTime]? = nil
     /// The habits whose lines today have no time.
     var untimed: [String] = []
+    var poolHeadings: [String]? = nil
 
     /// Another set of habits kept out of today.
     func differs(from other: DayLook) -> Bool {

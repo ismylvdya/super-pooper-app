@@ -1,25 +1,17 @@
-import MenuEngineChumbulev
 import SwiftUI
 
-/// A note kept in Done or Trash. Restore actions address the stored record, even if an active note has the same name.
+/// A note kept in Done, addressed by its filed record ID.
 struct StoredNotePage: View {
-    enum Source: Hashable {
-        case done(TaskID)
-        case trash(String)
-    }
-
     @Environment(AppModel.self) private var model
     @Environment(Router.self) private var router
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
     @Environment(\.tokens) private var tokens
     @Environment(\.icons) private var icons
-    @Environment(\.actions) private var actions
-    let source: Source
+    let id: TaskID
     @State private var descriptionText: String?
     @State private var couldNotRead = false
     @State private var pendingAction: PendingAction?
-    @State private var deletingTrash = false
 
     var body: some View {
         page.onChange(of: isPresent) { _, exists in
@@ -28,46 +20,24 @@ struct StoredNotePage: View {
     }
 
     @ViewBuilder private var page: some View {
-        switch source {
-        case .done(let id):
-            if let task = model.filedTasks.first(where: { $0.id == id }) {
-                detail(name: task.name, task: task, status: StatusText.title(.done))
-                    .searchOnTitleHold { router.open(.search(.list("done"))) }
-                    .toolbar {
-                        ToolbarItem(placement: .topBarTrailing) {
-                            ActionMenuButton(menu: .filedTask, item: DayItem(listed: task),
-                                             accessibilityID: "taskPage.more", searchScope: .list("done")) {
-                                handler.handle($0, filed: task)
-                            }
+        if let task = model.filedTasks.first(where: { $0.id == id }) {
+            detail(name: task.name, task: task, status: StatusText.title(.done))
+                .searchOnTitleHold { router.open(.search(.list("done"))) }
+                .toolbar {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        ActionMenuButton(menu: .filedTask, item: DayItem(listed: task),
+                                         accessibilityID: "taskPage.more", searchScope: .list("done")) {
+                            handler.handle($0, filed: task)
                         }
                     }
-                    .task(id: id) {
-                        do { descriptionText = try await model.filedText(task) }
-                        catch { couldNotRead = !Task.isCancelled }
-                    }
-                    .actionConfirmation($pendingAction) { handler.run($0) }
-            } else {
-                missing.task { await model.openList("done") }
-            }
-        case .trash(let id):
-            if let note = model.trashedNotes.first(where: { $0.id == id }) {
-                detail(name: note.name, task: note.task, status: L10n.string("trash.title"))
-                    .searchOnTitleHold { router.open(.search(.trash)) }
-                    .toolbar {
-                        ToolbarItem(placement: .topBarTrailing) {
-                            PageMoreMenu(search: { router.open(.search(.trash)) }, accessibilityID: "taskPage.more", includeHistory: false, extra: { [trashActions(note)] })
-                        }
-                    }
-                    .task(id: id) { descriptionText = await model.trashedText(note) }
-                    .alert("trash.delete.title", isPresented: $deletingTrash) {
-                        Button("trash.delete", role: .destructive) { Task { await model.deletePermanently(note) } }
-                        Button("common.cancel", role: .cancel) {}
-                    } message: {
-                        Text(L10n.format("trash.delete.message", note.name))
-                    }
-            } else {
-                missing.task { await model.refreshTrash() }
-            }
+                }
+                .task(id: id) {
+                    do { descriptionText = try await model.filedText(task) }
+                    catch { couldNotRead = !Task.isCancelled }
+                }
+                .actionConfirmation($pendingAction) { handler.run($0) }
+        } else {
+            missing.task { await model.openList("done") }
         }
     }
 
@@ -104,24 +74,7 @@ struct StoredNotePage: View {
         }
     }
 
-    private var isPresent: Bool {
-        switch source {
-        case .done(let id): model.filedTasks.contains { $0.id == id }
-        case .trash(let id): model.trashedNotes.contains { $0.id == id }
-        }
-    }
-
-    private func trashActions(_ note: TrashedNote) -> [MenuAction] {
-        let restore = actions.definition(.restoreFromTrash)
-        let delete = actions.definition(.delete)
-        return [
-            MenuAction(title: L10n.string("trash.restore"), icon: AppMenuStyle.icon(restore.icon), run: {
-                Task { await model.restore(note) }
-            }),
-            MenuAction(title: L10n.string("trash.delete"), icon: AppMenuStyle.icon(delete.icon),
-                       tint: AppMenuStyle.tint(delete, tokens: tokens), run: { deletingTrash = true }),
-        ]
-    }
+    private var isPresent: Bool { model.filedTasks.contains { $0.id == id } }
 
     private var handler: TaskActionHandler {
         TaskActionHandler(model: model, router: router, openURL: openURL) { pendingAction = $0 }

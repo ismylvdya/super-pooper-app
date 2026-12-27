@@ -145,11 +145,11 @@ struct SnoozeFlowTests {
 
     /// The habit's block moves on today's timeline to the time its notification comes again, for today only: the note
     /// keeps its time, tomorrow's notification keeps its place.
-    @Test func aSnoozedHabitsBlockMovesOnTodaysTimelineWithItsNotification() async throws {
+    @Test func aSnoozedHabitKeepsItsTimelineBlock() async throws {
         let app = try app()
         let shown = try await snoozeVitamins(app)
-        #expect(slotStart(app, vitamins) == at("09:30"))
-        #expect(app.model.dayState.timeMoves == [TimeMove(task: vitamins, slot: LocalTime("09:00"), time: LocalTime("09:30"))])
+        #expect(slotStart(app, vitamins) == at("09:00"))
+        #expect(app.model.dayState.timeMoves.isEmpty)
         #expect(app.model.task(named: vitamins)?.habitTimes == [LocalTime("09:00")], "the note keeps its time")
         #expect(snoozed(shown).map(fireDate) == [at("09:30")], "one notification, where the block now stands")
         #expect(fireDate(center.pending(slot)) == at("09:00", daysLater: 1))
@@ -161,7 +161,7 @@ struct SnoozeFlowTests {
     }
 
     /// A timed task takes the snooze as its own time: its line, its block and its notification tell the same.
-    @Test func aSnoozedTaskTakesThatMomentAsItsTime() async throws {
+    @Test func aSnoozedTaskKeepsItsDueTime() async throws {
         let parcel = "Забрать посылку"
         let app = try app()
         await app.sync(at: at("15:30"))
@@ -169,8 +169,8 @@ struct SnoozeFlowTests {
         center.deliver(try #require(center.pending.first { $0.content.title == parcel }).identifier)
         let shown = try #require(center.delivered.first)
         await app.responses.handle(action: ActionID.snooze.rawValue, request: shown)
-        #expect(slotStart(app, parcel) == at("16:30"))
-        #expect(app.model.task(named: parcel)?.due?.time == LocalTime("16:30"), "written to its line")
+        #expect(slotStart(app, parcel) == at("16:00"))
+        #expect(app.model.task(named: parcel)?.due?.time == LocalTime("16:00"))
         #expect(app.model.dayState.timeMoves.isEmpty, "nothing kept apart from the line")
         #expect(center.delivered.isEmpty)
         #expect(center.pending.filter { $0.content.title == parcel }.map(fireDate) == [at("16:30")])
@@ -178,13 +178,13 @@ struct SnoozeFlowTests {
 
     /// Dragged on the timeline later, the snoozed block takes its notification along: the one shown goes, one comes at the
     /// new time.
-    @Test func aSnoozedBlockDraggedElsewhereTakesItsNotificationAlong() async throws {
+    @Test func movingTheBlockKeepsTheSnoozeTime() async throws {
         let app = try app()
         let shown = try await snoozeVitamins(app)
         await app.model.schedule(vitamins, slot: LocalTime("09:00"), at: at("12:00"))
         await app.model.waitForNotifications()
         #expect(slotStart(app, vitamins) == at("12:00"))
-        #expect(snoozed(shown).map(fireDate) == [at("12:00")])
+        #expect(snoozed(shown).map(fireDate) == [at("09:30")])
     }
 }
 

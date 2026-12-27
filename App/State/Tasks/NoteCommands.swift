@@ -212,13 +212,15 @@ final class NoteCommands {
     @discardableResult
     func delete(_ name: String, announcing: Bool = true) async -> [TrashedNote]? {
         guard let task = tasks.task(named: name) else { return nil }
-        let notes = [task] + SubtaskCascade.subtasks(of: task, in: tasks.tasks, change: .deletion)
+        let descendants = SubtaskCascade.subtasks(of: task, in: tasks.tasks, change: .deletion)
+        let notes = [task] + descendants.filter { task.isHabit || !$0.isHabit }
         var trashed: [TrashedNote]? = []
         do {
             try await backups.backup(notes, reason: "delete")
             if let familyStore = store as? TaskFamilyDeleting {
                 if let place = try await familyStore.deleteFamily(task) { trashed?.append(place) }
                 notes.forEach(tasks.remove)
+                await tasks.reload(from: store)
             } else {
                 for note in notes {
                     if let place = try await store.delete(note) { trashed?.append(place) }
@@ -244,6 +246,7 @@ final class NoteCommands {
             try await backups.backup([task], reason: "delete")
             let place = try await store.delete(task)
             tasks.removeFiled(task)
+            if let filed = try? await store.filedTasks() { tasks.setFiled(filed) }
             if announcing { appEvents.send(.deleted(task.name)) }
             return place.map { [$0] } ?? []
         } catch {

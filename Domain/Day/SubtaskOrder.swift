@@ -4,7 +4,8 @@ import Foundation
 /// after them by name. The place is kept in each subtask (`subtask_order`), so renames do not lose it.
 enum SubtaskOrder {
     static func sorted(_ subtasks: [TaskItem]) -> [TaskItem] {
-        TaskLineOrder.sorted(stable(NameOrder.sorted(subtasks)))
+        let inFileOrder = TaskLineOrder.sorted(stable(NameOrder.sorted(subtasks)))
+        return inFileOrder.filter { $0.subtaskOrder != nil } + inFileOrder.filter { $0.subtaskOrder == nil }
     }
 
     /// Siblings by their places; those without one keep their order after them (in the pool: the pool's).

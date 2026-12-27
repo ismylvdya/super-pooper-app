@@ -105,7 +105,6 @@ struct NoWidgets: WidgetReloading {
 #Preview("Habit page") { TaskPageScreen(taskName: "Выпить воды 💧").previewEnvironment() }
 #Preview("Spreader") { NavigationStack { MorningReviewPage() }.previewEnvironment() }
 #Preview("Settings") { SettingsScreen().previewEnvironment() }
-#Preview("Archive") { ArchiveScreen().previewEnvironment() }
 #Preview("Onboarding") { OnboardingFlow().previewEnvironment() }
 #Preview("Problems") { ProblemsSheet().previewEnvironment() }
 #endif

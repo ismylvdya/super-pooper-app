@@ -1,31 +1,36 @@
 import Foundation
 
-/// An event's or reminder's notification snoozed from its button: the same notification comes again at `until`. Nothing
-/// about its item changes. It is told apart by its key and day (`PlannedNotification.key`, `day`), which stay the same when
-/// the item is moved. A task's snooze gives it a new time instead, a habit's moves its block (`NotificationSnoozing`).
+/// An alert deferred by its key and original logical day.
 struct NotificationSnooze: Codable, Hashable, Sendable {
+    struct Slot: Hashable, Sendable {
+        let key: String
+        let day: LocalDate
+    }
+
     let key: String
     let day: LocalDate
     let until: Date
+    var alert: PlannedNotification? = nil
 }
 
-/// Which snoozed notifications come again. A snooze lives its notification's logical day: it is planned while the
-/// notification itself would stay in Notification Center (`NotificationPlanner.stillValidToday`: its item open on that
-/// day) and only if it comes before that day ends; once the day is over it is forgotten.
 enum NotificationSnoozing {
-    /// The notifications that come again, each at its snooze time; `valid` is today's notifications.
     static func notifications(_ snoozes: [NotificationSnooze], valid: [PlannedNotification],
-                              context: DayContext) -> [PlannedNotification] {
+                              context: DayContext, remainsOpen: (PlannedNotification) -> Bool = { _ in true }) -> [PlannedNotification] {
         snoozes.compactMap { snooze in
-            guard snooze.day == context.today, snooze.until < context.dayEnd,
-                  let original = valid.first(where: { $0.key == snooze.key && $0.day == snooze.day }) else { return nil }
-            return original.snoozed(until: snooze.until)
+            let current = valid.first { $0.key == snooze.key && $0.day == snooze.day }
+            if let alert = snooze.alert {
+                guard current != nil || snooze.day < context.today && remainsOpen(alert) else { return nil }
+                return (current ?? alert).snoozed(until: snooze.until, deliveryDay: context.logicalDay(of: snooze.until))
+            }
+            guard snooze.day == context.today, snooze.until < context.dayEnd else { return nil }
+            return current?.snoozed(until: snooze.until)
         }
     }
 
-    /// The snoozes after `snooze`: it replaces an earlier snooze of the same notification; those of days that are over go.
-    static func adding(_ snooze: NotificationSnooze, to snoozes: [NotificationSnooze], today: LocalDate) -> [NotificationSnooze] {
-        current(snoozes, today: today).filter { $0.key != snooze.key || $0.day != snooze.day } + [snooze]
+    static func adding(_ snooze: NotificationSnooze, to snoozes: [NotificationSnooze], context: DayContext) -> [NotificationSnooze] {
+        current(snoozes, context: context).filter {
+            $0.key != snooze.key || ($0.day != snooze.day && context.logicalDay(of: $0.until) != snooze.day)
+        } + [snooze]
     }
 
     /// Snooze on a task's notification of today makes `until` the task's own time: its line and its notification keep
@@ -46,7 +51,10 @@ enum NotificationSnoozing {
     }
 
     /// The snoozes still of today or later.
-    static func current(_ snoozes: [NotificationSnooze], today: LocalDate) -> [NotificationSnooze] {
-        snoozes.filter { !StaleNotifications.isOver($0.day, today: today) }
+    static func current(_ snoozes: [NotificationSnooze], context: DayContext) -> [NotificationSnooze] {
+        snoozes.filter { snooze in
+            let lastDay = snooze.alert == nil ? snooze.day : context.logicalDay(of: snooze.until)
+            return !StaleNotifications.isOver(lastDay, today: context.today)
+        }
     }
 }

@@ -76,60 +76,22 @@ final class TaskPageUITests: XCTestCase {
         XCTAssertTrue(renamed.waitForExistence(timeout: 10))
     }
 
-    func testArchiveFromMoreMenu() {
-        open("Купить батарейки 🔋")
-        moreMenu("Archive")
-        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Archived'")).firstMatch.waitForExistence(timeout: 5))
-    }
-
-    /// With a trash, Delete asks nothing: the note goes to the trash and the banner offers Undo (.27143).
-    func testDeleteMovesToTrashAtOnceWithUndo() {
+    func testDeleteAsksBeforeErasingTheTask() {
         open("Посмотреть сериал 🍿")
         moreMenu("Delete")
-        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'to trash'")).firstMatch.waitForExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["banner.undo"].exists)
-        XCTAssertFalse(app.alerts.firstMatch.exists, "no confirmation")
-        XCTAssertTrue(app.textFields["taskPage.name"].waitForNonExistence(timeout: 5), "the page closes")
-    }
+        let alert = app.alerts.firstMatch
+        XCTAssertTrue(alert.waitForExistence(timeout: 5))
+        alert.buttons["Cancel"].tap()
+        XCTAssertTrue(app.textFields["taskPage.name"].exists)
 
-    /// Undo in the banner brings a deleted note back; the page of a note in the trash says so, and its "…" menu brings
-    /// it back from there (.28117).
-    func testUndoAndRestoreFromTrashBringADeletedNoteBack() {
-        let name = "Забрать посылку на почте"
-        open(name)
-        moreMenu("action.delete")
-        let undo = app.buttons["banner.undo"]
-        XCTAssertTrue(undo.waitForExistence(timeout: 5))
-        undo.tap()
-        relaunch(opening: name)
-        XCTAssertTrue(app.textFields["taskPage.name"].waitForExistence(timeout: 10), "Undo brought it back")
-
-        moreMenu("action.delete")
+        moreMenu("Delete")
+        XCTAssertTrue(alert.waitForExistence(timeout: 5))
+        alert.buttons["Delete"].tap()
         XCTAssertTrue(app.textFields["taskPage.name"].waitForNonExistence(timeout: 5))
-        relaunch(opening: name)
-        XCTAssertTrue(app.staticTexts["In the trash"].waitForExistence(timeout: 10))
-        moreMenu("action.restoreFromTrash")
-        XCTAssertTrue(app.textFields["taskPage.name"].waitForExistence(timeout: 10), "back from the trash")
+        XCTAssertFalse(app.buttons["banner.undo"].exists)
     }
 
-    /// The "…" menu of an archived note offers Restore from archive instead of Archive (.28117).
-    func testAnArchivedNoteIsRestoredFromItsMenu() {
-        open("Собрать шкаф")
-        moreMenu("action.archive")
-        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Archived'")).firstMatch.waitForExistence(timeout: 5))
-        app.dismissBanners()
-        app.buttons["taskPage.more"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-        let restore = app.buttons["action.restoreFromArchive"]
-        XCTAssertTrue(restore.waitForExistence(timeout: 5))
-        XCTAssertFalse(app.buttons["action.archive"].exists, "an archived note is not archived again")
-        restore.tap()
-        app.dismissBanners()
-        app.buttons["taskPage.more"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-        XCTAssertTrue(app.buttons["action.archive"].waitForExistence(timeout: 5), "out of the archive again")
-        XCTAssertFalse(app.buttons["action.restoreFromArchive"].exists)
-    }
-
-    /// A parent's subtasks go with it (.1965): the banner names them.
+    /// The confirmation counts the subtasks erased with the parent.
     func testDeletingAParentSaysItsSubtasksGoAlong() {
         open("Повесить зеркало")
         let field = app.textFields["taskPage.subtask"].firstMatch
@@ -141,10 +103,11 @@ final class TaskPageUITests: XCTestCase {
         }
         app.dismissBanners()
         moreMenu("action.delete")
-        let banner = app.descendants(matching: .any)
-            .matching(NSPredicate(format: "identifier == 'banner' AND label CONTAINS 'to trash' AND label CONTAINS 'Купить дюбели' AND label CONTAINS 'Найти уровень'"))
-            .firstMatch
-        XCTAssertTrue(banner.waitForExistence(timeout: 5))
+        let alert = app.alerts.firstMatch
+        XCTAssertTrue(alert.waitForExistence(timeout: 5))
+        XCTAssertTrue(alert.staticTexts.containing(NSPredicate(format: "label CONTAINS '2 subtasks'")).firstMatch.exists)
+        alert.buttons["Delete"].tap()
+        XCTAssertTrue(app.textFields["taskPage.name"].waitForNonExistence(timeout: 5))
     }
 
 }

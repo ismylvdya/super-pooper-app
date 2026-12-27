@@ -29,7 +29,7 @@ struct TaskListScreen: View {
                             actions: menu, traits: traits, swipes: swipes, onNest: nested, dropIn: dropIn,
                             onDropIn: { newItemDropped($0, contents: contents) },
                             features: listID == "done" ? .filedNotes : .all.subtracting([.crossList, .crossSection, .renameSections]),
-                            lockedSections: [Self.filed],
+                            lockedSections: listID == "done" ? Set(sections(contents).map(\.id)) : [],
                             onTap: { row in
                                 router.open(row.filed.map { .filedTask($0.id) } ?? .task(row.item.id))
                             },
@@ -58,11 +58,7 @@ struct TaskListScreen: View {
     /// Open lists group by planning level. Done combines completed parents and filed tasks in date order.
     private func sections(_ contents: TaskListContents) -> [ListSection<ListedRow>] {
         if listID == "done" {
-            let filedIDs = Set(contents.filed.map(\.id))
-            let rows = contents.completed.map { task in
-                ListedRow(item: DayItem(listed: task), filed: filedIDs.contains(task.id) ? task : nil)
-            }
-            return [ListSection(id: Self.filed, title: "", items: rows)]
+            return doneSections(contents)
         }
         if contents.groups.isEmpty {
             let status = model.config.lists.list(listID)?.filter.statuses.first ?? .thisWeek
@@ -79,10 +75,46 @@ struct TaskListScreen: View {
         }
     }
 
+    private func doneSections(_ contents: TaskListContents) -> [ListSection<ListedRow>] {
+        let pending = contents.groups.flatMap(\.tasks).compactMap { task -> ListedRow? in
+            guard let parent = task.projects.first, hasUncheckedAncestor(parent) else { return nil }
+            var item = DayItem(listed: task)
+            item.project = parent
+            return ListedRow(item: item)
+        }
+        let groups = Dictionary(grouping: contents.filed, by: \.completedDate)
+        let days = groups.keys.sorted { ($0?.isoString ?? "") > ($1?.isoString ?? "") }
+        var result: [ListSection<ListedRow>] = []
+        if !pending.isEmpty {
+            result.append(ListSection(id: "pending-subtasks", title: L10n.string("lists.donePendingSubtasks"), items: pending))
+        }
+        if !days.isEmpty {
+            result.append(ListSection(id: Self.filed, title: L10n.string("lists.doneFile"), items: []))
+            result += days.map { day in
+                let title = day?.isoString ?? L10n.string("lists.doneUndated")
+                let rows = groups[day, default: []].map { ListedRow(item: DayItem(listed: $0), filed: $0) }
+                return ListSection(id: "filed-day:" + title, title: title, items: rows)
+            }
+        }
+        return result
+    }
+
+    private func hasUncheckedAncestor(_ name: String) -> Bool {
+        let today = model.context().today
+        var seen: Set<NoteName> = []
+        var current = model.task(named: name)
+        while let owner = current, seen.insert(owner.name.noteName).inserted {
+            if !owner.isDone(on: today) { return true }
+            current = owner.projects.first.flatMap(model.task(named:))
+        }
+        return false
+    }
+
     private static func key(_ status: TaskStatus) -> String { String(describing: status) }
 
     /// A level's rows in their new order.
     private func moved(_ new: [ListSection<ListedRow>]) {
+        guard listID != "done" else { return }
         let old = sections(model.listContents(listID, query: ""))
         for section in new where section.id != Self.filed {
             let order = section.items.map(\.item.id)
@@ -155,11 +187,7 @@ struct TaskListScreen: View {
     @ViewBuilder private func row(_ row: ListedRow) -> some View {
         let task = row.item.task
         if listID == "done" {
-            let indicators = chips(row.item)
-            ListRowContent(title: task.name, chips: indicators + (task.completedDate.map { day in
-                [ListChip(kind: "day", content: .text(DateText.format(day, Date.FormatStyle(date: .abbreviated, time: .omitted), calendar: model.calendar)),
-                          color: ThemeColor(tokens.uiColor(.secondaryText)))]
-            } ?? []))
+            ListRowContent(title: task.name, chips: chips(row.item), overline: row.item.project)
         } else {
             let started = task.isStarted
             ListRowContent(title: task.name, chips: chips(row.item),

@@ -10,27 +10,46 @@ extension TaskFileStore {
                 let latest = habit(of: file, snapshot: snapshot)
                 try ensureCompatible(changes, seen: task, latest: latest)
                 file.update(from: latest.applying(changes))
-                for case .addProject(let name) in changes { file.parent = snapshot.id(ofName: name) }
-                for case .mark(let mark, let day) in changes { snapshot.document.setMark(mark, on: day, habit: id, name: file.name) }
-                for case .habitQuantity(let amount, let day) in changes {
-                    snapshot.document.setQuantity(amount, on: day, habit: id, name: file.name)
+                if changes.contains(where: { $0.field == .projects || $0.field == .subtaskOrder }) {
+                    let parent = latest.applying(changes).projects.first.flatMap(snapshot.id(ofName:))
+                    var line = snapshot.document.remove(where: { $0.id == id && $0.completed == nil })?.entry
+                        ?? habitLine(file, item: latest, date: today(), time: file.reminderTimes.first)
+                    line.parent = nil
+                    let order = latest.applying(changes).subtaskOrder
+                    if parent.map({ snapshot.document.insert(line, under: $0, at: order ?? 0) }) != true {
+                        line.parent = parent
+                        snapshot.document.insert(line, into: .soon, atTop: true)
+                    }
+                    file.parent = nil
+                    file.order = nil
                 }
-                reconcileArchive(for: file, snapshot: &snapshot)
+                for case .mark(let mark, let day) in changes { recordHabit(mark, day: day, file: file, snapshot: &snapshot) }
+                for case .habitQuantity(let amount, let day) in changes {
+                    recordHabit(amount?.mark, quantity: amount, tracksQuantity: true, day: day, file: file, snapshot: &snapshot)
+                }
+                snapshot.habits[id] = file
+                let currentMark = habit(of: file, snapshot: snapshot).dayMark(on: today())
+                let completesToday = (currentMark == .done || currentMark == .twice)
+                    && latest.dayMark(on: today()) != currentMark
+                if completesToday { completeHabitDescendants(of: id, snapshot: &snapshot) }
                 try await write(snapshot.document, basedOn: snapshot, root: root,
                                 activeFirst: latest.isArchived && !file.isArchived, habit: file)
                 snapshot.habits[id] = file
                 var written = habit(of: file, snapshot: snapshot)
                 written.storeOrder = storeOrder(of: id, in: snapshot)
-                return TaskWriteResult(task: written, hadConflict: false)
+                return TaskWriteResult(task: written, hadConflict: false, reloadFamily: completesToday)
             }
             let latest = try current(id: id, name: task.name, snapshot: snapshot)
             try ensureCompatible(changes, seen: task, latest: latest)
             try update(id: id, name: task.name, changes: changes, in: &snapshot)
+            let completedSubtree = changes.contains { if case .complete = $0 { true } else { false } }
+                && place(of: id, in: snapshot.document).map { $0.parent != nil || $0.tag != nil } == true
+            if completedSubtree { completeCheckedSubtree(of: id, in: &snapshot) }
             let activeFirst = latest.isArchived && place(of: id, in: snapshot.document)?.section != .archive
             try await write(snapshot.document, basedOn: snapshot, root: root, activeFirst: activeFirst, tracksLocalEdit: true)
             snapshot.indexNames()
             return TaskWriteResult(task: try current(id: id, name: task.name, snapshot: snapshot), hadConflict: false,
-                                   subtasks: subtasks(under: id, snapshot: snapshot))
+                                   subtasks: subtasks(under: id, snapshot: snapshot), reloadFamily: completedSubtree)
         }
     }
 
@@ -47,12 +66,21 @@ extension TaskFileStore {
         let was = try current(id: id, name: name, snapshot: snapshot)
         var updated = TodayPool.settled(was.applying(changes), was: was, changes: changes, today: today(), boundary: boundary())
         guard let place = place(of: id, in: snapshot.document) else { throw TaskStoreError.fileMissing(name) }
-        let target = TaskSection.of(updated, current: place.section)
         let parent = updated.projects.first.flatMap(snapshot.id(ofName:))
+        let parentSection = parent.flatMap { self.place(of: $0, in: snapshot.document)?.section }
+        let target = updated.status == .done ? parentSection ?? place.section : TaskSection.of(updated, current: place.section)
         let order = changes.compactMap { change -> Int?? in if case .subtaskOrder(let value) = change { value } else { nil } }.last
         // The inherited day is a view of the parent. Only an explicit date edit belongs on this line.
         if place.entry.date == nil, !changes.contains(where: { $0.field == .due }) { updated.due = nil }
-        if target == place.section, parent == place.parent ?? place.tag, order == nil {
+        let movesToTop = updated.status != .done && changes.contains { $0.field == .due || $0.isTodayPool || $0.field == .poolSection }
+            && (updated.due != was.due || updated.isInTodayPool != was.isInTodayPool || updated.poolSection != was.poolSection)
+            && place.parent == nil
+        let parentLine = parent.flatMap { self.place(of: $0, in: snapshot.document)?.entry }
+        let leavesParentPool = updated.status != .done && changes.contains(where: \.isTodayPool)
+            && parentLine?.inTodayPool == true && !updated.isInTodayPool
+        let returnsToParent = place.parent == nil && parent != nil && parentSection == target && !leavesParentPool
+        if target == place.section, parent == place.parent ?? place.tag, order == nil,
+           !movesToTop, !returnsToParent, !leavesParentPool {
             snapshot.document.update(id: id) { line in
                 line.update(from: updated, format: format)
             }
@@ -60,14 +88,14 @@ extension TaskFileStore {
         }
         guard var taken = snapshot.document.remove(where: { $0.id == id })?.entry else { throw TaskStoreError.fileMissing(name) }
         taken.update(from: updated, format: format)
-        if target != place.section { collectLinkedChildren(of: &taken, from: &snapshot.document) }
+        if updated.status == .done { collectLinkedChildren(of: &taken, from: &snapshot.document) }
         taken.parent = nil
         if let parent {
-            if self.place(of: parent, in: snapshot.document)?.section == target,
-               snapshot.document.insert(taken, under: parent, at: order.flatMap { $0 }) { return }
+            if !leavesParentPool, parentSection == target,
+               snapshot.document.insert(taken, under: parent, at: updated.status == .done ? nil : order.map { $0 ?? 0 } ?? 0) { return }
             taken.parent = parent
         }
-        snapshot.document.insert(taken, into: target)
+        snapshot.document.insert(taken, into: target, atTop: true)
     }
 
     /// The item as its line has it now, with its place among the lines (the pool's order).
@@ -103,8 +131,19 @@ extension TaskFileStore {
                 // A repeat with no day of its own starts from today: its first day is the nearest one that fits.
                 note.recurrence = note.recurrence.map { $0.startDate == nil ? $0.starting(today()) : $0 }
                 let file = HabitFile(id: id, item: note, parent: nil, note: draft.body)
-                try await write(file, basedOn: snapshot, root: root)
                 snapshot.habits[id] = file
+                snapshot.historyIDs.insert(id)
+                let first = schedule(of: file, snapshot: snapshot)?.schedule.recurrence?.firstDay(onOrAfter: today())
+                var line = habitLine(file, item: note, date: first, time: file.reminderTimes.first)
+                if let parent {
+                    if !snapshot.document.insert(line, under: parent, at: note.subtaskOrder ?? 0) {
+                        line.parent = parent
+                        snapshot.document.insert(line, into: .soon, atTop: true)
+                    }
+                } else {
+                    snapshot.document.insert(line, into: .soon, atTop: true)
+                }
+                try await write(snapshot.document, basedOn: snapshot, root: root, habit: file)
                 snapshot.indexNames()
                 return habit(of: file, snapshot: snapshot)
             }
@@ -141,12 +180,14 @@ extension TaskFileStore {
             func rename(_ entries: inout [TaskEntry]) {
                 for index in entries.indices {
                     if entries[index].id == id { entries[index].name = newName }
+                    if entries[index].parent == id {
+                        entries[index].parent = TaskLineIDs.open(newName)
+                    }
                     rename(&entries[index].children)
                 }
             }
             // A habit's days in Done keep the name they were done under: they go by the id.
-            let isHabit = snapshot.habits[id] != nil
-            for section in snapshot.document.sections.indices where !(isHabit && snapshot.document.sections[section].kind == .done) {
+            for section in snapshot.document.sections.indices where snapshot.document.sections[section].kind != .done {
                 for group in snapshot.document.sections[section].groups.indices { rename(&snapshot.document.sections[section].groups[group].entries) }
             }
             if var file = snapshot.habits[id] {
@@ -218,9 +259,8 @@ extension TaskFileStore {
         try await location.withRoot { root in
             var snapshot = try await read(root: root)
             guard var taken = snapshot.document.remove(where: { $0.id == task.id.value })?.entry else { throw TaskStoreError.fileMissing(task.name) }
-            taken.box = .done
-            taken.completed = taken.completed ?? today()
-            taken.isOverdue = false
+            collectLinkedChildren(of: &taken, from: &snapshot.document)
+            taken = completedTaskTree(taken, snapshot: &snapshot)
             snapshot.document.insert(taken, into: .done, atTop: true)
             try await write(snapshot.document, basedOn: snapshot, root: root)
             var filed = task
@@ -255,7 +295,13 @@ extension TaskFileStore {
             taken.box = .open
             taken.completed = nil
             taken.id = TaskLineIDs.open(taken.name)
-            snapshot.document.insert(taken, into: .soon)
+            func reopen(_ entry: inout TaskEntry) {
+                entry.box = .open
+                entry.completed = nil
+                for index in entry.children.indices { reopen(&entry.children[index]) }
+            }
+            reopen(&taken)
+            snapshot.document.insert(taken, into: .soon, atTop: true)
             try await write(snapshot.document, basedOn: snapshot, root: root, activeFirst: true)
             snapshot.indexNames()
             return try current(id: TaskLineIDs.open(taken.name), name: taken.name, snapshot: snapshot)

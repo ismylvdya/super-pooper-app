@@ -4,6 +4,7 @@
   "legacyFile": "Tasks.md",
   "trashFile": "trash.md",
   "habitsFolder": "Habits settings",
+  "habitHistorySuffix": "_history.csv",
   "habitsTrashFolder": "Trash",
   "indent": "    ",
   "dayMarkerPrefix": "%% day ",
@@ -23,7 +24,11 @@
     "notTomorrowTag": "not_tomorrow_pool",
     "sectionPrefix": "section_",
     "lastingSections": ["morning", "evening"],
-    "restSection": "day"
+    "restSection": "day",
+    "heading": "Today Pool",
+    "outsideHeading": "Outside Today Pool",
+    "sectionOrder": ["morning", "day", "evening"],
+    "undatedDoneHeading": "Undated"
   },
   "legacyPool": {
     "tag": "#in_today_pool",
@@ -39,7 +44,8 @@
   "boxes": {
     "open": " ",
     "started": "/",
-    "done": "x"
+    "done": "x",
+    "twice": "2"
   },
   "alarmDefaultSound": "default",
   "formatMarker": "%% format 2 %%",

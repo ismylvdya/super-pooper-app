@@ -59,8 +59,8 @@ final class NoteWriter {
     func write(_ task: TaskItem, _ changes: [TaskEdit]) async -> Bool {
         guard !changes.isEmpty else { return true }
         guard let written = await apply(changes, to: task) else { return false }
-        await derived.publish()
         if DoneFiling.isDue(written) { await fileAwayDoneTasks() }
+        await derived.publish()
         return true
     }
 
@@ -70,6 +70,7 @@ final class NoteWriter {
             let result = try await store.apply(changes, to: task)
             tasks.written(result.task)
             result.subtasks.forEach(tasks.written)
+            if result.reloadFamily { await reloadFamilyState() }
             if let clashes = AppEvent.clashes(in: result, of: task.name) { appEvents.send(clashes) }
             return result.task
         } catch {
@@ -128,8 +129,23 @@ final class NoteWriter {
     /// write that marks a task done and at every sync (a task done in Obsidian).
     func fileAwayDoneTasks() async {
         guard filesDoneTasks else { return }
-        for task in DoneFiling.due(tasks.tasks) where tasks.subtasks(of: task.name).isEmpty {
-            await fileAway(task)
+        let roots = DoneFiling.due(tasks.tasks).filter { task in
+            !task.projects.contains { tasks.task(named: $0) != nil }
+        }
+        for task in roots where tasks.task(named: task.name) != nil { await fileAway(task) }
+    }
+
+    private func reloadFamilyState() async {
+        let before = tasks.tasks
+        await tasks.reload(from: store)
+        if let filed = try? await store.filedTasks() {
+            let today = day.context().today
+            for note in before where tasks.task(named: note.name) == nil {
+                if let archived = filed.first(where: { $0.name.isSameNoteName(as: note.name) && $0.completedDate == today }) {
+                    filedFrom[note.id] = archived
+                }
+            }
+            tasks.setFiled(filed)
         }
     }
 
@@ -140,6 +156,7 @@ final class NoteWriter {
             filedFrom[task.id] = filed
             tasks.remove(task)
             tasks.addFiled(filed)
+            await reloadFamilyState()
             await derived.publish()
         } catch {
             SyncLog.logger.error("filing \(task.name, privacy: .public) failed: \(error.localizedDescription, privacy: .public)")

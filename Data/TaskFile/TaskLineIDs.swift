@@ -18,10 +18,10 @@ enum TaskLineIDs {
     }
 
     /// Gives every line of a file just read its id, and its parents theirs.
-    static func assign(to document: inout TaskDocument, habits: Set<String>) {
+    static func assign(to document: inout TaskDocument, habits: Set<String>, habitNames: [String: String] = [:]) {
         var renamed: [String: String] = [:]
         var seen: [String: Int] = [:]
-        var words: [String: String] = [:]
+        var words = Dictionary(habitNames.map { (written(open($0.value)), $0.key) }, uniquingKeysWith: { first, _ in first })
 
         func make(_ entry: TaskEntry, in section: TaskSection) -> String {
             let base: String

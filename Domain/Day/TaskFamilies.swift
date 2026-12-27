@@ -23,7 +23,8 @@ struct TaskFamilies {
     }
 
     func placementOwner(of task: TaskItem) -> TaskItem? {
-        ancestors(of: task).prefix {
+        guard task.storeOrder == nil || task.subtaskOrder != nil else { return nil }
+        return ancestors(of: task).prefix {
             !$0.showsAsProject && ($0.isHabit || !$0.stepsOneByOne || $0.status.isCompleted)
         }.last
     }

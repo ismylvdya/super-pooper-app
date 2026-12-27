@@ -16,57 +16,34 @@ extension TaskFileStore {
         return taken
     }
 
-    /// The habits' lines of today and their next days (`lines`) take the places the habits' lines have in Next actions — the
-    /// pool's order is the order of the lines (D-180) — keeping the subtasks under them; a new one goes after the line before it
-    /// in the day's order (its place in its routine), on top when there is none. A habit
-    /// with no line now leaves its subtasks beside, naming it; a line beside naming a habit goes under its line.
-    func placeHabitLines(_ lines: [TaskEntry], in document: inout TaskDocument, habits: Set<String>) {
-        guard let list = document.sections.firstIndex(where: { $0.kind == .soon }) else { return }
-        var new = Dictionary(lines.compactMap { line in line.id.map { ($0, line) } }, uniquingKeysWith: { first, _ in first })
-        var strays: [String: [TaskEntry]] = [:]
-        for group in document.sections[list].groups.indices {
-            var kept: [TaskEntry] = []
-            for entry in document.sections[list].groups[group].entries {
-                if let id = entry.id, habits.contains(id) {
-                    guard var line = new.removeValue(forKey: id) else {
-                        strays[id, default: []] += entry.children
-                        continue
-                    }
-                    line.children = entry.children
-                    kept.append(line)
-                } else if let owner = entry.parent, habits.contains(owner), !(entry.id.map(habits.contains) ?? false) {
-                    var child = entry
-                    child.parent = nil
-                    strays[owner, default: []].append(child)
-                } else {
-                    kept.append(entry)
-                }
+    func placeHabitLines(_ lines: [TaskEntry], in document: inout TaskDocument) {
+        guard let next = document.sections.firstIndex(where: { $0.kind == .soon }) else { return }
+        var pending = Dictionary(lines.compactMap { line in line.id.map { ($0, line) } }, uniquingKeysWith: { first, _ in first })
+
+        func update(_ original: TaskEntry) -> TaskEntry {
+            let replacement = original.id.flatMap { pending.removeValue(forKey: $0) }
+            var line = replacement ?? original
+            line.children = original.children.map(update)
+            line.parent = original.parent
+            if replacement != nil {
+                line.inTodayPool = original.inTodayPool
+                line.poolSection = original.poolSection
             }
-            document.sections[list].groups[group].entries = kept
+            return line
         }
-        // A new line goes right after the line before it in the day's order (the pool's, which puts a habit with no line
-        // yet by its routine's order); with no line before it, on top.
-        var top: [TaskEntry] = []
-        var before: String?
-        for line in lines {
-            guard let id = line.id else { continue }
-            if new[id] != nil {
-                if let after = before, let place = Self.place(of: after, in: document.sections[list]) {
-                    document.sections[list].groups[place.group].entries.insert(line, at: place.entry + 1)
-                    before = id
-                } else {
-                    // Goes on top with the others there, in their order.
-                    top.append(line)
-                    before = nil
-                }
-            } else if Self.place(of: id, in: document.sections[list]) != nil {
-                before = id
+
+        for group in document.sections[next].groups.indices {
+            let entries = document.sections[next].groups[group].entries
+            document.sections[next].groups[group].entries = entries.map(update)
+        }
+        let additions = lines.filter { $0.id.map { pending[$0] != nil } == true }
+        for var entry in additions.reversed() {
+            let owner = entry.parent
+            entry.parent = nil
+            if owner.map({ document.insert(entry, under: $0) }) != true {
+                entry.parent = owner
+                document.sections[next].groups[0].entries.insert(entry, at: 0)
             }
-        }
-        document.sections[list].groups[0].entries.insert(contentsOf: top, at: 0)
-        var none: [TaskEntry] = []
-        for (id, children) in strays where !children.isEmpty {
-            if document.update(id: id, { $0.children += children }) == false { give([id: children], to: &none, document: &document) }
         }
     }
 
@@ -93,36 +70,4 @@ extension TaskFileStore {
         }
     }
 
-    /// An older file's subtasks of habits were habits of their own, repeating with the parent: each becomes a task once,
-    /// beside its habit's line (or in the archive, archived), its settings file going to the habits' trash. Before that,
-    /// a backup of the tasks file.
-    func makeSubhabitsTasks(_ snapshot: inout Snapshot, root: URL) -> [HabitFile] {
-        let subhabits = snapshot.habits.values.filter { $0.parent != nil }.sorted { $0.name < $1.name }
-        guard !subhabits.isEmpty else { return [] }
-        _ = try? backups.backup([fileURL(root: root), doneURL(root: root)].filter(fileSystem.fileExists), reason: "subhabits")
-        for file in subhabits {
-            snapshot.habits[file.id] = nil
-            while removeHabitLine(file.id, from: &snapshot.document) != nil {}
-            guard snapshot.document.entry(id: TaskLineIDs.open(file.name)) == nil else { continue }
-            var entry = TaskEntry(name: file.name)
-            entry.id = TaskLineIDs.open(file.name)
-            entry.writesID = false
-            entry.isHigh = file.isHighPriority
-            entry.feel = file.feel
-            entry.note = Self.lines(of: file.note)
-            entry.parent = file.parent
-            snapshot.document.insert(entry, into: file.isArchived ? .archive : .soon)
-        }
-        snapshot.indexNames()
-        return subhabits
-    }
-
-    func archiveMigratedSubhabits(_ files: [HabitFile], basedOn snapshot: Snapshot, root: URL) throws {
-        for file in files {
-            let source = habitsFolder(root: root).appendingPathComponent(file.id + ".json")
-            let destination = habitsTrash(root: root).appendingPathComponent(file.id + ".json")
-            guard ubiquity.isCurrent(source), !ubiquity.hasConflicts(source), try fileSystem.read(source).text == snapshot.source[source] else { continue }
-            try fileSystem.move(source, to: destination)
-        }
-    }
 }

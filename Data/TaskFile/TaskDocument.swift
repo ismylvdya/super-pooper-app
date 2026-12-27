@@ -12,6 +12,7 @@ struct TaskDocument: Equatable, Sendable {
     struct Section: Equatable, Sendable {
         var kind: TaskSection?
         var title: String
+        var poolHeadings: [String] = []
         var groups: [Group] = [Group(title: nil)]
         /// The lines that are not tasks, and all the lines of a section of the user's own.
         var other: [String] = []
@@ -19,6 +20,7 @@ struct TaskDocument: Equatable, Sendable {
 
     private static let sectionPrefix = "## "
     private static let groupPrefix = "### "
+    private static let poolSectionPrefix = "#### "
     private static let indexStart = "%% SuperPooper index %%"
     private static let manualIndexStart = "%% SuperPooper index: manual %%"
     private static let indexEnd = "%% End SuperPooper index %%"
@@ -34,7 +36,11 @@ struct TaskDocument: Equatable, Sendable {
     }
 
     init(text: String, format: TaskFileFormat) {
-        let lines = Self.withoutIndex(text.components(separatedBy: "\n"))
+        var lines = Self.withoutIndex(text.components(separatedBy: "\n"))
+        if lines.first == "---", let end = lines.dropFirst().firstIndex(of: "---") {
+            prelude = Array(lines[...end])
+            lines.removeFirst(end + 1)
+        }
         var kinds = Dictionary(TaskSection.allCases.map { (format.title(of: $0), $0) }, uniquingKeysWith: { first, _ in first })
             .merging(format.legacySections) { current, _ in current }
             .merging(format.legacyTodaySections.map { ($0, TaskSection.soon) }) { current, _ in current }
@@ -45,10 +51,14 @@ struct TaskDocument: Equatable, Sendable {
         // Where lines go: the deepest entries open now, by their indents.
         var path: [(indent: Int, keys: [Int])] = []
         let alarmClockRings = lines.contains(format.formatMarker)
+        var inPool = false
+        var poolSection = format.pool.restSection
         for line in lines where line != format.formatMarker {
             if line.hasPrefix(Self.sectionPrefix) {
                 let title = String(line.dropFirst(Self.sectionPrefix.count)).trimmingCharacters(in: .whitespaces)
                 sections.append(Section(kind: kinds[title], title: title))
+                inPool = false
+                poolSection = format.pool.restSection
                 path = []
                 continue
             }
@@ -60,17 +70,39 @@ struct TaskDocument: Equatable, Sendable {
                 sections[last].other.append(line)
                 continue
             }
+            let isNextActions = sections[last].kind == .soon && sections[last].title == format.sections.soon
+            if isNextActions, inPool, line.hasPrefix(Self.poolSectionPrefix) {
+                let title = String(line.dropFirst(Self.poolSectionPrefix.count)).trimmingCharacters(in: .whitespaces)
+                poolSection = PoolSectionTag.tag(ofTitle: title)
+                sections[last].poolHeadings.append(title)
+                path = []
+                continue
+            }
             if line.hasPrefix(Self.groupPrefix) {
                 let title = String(line.dropFirst(Self.groupPrefix.count)).trimmingCharacters(in: .whitespaces)
-                sections[last].groups.append(Group(title: title))
+                if isNextActions && (title == format.pool.heading || title == format.pool.outsideHeading) {
+                    inPool = title == format.pool.heading
+                    poolSection = format.pool.restSection
+                } else {
+                    inPool = false
+                    sections[last].groups.append(Group(title: title))
+                }
                 path = []
                 continue
             }
             let indent = Self.indent(of: line, format: format)
             let content = String(line.drop(while: \.isWhitespace))
-            if let entry = TaskEntry(line: content, format: format, alarmClockRings: alarmClockRings) {
+            if var entry = TaskEntry(line: content, format: format, alarmClockRings: alarmClockRings) {
                 while let top = path.last, top.indent >= indent { path.removeLast() }
                 let group = sections[last].groups.count - 1
+                if inPool {
+                    entry.inTodayPool = true
+                    entry.poolSection = poolSection
+                }
+                if sections[last].kind == .done,
+                   let date = sections[last].groups[group].title.flatMap(LocalDate.init(isoString:)) {
+                    entry.completed = date
+                }
                 Self.append(entry, under: path.last?.keys ?? [], in: &sections[last].groups[group].entries)
                 let siblings = Self.entries(at: path.last?.keys ?? [], in: sections[last].groups[group].entries)
                 path.append((indent, (path.last?.keys ?? []) + [siblings.count - 1]))
@@ -98,6 +130,7 @@ struct TaskDocument: Equatable, Sendable {
             while sections[index].other.first?.isEmpty == true { sections[index].other.removeFirst() }
         }
         while prelude.last?.isEmpty == true { prelude.removeLast() }
+        while prelude.first?.isEmpty == true { prelude.removeFirst() }
         hadTodaySection = takeTodaySections(format: format)
         mergeLegacySections(format: format)
         // A section the file has not got yet goes after the one before it in a new file's order;
@@ -142,15 +175,24 @@ struct TaskDocument: Equatable, Sendable {
         return body + "\n" + Self.index(format: format) + "\n"
     }
 
+    func recordedDay(format: TaskFileFormat) -> LocalDate? {
+        prelude.lazy.compactMap { line -> LocalDate? in
+            guard line.hasPrefix(format.dayMarkerPrefix), line.hasSuffix(format.dayMarkerSuffix) else { return nil }
+            return LocalDate(isoString: String(line.dropFirst(format.dayMarkerPrefix.count).dropLast(format.dayMarkerSuffix.count)))
+        }.first
+    }
+
     static func hasCurrentIndex(_ text: String, format: TaskFileFormat) -> Bool {
         let lines = text.components(separatedBy: "\n")
         return text.hasSuffix(index(format: format) + "\n")
+            && (text.hasPrefix("\n") || text.hasPrefix("---\n"))
+            && lines.contains(groupPrefix + format.pool.heading)
             && lines.filter { $0 == indexStart || $0 == manualIndexStart }.count == 1
             && lines.contains(format.formatMarker)
     }
 
     private static func index(format: TaskFileFormat) -> String {
-        let links = [format.doneFile, format.archiveFile, format.trashFile].map { file in
+        let links = [format.doneFile].map { file in
             "## [[\((file as NSString).deletingPathExtension)]]  "
         }
         return ([indexStart] + links + [indexEnd]).joined(separator: "\n")
@@ -212,12 +254,23 @@ struct TaskDocument: Equatable, Sendable {
 
     /// A file: an empty line between sections, none between tasks.
     private func text(of sections: [Section], prelude: [String], format: TaskFileFormat) -> String {
-        var lines = [format.formatMarker] + prelude + [""]
+        var metadata = prelude
+        var lines = [""]
+        if metadata.first == "---", let end = metadata.dropFirst().firstIndex(of: "---") {
+            lines = Array(metadata[...end]) + [""]
+            metadata.removeFirst(end + 1)
+        }
+        while metadata.first?.isEmpty == true { metadata.removeFirst() }
+        lines += [format.formatMarker] + metadata + [""]
         for section in sections {
             lines.append(Self.sectionPrefix + section.title)
-            for group in section.groups {
-                if let title = group.title { lines.append(Self.groupPrefix + title) }
-                for entry in group.entries { Self.write(entry, depth: 0, format: format, to: &lines) }
+            switch section.kind {
+            case .soon:
+                Self.writePool(section, format: format, to: &lines)
+            case .done:
+                Self.writeDone(section, format: format, to: &lines)
+            default:
+                for group in section.groups { Self.write(group, format: format, to: &lines) }
             }
             lines += section.other
             lines.append("")
@@ -225,9 +278,48 @@ struct TaskDocument: Equatable, Sendable {
         return lines.joined(separator: "\n")
     }
 
+    private static func writePool(_ section: Section, format: TaskFileFormat, to lines: inout [String]) {
+        let entries = section.groups.filter { $0.title == nil }.flatMap(\.entries)
+        let pooled = entries.filter(\.inTodayPool)
+        let tag = { (entry: TaskEntry) in entry.poolSection ?? entry.routine ?? format.pool.restSection }
+        let standard = format.pool.sectionOrder.map(PoolSectionTag.title(ofTag:))
+        var headings = section.poolHeadings.isEmpty ? standard : section.poolHeadings
+        var used = Set(headings.map(PoolSectionTag.tag(ofTitle:)))
+        for entry in pooled where used.insert(tag(entry)).inserted { headings.append(PoolSectionTag.title(ofTag: tag(entry))) }
+
+        lines.append(groupPrefix + format.pool.heading)
+        for title in headings {
+            let section = PoolSectionTag.tag(ofTitle: title)
+            lines.append(poolSectionPrefix + title)
+            for entry in pooled where tag(entry) == section { write(entry, depth: 0, format: format, to: &lines) }
+        }
+        lines.append(groupPrefix + format.pool.outsideHeading)
+        for entry in entries where !entry.inTodayPool { write(entry, depth: 0, format: format, to: &lines) }
+        for group in section.groups where group.title != nil { write(group, format: format, to: &lines) }
+    }
+
+    private static func writeDone(_ section: Section, format: TaskFileFormat, to lines: inout [String]) {
+        let entries = section.groups.flatMap(\.entries)
+        for day in Set(entries.compactMap(\.completed)).sorted(by: >) {
+            lines.append(groupPrefix + day.isoString)
+            for entry in entries where entry.completed == day { write(entry, depth: 0, format: format, to: &lines) }
+        }
+        // Legacy entries can lack a completion date. Keep their contents and give them no fabricated date.
+        let undated = entries.filter { $0.completed == nil }
+        if !undated.isEmpty {
+            lines.append(groupPrefix + format.pool.undatedDoneHeading)
+            for entry in undated { write(entry, depth: 0, format: format, to: &lines) }
+        }
+    }
+
+    private static func write(_ group: Group, format: TaskFileFormat, to lines: inout [String]) {
+        if let title = group.title { lines.append(groupPrefix + title) }
+        for entry in group.entries { write(entry, depth: 0, format: format, to: &lines) }
+    }
+
     private static func write(_ entry: TaskEntry, depth: Int, format: TaskFileFormat, to lines: inout [String]) {
         let indent = String(repeating: format.indent, count: depth)
-        lines.append(indent + entry.line(format: format))
+        lines.append(indent + entry.line(format: format, writesPoolTags: false))
         for line in entry.note { lines.append(line.isEmpty ? "" : indent + format.indent + line) }
         for child in entry.children { write(child, depth: depth + 1, format: format, to: &lines) }
     }
@@ -316,7 +408,7 @@ extension TaskDocument {
 
     /// Changes the entry with that id where it stands.
     @discardableResult
-    mutating func update(id: String, _ change: (inout TaskEntry) -> Void) -> Bool {
+    mutating func update(id: String, in onlySection: TaskSection? = nil, _ change: (inout TaskEntry) -> Void) -> Bool {
         func apply(_ entries: inout [TaskEntry]) -> Bool {
             for index in entries.indices {
                 if entries[index].id == id {
@@ -327,7 +419,7 @@ extension TaskDocument {
             }
             return false
         }
-        for section in sections.indices {
+        for section in sections.indices where onlySection == nil || sections[section].kind == onlySection {
             for group in sections[section].groups.indices where apply(&sections[section].groups[group].entries) { return true }
         }
         return false

@@ -23,6 +23,7 @@ struct TaskWriteResult: Sendable {
     var clashingFields: [TaskField] = []
     /// The subtasks standing under the item: they follow its day and list, so an edit of it changes them too.
     var subtasks: [TaskItem] = []
+    var reloadFamily = false
     var savedText: String? = nil
 }
 

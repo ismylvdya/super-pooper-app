@@ -118,6 +118,12 @@ extension TaskFileStore: VersionConflictResolving {
                     throw TaskStoreError.invalidResolution(name)
                 }
             }
+            if name.hasSuffix(format.habitHistorySuffix) {
+                let id = String(name.dropLast(format.habitHistorySuffix.count))
+                guard HabitHistoryCSV.decode(text, id: id, name: id, format: format) != nil else {
+                    throw TaskStoreError.invalidResolution(name)
+                }
+            }
             try backups.backupVersions(versions, fileName: name)
             try ubiquity.resolve(url, text: text, basedOn: reviewed)
             if pendingMarkdownWrite?.url == url { pendingMarkdownWrite = nil }
@@ -130,7 +136,7 @@ extension TaskFileStore: VersionConflictResolving {
         let archives = separateFiles(root: root).map(\.1)
         let files = [active, legacy] + archives + archives.map(oldArchiveURL(for:))
         if let file = files.first(where: { $0.lastPathComponent == name }) { return file }
-        guard name == (name as NSString).lastPathComponent, name.hasSuffix(".json") else {
+        guard name == (name as NSString).lastPathComponent, name.hasSuffix(".json") || name.hasSuffix(format.habitHistorySuffix) else {
             throw TaskStoreError.fileMissing(name)
         }
         return habitsFolder(root: root).appendingPathComponent(name)

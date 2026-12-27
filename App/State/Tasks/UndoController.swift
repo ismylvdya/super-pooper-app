@@ -68,7 +68,8 @@ final class UndoController {
         let chosen = names.compactMap(tasks.task(named:))
         guard !chosen.isEmpty else { return nil }
         let along = chosen.flatMap { note in
-            action.subtaskChange.map { SubtaskCascade.subtasks(of: note, in: tasks.tasks, change: $0) } ?? []
+            guard action == .done || action == .twice || action.subtaskChange != nil else { return [TaskItem]() }
+            return SubtaskCascade.subtasks(of: note, in: tasks.tasks, change: .deletion)
         }
         let going = Self.unique(chosen + along)
         let chosenIDs = Set(chosen.map(\.id))
@@ -138,6 +139,8 @@ final class UndoController {
             let back = try await store.unfile(filed)
             tasks.removeFiled(filed)
             tasks.written(back)
+            await tasks.reload(from: store)
+            if let rows = try? await store.filedTasks() { tasks.setFiled(rows) }
         }
     }
 }

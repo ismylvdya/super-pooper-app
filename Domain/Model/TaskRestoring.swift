@@ -18,6 +18,7 @@ enum TaskRestoring {
             (before.due != now.due, .due(before.due)),
             (before.isOverdue != now.isOverdue || (before.isOverdue && before.due != now.due), .overdue(before.isOverdue)),
             (before.alarms != now.alarms, .alarms(before.alarms)),
+            (before.projects != now.projects, .parent(before.projects.first)),
             (before.subtaskOrder != now.subtaskOrder, .subtaskOrder(before.subtaskOrder)),
             (before.feel != now.feel, .feel(before.feel)),
             (before.recurrence != now.recurrence, .recurrence(before.recurrence)),

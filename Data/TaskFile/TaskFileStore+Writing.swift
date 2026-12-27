@@ -29,24 +29,31 @@ extension TaskFileStore {
     func write(_ document: TaskDocument, basedOn snapshot: Snapshot, root: URL, activeFirst: Bool = false,
                habit: HabitFile? = nil, tracksLocalEdit: Bool = false) async throws {
         let active = fileURL(root: root)
-        // Trash can receive items from either Done or Archive.
-        let archives: [(TaskSection, URL)] = [(.trash, trashURL(root: root)), (.done, doneURL(root: root)),
-                                              (.archive, archiveURL(root: root))]
+        let archives: [(TaskSection, URL)] = [(.done, doneURL(root: root))]
+        let visible = document.writingHabitParentNames(snapshot.habits.mapValues(\.name)).withoutHistory(ids: snapshot.historyIDs)
+        let previous = snapshot.original.writingHabitParentNames(snapshot.habits.mapValues(\.name)).withoutHistory(ids: snapshot.historyIDs)
         let changes = archives.compactMap { section, url in
             let original = snapshot.source[url]
-            return markdownChange(url, from: snapshot.original.archiveText(in: section, format: format, preserving: original),
-                                  to: document.archiveText(in: section, format: format, preserving: original), snapshot: snapshot)
+            return markdownChange(url, from: previous.archiveText(in: section, format: format, preserving: original),
+                                  to: visible.archiveText(in: section, format: format, preserving: original), snapshot: snapshot)
         }
-        let openChange = markdownChange(active, from: snapshot.original.tasksText(format: format),
-                                        to: document.tasksText(format: format), snapshot: snapshot)
+        let openChange = markdownChange(active, from: previous.tasksText(format: format),
+                                        to: visible.tasksText(format: format), snapshot: snapshot)
         let open = [openChange].compactMap { $0 }
         let markdown = activeFirst ? open + changes : changes + open
         if snapshot.hasInlineArchive {
             let originals = ([active] + archives.map(\.1)).filter { snapshot.source[$0] != nil }
             _ = try backups.backup(originals, reason: "split-task-files-\(UUID().uuidString)")
         }
+        let history = historyChanges(document, basedOn: snapshot, root: root)
+        if snapshot.requiresMigration, let original = snapshot.source[doneURL(root: root)],
+           !TaskDocument(text: original, format: format).historyRows(ids: snapshot.historyIDs).isEmpty {
+            let originals = ([active, doneURL(root: root)] + history.map(\.url)).filter(fileSystem.fileExists)
+            _ = try backups.backup(originals, reason: "habit-history-csv")
+        }
+        if !history.isEmpty { try fileSystem.createFolder(habitsFolder(root: root)) }
         let habitChange = try habit.map { try change(for: $0, basedOn: snapshot, root: root) }
-        try await commit([habitChange].compactMap { $0 } + markdown, track: tracksLocalEdit ? active : nil)
+        try await commit([habitChange].compactMap { $0 } + history + markdown, track: tracksLocalEdit ? active : nil)
     }
 
     func write(_ habit: HabitFile, basedOn snapshot: Snapshot, root: URL) async throws {
@@ -102,16 +109,35 @@ extension TaskFileStore {
         pendingMarkdownWrite = (active, base, change.after)
     }
 
-    func migrateHabitSettings(_ snapshot: Snapshot, root: URL) async throws {
+    func migrateHabitSettings(_ snapshot: Snapshot, root: URL) async throws -> Bool {
         let migrated = try snapshot.habits.values.compactMap { habit -> FileChange? in
             let url = habitsFolder(root: root).appendingPathComponent(habit.id + ".json")
-            guard let text = snapshot.source[url], text.contains("\"timeEstimate\""),
+            guard let text = snapshot.source[url],
                   let fields = (try? JSONSerialization.jsonObject(with: Data(text.utf8))) as? [String: Any],
-                  fields["timeEstimate"] != nil else { return nil }
+                  fields["timeEstimate"] != nil || !text.hasPrefix("\n") else { return nil }
             return try change(for: habit, basedOn: snapshot, root: root)
         }
-        guard !migrated.isEmpty else { return }
+        guard !migrated.isEmpty else { return false }
         _ = try backups.backup(migrated.map(\.url), reason: "remove-estimates")
         try await commit(migrated)
+        return true
+    }
+}
+
+extension TaskDocument {
+    func writingHabitParentNames(_ names: [String: String]) -> TaskDocument {
+        var result = self
+        func renameLinks(_ entries: inout [TaskEntry]) {
+            for index in entries.indices {
+                if let name = entries[index].parent.flatMap({ names[$0] }) {
+                    entries[index].parent = TaskLineIDs.open(name)
+                }
+                renameLinks(&entries[index].children)
+            }
+        }
+        for section in result.sections.indices {
+            for group in result.sections[section].groups.indices { renameLinks(&result.sections[section].groups[group].entries) }
+        }
+        return result
     }
 }

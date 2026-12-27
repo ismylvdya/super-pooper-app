@@ -28,6 +28,10 @@ struct TaskFileFormat: Codable, Hashable, Sendable {
         let lastingSections: [String]
         /// The section of the rest: a line in it names none.
         let restSection: String
+        let heading: String
+        let outsideHeading: String
+        let sectionOrder: [String]
+        let undatedDoneHeading: String
     }
 
     /// The pool's marks as an older file wrote them (`#in_today_pool`, `#not_tomorrow`, `#section_…`): still read, written
@@ -39,7 +43,7 @@ struct TaskFileFormat: Codable, Hashable, Sendable {
     }
 
     struct Boxes: Codable, Hashable, Sendable {
-        let open, started, done: String
+        let open, started, done, twice: String
     }
 
     struct Markers: Codable, Hashable, Sendable {
@@ -54,6 +58,7 @@ struct TaskFileFormat: Codable, Hashable, Sendable {
     let legacyFile: String
     let trashFile: String
     let habitsFolder: String
+    let habitHistorySuffix: String
     /// Inside `habitsFolder`: the settings of deleted habits.
     let habitsTrashFolder: String
     let indent: String

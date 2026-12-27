@@ -58,13 +58,11 @@ struct SearchPage: View {
                               events: SearchMatcher.events(model.events, matching: text))
         case .tasks: NoteSearchResults(sections: SearchSections.notes(model.tasks, matching: text))
         case .habits: NoteSearchResults(sections: SearchSections.habits(model.habits, matching: text))
-        case .archive: NoteSearchResults(sections: SearchSections.archive(model.archivedTasks + model.archivedHabits, matching: text))
         case .list(let id):
             let contents = model.listContents(id, query: text)
             NoteSearchResults(sections: id == "done" ? SearchSections.completed(contents) :
                                 SearchSections.list(contents, levelTitle: StatusText.title))
         case .settings: SettingsScreen(searchQuery: text)
-        case .trash: TrashScreen(searchQuery: text)
         }
     }
 
@@ -75,8 +73,6 @@ struct SearchPage: View {
         case .tasks: "search.hint.tasks"
         case .habits: "search.hint.habits"
         case .settings: "search.hint.settings"
-        case .archive: "search.hint.archive"
-        case .trash: "search.hint.trash"
         case .list: "search.hint.list"
         }
     }
@@ -94,8 +90,6 @@ struct SearchPage: View {
         case .tasks: L10n.string("search.prompt.tasks")
         case .habits: L10n.string("search.prompt.habits")
         case .settings: L10n.string("search.prompt.settings")
-        case .archive: L10n.string("search.prompt.archive")
-        case .trash: L10n.string("search.prompt.trash")
         case .list(let id): L10n.format("search.prompt.list", L10n.string(model.config.lists.list(id)?.title ?? "lists.title"))
         }
     }

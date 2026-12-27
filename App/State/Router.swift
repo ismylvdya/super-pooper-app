@@ -17,9 +17,9 @@ extension NewItemSeed {
 }
 
 /// What a search looks through, one per page that has a search (`SearchPage`): Today's finds events too, the Lists page's
-/// and the morning review's every task note; a tab, a list, the archive and the trash search their own rows.
+/// and the morning review's every task note; a tab or a list searches its own rows.
 enum SearchScope: Hashable {
-    case tasksAndEvents, tasks, habits, settings, archive, trash
+    case tasksAndEvents, tasks, habits, settings
     /// A list of `lists.json` by its id.
     case list(String)
 }
@@ -42,7 +42,6 @@ extension Router {
 enum Route: Hashable {
     case task(String)
     case filedTask(TaskID)
-    case trashedTask(String)
     /// The new-item page a "+" opens.
     case newItem(NewItemSeed)
     case search(SearchScope)
@@ -53,8 +52,6 @@ enum Route: Hashable {
     case generalSettings
     case notificationSettings
     case widgetSettings
-    case archive
-    case trash
     case routines
     case chipOrder
     case conflicts
@@ -129,7 +126,7 @@ final class Router {
 
     /// `superpooper://task/<name>`, `superpooper://habit/<name>`, `superpooper://habits`, `superpooper://lists[/<id>]`
     /// (the Lists page on Tasks), `superpooper://settings`,
-    /// `superpooper://review`, `superpooper://archive`, `superpooper://trash`, `superpooper://clock`,
+    /// `superpooper://review`, `superpooper://clock`,
     /// `superpooper://new-task`; `review` is also the Home Screen quick action.
     func handle(_ url: URL) {
         guard url.scheme == DeepLink.scheme else { return }
@@ -140,8 +137,6 @@ final class Router {
         case "habits": show(.habits)
         case "lists": show(.today, [.lists] + (name.isEmpty ? [] : [.list(name)]))
         case "settings", "clock": show(.settings)
-        case "archive": show(.today, [.lists, .archive])
-        case "trash": show(.today, [.lists, .trash])
         case "review": showSpreader()
         case "new-task": show(.today, [.newItem(.opening(on: .today))])
         #if DEBUG
