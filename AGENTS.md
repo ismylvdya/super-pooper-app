@@ -42,15 +42,23 @@
 
 Следуй `CLAUDE.md`: чистая логика в Domain, файловые и системные операции за адаптерами. Внешний вид, действия, правила и значения по умолчанию задаются в `Resources/Config/`, строки интерфейса — в `Localizable.xcstrings`. Интерфейс и комментарии на английском, документация на русском. Основной Xcode-проект использует синхронизируемые группы. У песочницы свой `project.yml` и XcodeGen.
 
-Из корня приложения:
+### Проверка на Mac и установка на iPhone
 
-```sh
-scripts/xcb.sh build
-scripts/xcb.sh test -only-testing:SuperPooperTests
-scripts/sim.sh load-vault && scripts/xcb.sh test -only-testing:SuperPooperUITests
-```
+- Агент запускает на Mac применимые unit- и integration-тесты логики через существующую macOS-цель или Swift Package. Если затронутой чистой Swift-логике нужна новая проверка, добавь её в тестовую цель, запускаемую на Mac. Для проверки записи задач используй `Fixtures/TestVault`.
+- Существующие цели `SuperPooperTests` и `SuperPooperUITests` относятся к iOS. `build-for-testing` проверяет их компиляцию. Фактическое выполнение тестов и компиляцию отражай отдельно.
+- Агент собирает приложение под физический iPhone без подписи и подключения телефона. Из корня проекта:
 
-Для движка — `list-lab/scripts/lab.sh test`, для ручной проверки жеста — `list-lab/scripts/lab.sh run`. Имя симулятора по умолчанию — «🌭 iPhone 13 mini», переопределяется через SP_SIMULATOR у приложения и LAB_SIMULATOR у песочницы. Проверяй запись задач на Fixtures/TestVault. Завершённые изменения коммить в соответствующем репозитории. Push и релиз SuperPooper — по команде владельца.
+  ```sh
+  xcodebuild -project SuperPooper.xcodeproj -scheme SuperPooper \
+    -configuration Release -destination 'generic/platform=iOS' \
+    -derivedDataPath .build/DerivedData-phone \
+    -clonedSourcePackagesDirPath .build/SourcePackages \
+    CODE_SIGNING_ALLOWED=NO build
+  ```
+
+- Симуляторы не входят в процесс проверки агента. Не запускай и не создавай их, не устанавливай runtime и не используй `scripts/xcb.sh`, `scripts/sim.sh` или симуляторные команды List Lab для этой работы.
+- Владелец подключает iPhone кабелем, запускает `scripts/install-iphone.sh` из основного клона и проверяет приложение на телефоне. Агент запускает установку только по прямой просьбе.
+- Завершённые изменения коммить в соответствующем репозитории. Push и релиз SuperPooper — по команде владельца.
 
 Готовую ветку SuperPooper для следующей установки на iPhone ставь в локальную очередь командой `scripts/iphone-queue.sh ready` из чистого worktree этой ветки. Команда фиксирует текущий коммит. Если после этого коммита появились готовые правки, пометь ветку повторно. Запуск `scripts/install-iphone.sh` владельцем разрешает проверить очередь, влить прошедшие проверку коммиты через локальный `main` и запушить его перед установкой. При прямой команде владельца влить изменения в `main` используй обычный порядок вливания. Очередь относится только к репозиторию SuperPooper.
 
