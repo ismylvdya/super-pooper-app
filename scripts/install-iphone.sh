@@ -1,8 +1,8 @@
 #!/bin/bash
-# Ставит актуальное приложение на айфон, подключённый кабелем:
+# Ставит актуальное приложение на айфон по USB или Wi-Fi:
 #   1. обновляет main с GitHub, проверяет и вливает ветки из очереди;
 #   2. если сборка ещё под iOS 18 — переход на iOS 26 (docs/IOS26-BUILD.md), коммит и push перехода;
-#   3. находит единственный сопряжённый айфон, подключённый кабелем;
+#   3. выбирает сопряжённый айфон, сначала по USB, затем по Wi-Fi;
 #   4. пробует обновить профили подписи, при сбое собирает с сохранёнными профилями,
 #      затем ставит Release поверх старой версии.
 # Использование: scripts/install-iphone.sh
@@ -55,30 +55,43 @@ fi
 
 # 3. Айфон и соединение
 DEVICES_JSON="$(mktemp)"
-find_wired_iphones() {
+find_iphones() {
   xcrun devicectl list devices --json-output "$DEVICES_JSON" >/dev/null || return 1
-  /usr/bin/python3 - "$DEVICES_JSON" <<'PY'
+  /usr/bin/python3 - "$DEVICES_JSON" "${1:-}" <<'PYTHON'
 import json, sys
 
 with open(sys.argv[1]) as device_file:
     devices = json.load(device_file)["result"]["devices"]
 
-for d in devices:
-    hw, conn = d["hardwareProperties"], d["connectionProperties"]
-    if hw.get("deviceType") != "iPhone" or conn.get("pairingState") != "paired":
+expected_udid = sys.argv[2]
+candidates = {"wired": {}, "localNetwork": {}}
+for device in devices:
+    hardware = device.get("hardwareProperties", {})
+    connection = device.get("connectionProperties", {})
+    if hardware.get("deviceType") != "iPhone" or connection.get("pairingState") != "paired":
         continue
-    if conn.get("transportType") != "wired":
+    transport = connection.get("transportType")
+    udid = hardware.get("udid")
+    if transport not in candidates or not udid or (expected_udid and udid != expected_udid):
         continue
-    print(d["identifier"], hw["udid"], d["deviceProperties"]["name"], sep="\t")
-PY
+    candidates[transport][udid] = (device["identifier"], udid, transport, device["deviceProperties"]["name"])
+
+preferred = candidates["wired"] or candidates["localNetwork"]
+for phone in preferred.values():
+    print(*phone, sep="\t")
+PYTHON
 }
 
-step "Ищу айфон по кабелю"
-IPHONE="$(find_wired_iphones)" || fail "Xcode не смог получить список устройств"
-[ -n "$IPHONE" ] || fail "нет сопряжённого айфона по кабелю — подключи и разблокируй айфон, затем нажми Trust, если появится запрос"
-[[ "$IPHONE" != *$'\n'* ]] || fail "подключено несколько айфонов — оставь по кабелю только нужный"
-IFS=$'\t' read -r DEVICE_ID DEVICE_UDID DEVICE_NAME <<<"$IPHONE"
-echo "$DEVICE_NAME (кабель)"
+step "Ищу айфон по USB или Wi-Fi"
+IPHONE="$(find_iphones)" || fail "Xcode не смог получить список устройств"
+[ -n "$IPHONE" ] || fail "нет сопряжённого айфона — подключи его по USB или разблокируй и подключи к той же Wi-Fi сети, что и Mac"
+[[ "$IPHONE" != *$'\n'* ]] || fail "найдено несколько айфонов с одинаковым приоритетом — подключи нужный айфон по USB и отключи остальные USB-подключения"
+IFS=$'\t' read -r _ DEVICE_UDID DEVICE_TRANSPORT DEVICE_NAME <<<"$IPHONE"
+if [ "$DEVICE_TRANSPORT" = wired ]; then
+  echo "$DEVICE_NAME (USB)"
+else
+  echo "$DEVICE_NAME (Wi-Fi)"
+fi
 
 # 4. Сборка и установка
 profile_backup="$(mktemp -d)"
@@ -138,9 +151,9 @@ renewed_profiles="$refreshed_build"
 echo "Собрано, минимальная iOS $MIN_OS, подпись до $EXPIRES"
 
 step "Ставлю на айфон"
-CONNECTED_IPHONE="$(find_wired_iphones)" || fail "Xcode не смог проверить подключение перед установкой"
-[[ "$CONNECTED_IPHONE" == "$DEVICE_ID"$'\t'"$DEVICE_UDID"$'\t'* && "$CONNECTED_IPHONE" != *$'\n'* ]] \
-  || fail "перед установкой оставь по кабелю только $DEVICE_NAME"
-xcrun devicectl device install app --device "$DEVICE_ID" "$APP" >/dev/null
+CONNECTED_IPHONE="$(find_iphones "$DEVICE_UDID")" || fail "Xcode не смог проверить подключение перед установкой"
+[ -n "$CONNECTED_IPHONE" ] || fail "$DEVICE_NAME отключился — подключи этот айфон по USB или к той же Wi-Fi сети и повтори установку"
+INSTALL_DEVICE_ID="${CONNECTED_IPHONE%%$'\t'*}"
+xcrun devicectl device install app --device "$INSTALL_DEVICE_ID" "$APP" >/dev/null
 echo "✔ Установлено на $DEVICE_NAME ($(git log --oneline -1))"
 notify "Установлено на $DEVICE_NAME"
