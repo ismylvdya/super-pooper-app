@@ -13,12 +13,14 @@ final class ListOrderCommit<Row: Identifiable & Hashable> {
         job = Task { @MainActor in
             guard !Task.isCancelled, let received = waiting else { return }
             waiting = nil
+            job = nil
             await apply(received)
         }
     }
 
     func takeForNesting() -> [ListSection<Row>]? {
         job?.cancel()
+        job = nil
         defer { waiting = nil }
         return waiting
     }
