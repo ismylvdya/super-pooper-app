@@ -26,7 +26,7 @@ esac
 git fetch --quiet origin
 git merge-base --is-ancestor main origin/main ||
   fail "в локальном main есть коммиты, которых нет на GitHub"
-git pull --ff-only --quiet origin main
+git merge --ff-only --quiet origin/main
 base="$(git rev-parse HEAD)"
 
 workspace=""
@@ -65,21 +65,22 @@ while read -r commit ref; do
   if git -C "$checkout" merge-base --is-ancestor "$commit" HEAD; then
     continue
   fi
-  echo "▶ Проверяю $branch (${commit:0:7})"
+  echo "▶ Добавляю $branch (${commit:0:7})"
   previous="$(git -C "$checkout" rev-parse HEAD)"
   git -C "$checkout" merge --no-edit "$commit" ||
     fail "конфликт при вливании $branch. Обнови ветку, разреши конфликт и пометь её заново"
   git -C "$checkout" diff --check "$previous"..HEAD ||
     fail "git diff --check не прошёл для $branch"
+done <<< "$refs"
+
+if [ -n "$integration_branch" ]; then
+  echo "▶ Собираю приложение и компилирую тесты для всей очереди"
   (
     cd "$checkout"
     xcodebuild -project SuperPooper.xcodeproj -scheme SuperPooper \
       -destination 'generic/platform=iOS' -derivedDataPath .build/iphone-queue \
       CODE_SIGNING_ALLOWED=NO build-for-testing -quiet
-  ) || fail "сборка и компиляция тестов не прошли для $branch"
-done <<< "$refs"
-
-if [ -n "$integration_branch" ]; then
+  ) || fail "сборка и компиляция тестов не прошли для итоговой очереди"
   git pull --ff-only --quiet origin main
   [ "$(git rev-parse HEAD)" = "$base" ] ||
     fail "main обновился во время проверок. Запусти установку ещё раз"

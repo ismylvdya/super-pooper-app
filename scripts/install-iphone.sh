@@ -1,18 +1,14 @@
 #!/bin/bash
 # Ставит актуальное приложение на айфон по USB или Wi-Fi:
 #   1. обновляет main с GitHub, проверяет и вливает ветки из очереди;
-#   2. если сборка ещё под iOS 18 — переход на iOS 26 (docs/IOS26-BUILD.md), коммит и push перехода;
-#   3. выбирает сопряжённый айфон, сначала по USB, затем по Wi-Fi;
-#   4. пробует обновить профили подписи, при сбое собирает с сохранёнными профилями,
-#      затем ставит Release поверх старой версии.
-# Использование: scripts/install-iphone.sh
+#   2. выбирает сопряжённый айфон, сначала по USB, затем по Wi-Fi;
+#   3. собирает подписанный Release и ставит поверх старой версии.
+# Использование: scripts/install-iphone.sh [--refresh-signing]
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 BRANCH="main"
-REMOTE="origin"
 XCCONFIG="Config/Shared.xcconfig"
-IOS18_LINE='IPHONEOS_DEPLOYMENT_TARGET[sdk=iphone*18*]'
 DERIVED="./.build/DerivedData-phone"
 APP="$DERIVED/Build/Products/Release-iphoneos/SuperPooperApp.app"
 PROFILES="$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"
@@ -22,38 +18,16 @@ notify() { /usr/bin/osascript -e "display notification \"$1\" with title \"Super
 fail() { echo "✖ $*" >&2; notify "Не установлено: $*"; exit 1; }
 trap 'fail "ошибка в строке $LINENO"' ERR
 
+case "${1:-}" in
+  ""|--refresh-signing) ;;
+  *) fail "использование: scripts/install-iphone.sh [--refresh-signing]" ;;
+esac
+
 # 1. Update main and integrate branches queued for installation.
 step "Сверяю $BRANCH с GitHub и проверяю очередь"
 scripts/iphone-queue.sh integrate || fail "не удалось подготовить main к установке"
 
-# 2. iOS 18 → iOS 26
-step "Проверяю, под какую iOS сборка"
-if grep -qF "$IOS18_LINE" "$XCCONFIG"; then
-  XCODE_VERSION="$(xcodebuild -version)"
-  XCODE_MAJOR="$(awk 'NR == 1 { split($2, v, "."); print v[1] }' <<<"$XCODE_VERSION")"
-  [ "$XCODE_MAJOR" -ge 26 ] || fail "сборка под iOS 18, а для перехода на iOS 26 нужен Xcode 26 (сейчас $XCODE_MAJOR)"
-  echo "Сборка под iOS 18 — перехожу на iOS 26 (docs/IOS26-BUILD.md)"
-  # The switch line, and its comment block above (from the "Минимальная iOS" line to the switch).
-  /usr/bin/python3 - "$XCCONFIG" "$IOS18_LINE" <<'PY'
-import sys
-path, marker = sys.argv[1], sys.argv[2]
-lines = open(path).read().split("\n")
-switch = next(i for i, l in enumerate(lines) if marker in l)
-target = next(i for i in range(switch, -1, -1) if lines[i].startswith("IPHONEOS_DEPLOYMENT_TARGET ="))
-start = target
-while start > 0 and lines[start - 1].startswith("//"):
-    start -= 1
-lines[start:switch + 1] = ["// Минимальная iOS — 26.0.", lines[target]]
-open(path, "w").write("\n".join(lines))
-PY
-  git commit --quiet -m "Build: iOS 26 minimum, the iOS 18 switch line is gone" -- "$XCCONFIG"
-  git push --quiet "$REMOTE" "$BRANCH"
-  echo "Переход закоммичен и запушен"
-else
-  echo "Уже под iOS 26"
-fi
-
-# 3. Айфон и соединение
+# 2. Айфон и соединение
 DEVICES_JSON="$(mktemp)"
 find_iphones() {
   xcrun devicectl list devices --json-output "$DEVICES_JSON" >/dev/null || return 1
@@ -93,7 +67,7 @@ else
   echo "$DEVICE_NAME (Wi-Fi)"
 fi
 
-# 4. Сборка и установка
+# 3. Сборка и установка
 profile_backup="$(mktemp -d)"
 renewed_profiles=false
 
@@ -124,31 +98,35 @@ build_for_phone() {
     build -quiet "$@"
 }
 
-step "Обновляю профили подписи"
-BUNDLE_ID="$(awk -F' *= *' '$1 == "SP_BUNDLE_ID" { print $2 }' "$XCCONFIG")"
-[ -n "$BUNDLE_ID" ] || fail "нет SP_BUNDLE_ID в $XCCONFIG"
-for profile in "$PROFILES"/*.mobileprovision; do
-  [ -f "$profile" ] || continue
-  APP_ID="$(security cms -D -i "$profile" 2>/dev/null | plutil -extract Entitlements.application-identifier raw - 2>/dev/null || true)"
-  case "${APP_ID#*.}" in
-    "$BUNDLE_ID" | "$BUNDLE_ID".*) mv "$profile" "$profile_backup/" ;;
-  esac
-done
-
 step "Собираю Release для $DEVICE_NAME"
-if build_for_phone -allowProvisioningUpdates; then
-  refreshed_build=true
+if [ "${1:-}" = --refresh-signing ]; then
+  step "Обновляю профили подписи"
+  BUNDLE_ID="$(awk -F' *= *' '$1 == "SP_BUNDLE_ID" { print $2 }' "$XCCONFIG")"
+  [ -n "$BUNDLE_ID" ] || fail "нет SP_BUNDLE_ID в $XCCONFIG"
+  for profile in "$PROFILES"/*.mobileprovision; do
+    [ -f "$profile" ] || continue
+    APP_ID="$(security cms -D -i "$profile" 2>/dev/null | plutil -extract Entitlements.application-identifier raw - 2>/dev/null || true)"
+    case "${APP_ID#*.}" in
+      "$BUNDLE_ID" | "$BUNDLE_ID".*) mv "$profile" "$profile_backup/" ;;
+    esac
+  done
+
+  if build_for_phone -allowProvisioningUpdates; then
+    refreshed_build=true
+  else
+    echo "Xcode не смог собрать с обновлением подписи. Возвращаю сохранённые профили и повторяю сборку."
+    restore_profiles || fail "не удалось вернуть профили из $profile_backup"
+    build_for_phone || fail "сборка с сохранёнными профилями не прошла"
+    refreshed_build=false
+  fi
 else
-  echo "Xcode не смог собрать с обновлением подписи. Возвращаю сохранённые профили и повторяю сборку."
-  restore_profiles || fail "не удалось вернуть профили из $profile_backup"
-  build_for_phone || fail "сборка с сохранёнными профилями не прошла"
+  build_for_phone -allowProvisioningUpdates || fail "сборка Release не прошла"
   refreshed_build=false
 fi
 codesign --verify --deep --strict "$APP" || fail "подпись Release-сборки не прошла проверку"
-MIN_OS=$(/usr/libexec/PlistBuddy -c "Print :MinimumOSVersion" "$APP/Info.plist")
 EXPIRES="$(security cms -D -i "$APP/embedded.mobileprovision" | plutil -extract ExpirationDate raw -)"
 renewed_profiles="$refreshed_build"
-echo "Собрано, минимальная iOS $MIN_OS, подпись до $EXPIRES"
+echo "Собрано, подпись до $EXPIRES"
 
 step "Ставлю на айфон"
 CONNECTED_IPHONE="$(find_iphones "$DEVICE_UDID")" || fail "Xcode не смог проверить подключение перед установкой"

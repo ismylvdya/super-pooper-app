@@ -13,6 +13,6 @@ When the owner explicitly asks for installation, run the following from the main
 scripts/install-iphone.sh
 ```
 
-The script integrates verified queued commits through local main, looks for one paired iPhone, preferring USB over Wi-Fi, builds and verifies a signed Release, then installs it via `devicectl`. It tries to refresh provisioning and falls back to the saved profiles when needed.
+The script integrates verified queued commits through local main, looks for one paired iPhone, preferring USB over Wi-Fi, builds and verifies a signed Release, then installs it via `devicectl`. Xcode reuses valid provisioning profiles and can request new ones. Use `--refresh-signing` to force renewal with a fallback to the saved profiles.
 
 If the iPhone is missing, ask the owner to unlock it and connect it over USB or join the same Wi-Fi network as the Mac. Tap **Trust** if prompted. If the build or installation fails, use the script output to diagnose the failing step. The script is the source of truth for installation behavior.
