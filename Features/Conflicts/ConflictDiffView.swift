@@ -1,11 +1,11 @@
 import SwiftUI
 
-struct ConflictDiffView: View {
+struct ConflictDiffView<VersionActions: View>: View {
     @Environment(\.tokens) private var tokens
     @Environment(\.displayScale) private var displayScale
     let comparison: ConflictComparison
     let calendar: Calendar
-    let showActions: (NoteVersion) -> Void
+    @ViewBuilder let versionActions: (NoteVersion) -> VersionActions
 
     var body: some View {
         GeometryReader { geometry in
@@ -60,8 +60,8 @@ struct ConflictDiffView: View {
                         }
                     }
                     Spacer(minLength: 0)
-                    Button {
-                        showActions(version)
+                    Menu {
+                        versionActions(version)
                     } label: {
                         Label("conflicts.versionActions", systemImage: "ellipsis.circle")
                             .labelStyle(.iconOnly)
