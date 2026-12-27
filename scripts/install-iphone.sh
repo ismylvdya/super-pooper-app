@@ -14,8 +14,7 @@ APP="$DERIVED/Build/Products/Release-iphoneos/SuperPooperApp.app"
 PROFILES="$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"
 
 step() { echo; echo "▶ $*"; }
-notify() { /usr/bin/osascript -e "display notification \"$1\" with title \"SuperPooperApp\"" >/dev/null 2>&1 || true; }
-fail() { echo "✖ $*" >&2; notify "Не установлено: $*"; exit 1; }
+fail() { echo "✖ $*" >&2; exit 1; }
 trap 'fail "ошибка в строке $LINENO"' ERR
 
 case "${1:-}" in
@@ -134,4 +133,3 @@ CONNECTED_IPHONE="$(find_iphones "$DEVICE_UDID")" || fail "Xcode не смог �
 INSTALL_DEVICE_ID="${CONNECTED_IPHONE%%$'\t'*}"
 xcrun devicectl device install app --device "$INSTALL_DEVICE_ID" "$APP" >/dev/null
 echo "✔ Установлено на $DEVICE_NAME ($(git log --oneline -1))"
-notify "Установлено на $DEVICE_NAME"
