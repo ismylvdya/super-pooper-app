@@ -44,6 +44,20 @@ struct DayMembershipTests {
         #expect(DayScenario(tasks: [task]).build().poolNames.isEmpty)
     }
 
+    @Test func aTimedSubtaskShowsItsParentWhenThatParentIsOutsideTheTimeline() {
+        let parent = makeTask("Project", status: .someday)
+        let child = makeTask("Call") {
+            $0.due = TaskDue("2026-10-21T15:00")
+            $0.projects = [parent.name]
+            $0.storeOrder = 1
+        }
+        let items = DayScenario(tasks: [parent, child]).build().timeline.compactMap { slot -> DayItem? in
+            if case .task(let item) = slot.content { return item }
+            return nil
+        }
+        #expect(items.first { $0.id == child.name }?.project == parent.name)
+    }
+
     // MARK: - Recurring tasks
 
     /// Any status but `archived`: archiving takes a recurring task out of the day (see `ArchivedNotesTests`).
