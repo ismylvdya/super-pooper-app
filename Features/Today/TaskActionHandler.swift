@@ -16,8 +16,9 @@ struct TaskActionHandler {
     var openTask: ((String) -> Void)?
 
     func handle(_ action: ActionDefinition, taskName: String) {
-        if model.needsConfirmation(action) {
-            requestConfirmation(PendingAction(action: action, taskName: taskName, kind: model.task(named: taskName)?.kind ?? .task,
+        let kind = model.task(named: taskName)?.kind ?? .task
+        if model.needsConfirmation(action, kind: kind) {
+            requestConfirmation(PendingAction(action: action, taskName: taskName, kind: kind,
                                               subtasks: model.subtasksGoingAlong(with: taskName, action: action.id)))
             return
         }
@@ -26,7 +27,11 @@ struct TaskActionHandler {
 
     /// An action on a task of the done folder (the Done list).
     func handle(_ action: ActionDefinition, filed task: TaskItem) {
-        if model.needsConfirmation(action) {
+        if action.id == .openInObsidian {
+            Task { if let url = await model.filedExternalURL(task) { openURL(url) } }
+            return
+        }
+        if model.needsConfirmation(action, kind: task.kind) {
             requestConfirmation(PendingAction(action: action, taskName: task.name, kind: task.kind, subtasks: 0, filed: task.id))
             return
         }

@@ -649,7 +649,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Moved “%@” to trash."
+            "value": "Deleted “%@”."
           }
         }
       }
@@ -685,13 +685,13 @@
               "one": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "Moved %lld task to trash."
+                  "value": "Deleted %lld task."
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "Moved %lld tasks to trash."
+                  "value": "Deleted %lld tasks."
                 }
               }
             }
@@ -1161,6 +1161,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Config error"
+          }
+        }
+      }
+    },
+    "confirm.delete.history": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@” and its history will be deleted."
           }
         }
       }
@@ -3378,13 +3389,24 @@
         }
       }
     },
+    "lists.doneTasks": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Done tasks"
+          }
+        }
+      }
+    },
     "lists.donePendingSubtasks": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Subtasks with unchecked parents"
+            "value": "Subtasks"
           }
         }
       }

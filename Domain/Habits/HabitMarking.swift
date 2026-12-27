@@ -21,8 +21,8 @@ enum HabitMarking {
     /// How many of a day's reminder times a mark closes, earliest first: Done or Partially one, Twice two.
     static func timesClosed(by mark: HabitMark?) -> Int {
         switch mark {
-        case nil: 0
-        case .done, .partial: 1
+        case nil, .partial: 0
+        case .done: 1
         case .twice: 2
         }
     }
@@ -31,7 +31,7 @@ enum HabitMarking {
     /// or more reminders a day) waits for Twice (its next reminder still comes after the first Done); any other habit
     /// for any mark.
     static func isDayClosed(_ mark: HabitMark?, twiceADay: Bool) -> Bool {
-        guard let mark else { return false }
+        guard let mark, mark != .partial else { return false }
         return mark == .twice || !twiceADay
     }
 

@@ -23,6 +23,7 @@ struct PoolBlock: View {
     @Environment(TaskDragState.self) private var drag: TaskDragState?
     let plan: DayPlan
     let handler: TaskActionHandler
+    @State private var orderCommit = ListOrderCommit<DayItem>()
     @State private var dropIn = ListDropIn()
 
     var body: some View {
@@ -63,16 +64,18 @@ struct PoolBlock: View {
     private var sections: [ListSection<DayItem>] { pool.sections }
 
     private func moved(_ new: [ListSection<DayItem>]) {
-        pool.move(new, model: model, day: plan.today)
+        orderCommit.submit(new) { await pool.move($0, model: model, day: plan.today) }
     }
 
     /// Carried into a family, or out of one to the top level where it was let go.
     private func nested(_ name: String, _ nest: ListNest<String>) {
+        let landed = orderCommit.takeForNesting()
         Task {
             if let parent = nest.parent {
                 await model.nest(name, under: parent, index: nest.index)
             } else {
-                await model.unnest(name, order: nest.rows)
+                let target = landed?.first { $0.items.contains(where: { $0.id == name }) }?.id
+                await model.unnest(name, order: nest.rows, section: target, on: plan.today)
             }
         }
     }

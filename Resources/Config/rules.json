@@ -51,6 +51,8 @@
   },
   "vault": {
     "downloadTimeoutSeconds": 20,
+    "deleteUndoMinutes": 30,
+    "detachedSubtaskColor": "#55A649",
     "downloadPollSeconds": 0.25,
     "settingsFile": "super-pooper-app-settings.json",
     "settingsNote": "SuperPooper Settings.md",

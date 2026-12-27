@@ -1,9 +1,10 @@
 {
   "folder": "Task Manager",
-  "file": "delishki.md",
+  "file": "Delishki.md",
   "legacyFile": "Tasks.md",
   "trashFile": "trash.md",
-  "habitsFolder": "Habits settings",
+  "habitsFolder": "Habits",
+  "legacyHabitsFolder": "Habits settings",
   "habitHistorySuffix": "_history.csv",
   "habitsTrashFolder": "Trash",
   "indent": "    ",
@@ -26,7 +27,8 @@
     "lastingSections": ["morning", "evening"],
     "restSection": "day",
     "heading": "Today Pool",
-    "outsideHeading": "Outside Today Pool",
+    "outsideHeading": "Not Today",
+    "legacyOutsideHeading": "Outside Today Pool",
     "sectionOrder": ["morning", "day", "evening"],
     "undatedDoneHeading": "Undated"
   },
@@ -45,13 +47,15 @@
     "open": " ",
     "started": "/",
     "done": "x",
-    "twice": "2"
+    "twice": "t",
+    "legacyTwice": "2"
   },
   "alarmDefaultSound": "default",
   "formatMarker": "%% format 2 %%",
+  "checkboxFormatMarker": "%% checkbox format 2 %%",
   "legacyAlarmMarker": "🚨",
   "legacyStartedMarker": "▶️",
-  "doneFile": "done.md",
+  "doneFile": "Done.md",
   "archiveFile": "archive.md",
   "legacyWords": ["^open", "⏸️"],
   "markers": {

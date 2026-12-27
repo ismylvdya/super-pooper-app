@@ -23,6 +23,7 @@ struct TaskWriteResult: Sendable {
     var clashingFields: [TaskField] = []
     /// The subtasks standing under the item: they follow its day and list, so an edit of it changes them too.
     var subtasks: [TaskItem] = []
+    var orderedItems: [TaskItem]? = nil
     var reloadFamily = false
     var savedText: String? = nil
 }
@@ -123,6 +124,27 @@ struct DayMirror: Equatable, Sendable {
 /// A store that can move a family to the trash in one operation.
 protocol TaskFamilyDeleting: Sendable {
     func deleteFamily(_ task: TaskItem) async throws -> TrashedNote?
+}
+
+/// Stores that can commit a placement and its sibling order in one write.
+protocol PositionedTaskWriting: Sendable {
+    func apply(_ changes: [TaskEdit], to task: TaskItem, order: [String]) async throws -> TaskWriteResult
+    func create(_ draft: NoteDraft, named name: String, order: [String]) async throws -> TaskWriteResult
+}
+
+struct FiledDayOrder: Sendable {
+    let day: LocalDate?
+    let entries: [TaskID]
+}
+
+struct FiledNesting: Sendable {
+    let entry: TaskID
+    let parent: TaskID?
+    let index: Int
+}
+
+protocol FiledTaskOrdering: Sendable {
+    func arrangeFiled(_ days: [FiledDayOrder], nesting: FiledNesting?) async throws -> [TaskItem]
 }
 
 /// A store whose lines have an order a person sets.

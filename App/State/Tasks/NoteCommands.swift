@@ -166,18 +166,30 @@ final class NoteCommands {
             draft.apply([.status(level)])
         }
         do {
-            let created = try await store.create(draft, named: name)
-            tasks.created(created)
+            let order = placement?.listOrder(named: NewItemPlacement.gap) ?? placement?.poolOrder(named: NewItemPlacement.gap) ?? []
+            let positioned = store as? PositionedTaskWriting
+            let created: TaskItem
+            if let positioned {
+                if case .pool(_, let section, let date) = placement, date == day.context().today, !draft.note.isHabit {
+                    draft.apply([.poolSection(placements.poolTag(for: section, on: date))])
+                }
+                let result = try await positioned.create(draft, named: name, order: order)
+                created = result.task
+                tasks.written(result.orderedItems ?? [created])
+            } else {
+                created = try await store.create(draft, named: name)
+                tasks.created(created)
+            }
             for subtask in draft.subtaskNames.map({ $0.trimmingCharacters(in: .whitespacesAndNewlines) }) where !subtask.isEmpty {
                 try await createSubtask(subtask, of: created)
             }
-            if let order = placement?.listOrder(named: created.name) {
+            if positioned == nil, let order = placement?.listOrder(named: created.name) {
                 await reorderTasks(order)
-            } else if let placement {
+            } else if let placement, order.isEmpty || positioned == nil {
                 await placements.place(created.name, at: placement)
             }
-            await derived.publish()
             appEvents.send(.created(created.name))
+            await derived.publish()
             return created.name
         } catch {
             appEvents.send(.failure(AppFailure(error)))
@@ -269,7 +281,12 @@ final class NoteCommands {
             try await backups.backup([task] + dependents, reason: "rename")
             let result = try await store.rename(task, to: trimmed, dependents: dependents)
             tasks.remove(task)
-            tasks.written(result)
+            let renamedLinks = dependents.map { dependent in
+                var updated = dependent
+                updated.projects = NameReferences.renaming(dependent.projects, from: name, to: trimmed)
+                return updated
+            }
+            tasks.written([result] + renamedLinks)
             renamed = true
             didWrite?()
             followRename(from: name, to: trimmed)
@@ -277,8 +294,7 @@ final class NoteCommands {
         } catch {
             appEvents.send(.failure(AppFailure(error)))
         }
-        await tasks.reload(from: store)
-        await derived.publish()
+        if renamed { await derived.publish() }
         return renamed
     }
 

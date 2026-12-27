@@ -36,13 +36,13 @@ extension TaskEntry {
     }
 
     private func status(in section: TaskSection) -> TaskStatus {
-        if box == .done || section == .done { return .done }
+        if isChecked { return .done }
         switch section {
         case .soon: return .thisWeek
         case .halfYear: return .halfYear
         case .someday: return .someday
         case .archive: return .archived
-        case .done, .trash: return .done
+        case .done, .trash: return .thisWeek
         }
     }
 
@@ -58,7 +58,7 @@ extension TaskEntry {
         alarm = item.alarms.first.map { $0.sound ?? format.alarmDefaultSound }
         feel = item.feel
         zone = item.timeZone
-        completed = item.completedDate
+        completed = nil
         isOverdue = item.isOverdue
         inTodayPool = item.isInTodayPool
         notTomorrow = item.isNotTomorrow

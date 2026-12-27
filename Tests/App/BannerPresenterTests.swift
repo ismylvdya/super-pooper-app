@@ -11,7 +11,7 @@ struct BannerPresenterTests {
     @Test func aBatchUndoBannerCountsTheNotes() {
         let offer = UndoOffer(id: UUID(), action: .delete, names: ["Milk", "Bank"], along: ["Draft"])
         let batch = banner(.undoable(offer))
-        #expect(batch.text == "Moved 2 tasks to trash.")
+        #expect(batch.text == "Deleted 2 tasks.")
         #expect(batch.items == ["Milk", "Bank", "Draft"])
         #expect(batch.undo == offer.id)
         #expect(banner(.undoable(UndoOffer(id: UUID(), action: .done, names: ["Milk"]))).text == "Marked “Milk” done.")
@@ -40,12 +40,12 @@ struct BannerPresenterTests {
             == L10n.format("error.generic", "NSCocoaErrorDomain", 257))
     }
 
-    @Test func shortSuccessesStayQuietWhileUndoAndWarningsAreShown() {
+    @Test func successesUndoAndWarningsAreShown() {
         let center = BannerCenter()
         let presenter = BannerPresenter(banners: center)
         presenter.send(.descriptionSaved("A"))
         presenter.send(.promoted(["A"]))
-        #expect(center.current == nil)
+        #expect(center.current?.style == .success)
         let offer = UndoOffer(id: UUID(), action: .done, names: ["A"])
         presenter.send(.undoable(offer))
         #expect(center.current?.undo == offer.id)

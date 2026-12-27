@@ -29,7 +29,7 @@ struct TaskFileFormat: Codable, Hashable, Sendable {
         /// The section of the rest: a line in it names none.
         let restSection: String
         let heading: String
-        let outsideHeading: String
+        let outsideHeading, legacyOutsideHeading: String
         let sectionOrder: [String]
         let undatedDoneHeading: String
     }
@@ -43,7 +43,7 @@ struct TaskFileFormat: Codable, Hashable, Sendable {
     }
 
     struct Boxes: Codable, Hashable, Sendable {
-        let open, started, done, twice: String
+        let open, started, done, twice, legacyTwice: String
     }
 
     struct Markers: Codable, Hashable, Sendable {
@@ -57,7 +57,7 @@ struct TaskFileFormat: Codable, Hashable, Sendable {
     let file: String
     let legacyFile: String
     let trashFile: String
-    let habitsFolder: String
+    let habitsFolder, legacyHabitsFolder: String
     let habitHistorySuffix: String
     /// Inside `habitsFolder`: the settings of deleted habits.
     let habitsTrashFolder: String
@@ -84,7 +84,7 @@ struct TaskFileFormat: Codable, Hashable, Sendable {
     let alarmDefaultSound: String
     /// A comment line a file of this format starts with. A file without it is older, and there `markers.alarm` before a time meant
     /// only a time, and an alarm stood apart under `legacyAlarmMarker`.
-    let formatMarker: String
+    let formatMarker, checkboxFormatMarker: String
     let legacyAlarmMarker: String
     /// What an older line says Started with; it is `boxes.started` now.
     let legacyStartedMarker: String

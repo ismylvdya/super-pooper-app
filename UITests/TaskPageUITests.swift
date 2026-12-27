@@ -76,22 +76,23 @@ final class TaskPageUITests: XCTestCase {
         XCTAssertTrue(renamed.waitForExistence(timeout: 10))
     }
 
-    func testDeleteAsksBeforeErasingTheTask() {
+    func testDeleteErasesTheTaskAndOffersUndo() {
         open("Посмотреть сериал 🍿")
+        moreMenu("Delete")
+        XCTAssertTrue(app.buttons["banner.undo"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.alerts.firstMatch.exists)
+        XCTAssertTrue(app.textFields["taskPage.name"].waitForNonExistence(timeout: 5))
+    }
+
+    func testDeletingAHabitNamesItsHistory() {
+        open("Утро — завтрак 🥣")
         moreMenu("Delete")
         let alert = app.alerts.firstMatch
         XCTAssertTrue(alert.waitForExistence(timeout: 5))
+        XCTAssertTrue(alert.staticTexts.containing(NSPredicate(format: "label CONTAINS 'history'")).firstMatch.exists)
         alert.buttons["Cancel"].tap()
-        XCTAssertTrue(app.textFields["taskPage.name"].exists)
-
-        moreMenu("Delete")
-        XCTAssertTrue(alert.waitForExistence(timeout: 5))
-        alert.buttons["Delete"].tap()
-        XCTAssertTrue(app.textFields["taskPage.name"].waitForNonExistence(timeout: 5))
-        XCTAssertFalse(app.buttons["banner.undo"].exists)
     }
 
-    /// The confirmation counts the subtasks erased with the parent.
     func testDeletingAParentSaysItsSubtasksGoAlong() {
         open("Повесить зеркало")
         let field = app.textFields["taskPage.subtask"].firstMatch
@@ -103,10 +104,10 @@ final class TaskPageUITests: XCTestCase {
         }
         app.dismissBanners()
         moreMenu("action.delete")
-        let alert = app.alerts.firstMatch
-        XCTAssertTrue(alert.waitForExistence(timeout: 5))
-        XCTAssertTrue(alert.staticTexts.containing(NSPredicate(format: "label CONTAINS '2 subtasks'")).firstMatch.exists)
-        alert.buttons["Delete"].tap()
+        XCTAssertTrue(app.buttons["banner.undo"].waitForExistence(timeout: 5))
+        let banner = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "identifier == 'banner' AND label CONTAINS 'Купить дюбели' AND label CONTAINS 'Найти уровень'")).firstMatch
+        XCTAssertTrue(banner.exists)
         XCTAssertTrue(app.textFields["taskPage.name"].waitForNonExistence(timeout: 5))
     }
 

@@ -21,6 +21,7 @@ final class DerivedStatePublisher {
     private let mirroring: DayMirroring?
     private let appEvents: AppEventSink
     private let queue = NotificationQueue()
+    private var lastMirror: DayMirror?
     /// Alarms stopped with their slider whose notification is still to be shown (key and day), right away by the next plan.
     private var stoppedAlarms: [NotificationSnooze] = []
     /// The last plan of each day asked for (0 = today), with what it was worked out from.
@@ -63,7 +64,7 @@ final class DerivedStatePublisher {
 
     /// The widget snapshot and reload, and the notification schedule. The notification center can be slow to answer
     /// (or not answer at all in a broken simulator); nothing waits for it here.
-    func publish() async {
+    func publish(refreshMirror: Bool = false) async {
         let context = day.context()
         if config.flags.widgetSnapshot {
             // The widget shows the next hours from this one snapshot, past the day boundary too.
@@ -76,16 +77,19 @@ final class DerivedStatePublisher {
         }
         widgets.reloadAll()
         queue.schedulePlan { [weak self] in await self?.reschedule(context: context) }
-        await mirrorToday()
+        await mirrorToday(force: refreshMirror)
     }
 
     /// The store's file looks as today does (`DayMirroring`).
-    private func mirrorToday() async {
+    private func mirrorToday(force: Bool) async {
         guard let mirroring else { return }
         let plan = plan(at: day.clock.now)
-        let sections = plan.sections.map { section in
-            DayMirror.Section(title: section.isCustom ? section.title : L10n.string(section.title),
-                              names: section.items.filter { $0.depth == 0 }.map(\.id))
+        let definitions = sections.definitions
+        let titles = Dictionary(definitions.map { ($0.id, $0.title) }, uniquingKeysWith: { first, _ in first })
+        let items = Dictionary(plan.sections.map { ($0.id, $0.items) }, uniquingKeysWith: { first, _ in first })
+        let sections = sections.snapshot(on: day.context().today).order.map { section in
+            DayMirror.Section(title: section.title ?? titles[section.id].map(L10n.string) ?? section.id,
+                              names: items[section.id, default: []].filter { $0.depth == 0 }.map(\.id))
         }
         var timed: [String: LocalTime] = [:]
         for slot in plan.timeline {
@@ -95,8 +99,12 @@ final class DerivedStatePublisher {
             }
         }
         let mirror = DayMirror(sections: sections, timed: timed, skipped: day.skippedNames)
+        guard force || mirror != lastMirror else { return }
         do {
-            if let lines = try await mirroring.mirror(mirror) { tasks.setNextLines(lines) }
+            if let lines = try await mirroring.mirror(mirror) {
+                lastMirror = mirror
+                tasks.setNextLines(lines)
+            }
         } catch VaultAccessError.notSelected {
             // No vault is expected during onboarding.
         } catch {

@@ -1,7 +1,7 @@
 import Foundation
 
 /// Family deletion, the day's look, Obsidian links and backups.
-extension TaskFileStore: TaskFamilyDeleting, DayMirroring, ExternalLinking, TaskBackups, FolderInspecting {
+extension TaskFileStore: TaskTrash, TaskFamilyDeleting, DayMirroring, ExternalLinking, TaskBackups, FolderInspecting {
     func delete(_ task: TaskItem) async throws -> TrashedNote? {
         try await deleteFamily(task)
     }
@@ -36,17 +36,27 @@ extension TaskFileStore: TaskFamilyDeleting, DayMirroring, ExternalLinking, Task
                 }
             }
             visit(family)
-            let settingsURLs = deletedHabits.map { habitsFolder(root: root).appendingPathComponent($0 + ".json") }
-            for url in settingsURLs {
+            let attachments = deletedHabits.flatMap { id in
+                [habitsFolder(root: root).appendingPathComponent(id + ".json"), historyURL(for: id, root: root)]
+            }.filter { snapshot.source[$0] != nil }
+            for url in attachments {
                 guard !ubiquity.hasConflicts(url), ubiquity.isCurrent(url),
                       try fileSystem.read(url).text == snapshot.source[url] else {
                     throw TaskStoreError.concurrentEdit(url.lastPathComponent)
                 }
             }
+            let pending = makeDeletedFamily(task: task, family: family, attachments: attachments, snapshot: snapshot, root: root)
+            for id in deletedHabits {
+                while snapshot.document.remove(in: .done, where: { $0.id == id }) != nil {}
+            }
+            // Suppress rewriting the just-deleted histories before removing their files.
+            snapshot.historyIDs.subtract(deletedHabits)
+            snapshot.original = snapshot.original.withoutHistory(ids: Set(deletedHabits))
             try permanentDeletions.record(deletedNames, in: root)
             try await write(snapshot.document, basedOn: snapshot, root: root)
-            for url in settingsURLs { try fileSystem.remove(url) }
-            return nil
+            for url in attachments { try fileSystem.remove(url) }
+            try keepDeletion(pending)
+            return pending.note
         }
     }
 
@@ -73,8 +83,7 @@ extension TaskFileStore: TaskFamilyDeleting, DayMirroring, ExternalLinking, Task
             if let next = document.sections.firstIndex(where: { $0.kind == .soon }) {
                 let oldHeadings = document.sections[next].poolHeadings
                 let headings = day.sections.map(\.title)
-                let tags = Set(headings.map(PoolSectionTag.tag(ofTitle:)))
-                document.sections[next].poolHeadings = headings + oldHeadings.filter { !tags.contains(PoolSectionTag.tag(ofTitle: $0)) }
+                document.sections[next].poolHeadings = headings.isEmpty ? oldHeadings : headings
                 let placements = Dictionary(day.sections.flatMap { section in
                     section.names.map { ($0.noteName, PoolSectionTag.tag(ofTitle: section.title)) }
                 }, uniquingKeysWith: { first, _ in first })
@@ -83,7 +92,7 @@ extension TaskFileStore: TaskFamilyDeleting, DayMirroring, ExternalLinking, Task
                     var entries = document.sections[next].groups[group].entries
                     for index in entries.indices {
                         let entry = entries[index]
-                        if let tag = placements[entry.name.noteName], entry.box != .done || entry.id.map({ snapshot.habits[$0] != nil }) == true {
+                        if let tag = placements[entry.name.noteName], !entry.isChecked || entry.id.map({ snapshot.habits[$0] != nil }) == true {
                             entries[index].inTodayPool = entry.date == nil || logicalDay(of: entry) == date
                             entries[index].poolSection = entries[index].inTodayPool ? tag : nil
                         } else if entry.id.map({ snapshot.habits[$0] != nil }) == true || entry.date != nil && logicalDay(of: entry) != date {

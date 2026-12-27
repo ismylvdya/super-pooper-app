@@ -200,7 +200,7 @@ final class SyncService: SettingsObserver {
 
         hasLoaded = true
         // A vault that could not be read this time leaves the notifications and the widgets as they were.
-        if !scanFailed { await derived.publish() }
+        if !scanFailed { await derived.publish(refreshMirror: true) }
         let problems = derived.problemCount
         if !conflicts.isEmpty { appEvents.send(.conflictsFound(conflicts)) }
         if !promoted.isEmpty { appEvents.send(.promoted(promoted)) }

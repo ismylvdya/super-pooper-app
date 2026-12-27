@@ -64,6 +64,14 @@ final class TaskState {
         replace(task)
     }
 
+    func written(_ items: [TaskItem]) {
+        let byID = Dictionary(items.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let current = Dictionary(tasks.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        writtenDuringSync?.formUnion(items.filter { current[$0.id] != $0 }.map(\.id))
+        let existing = Set(tasks.map(\.id))
+        tasks = tasks.map { byID[$0.id] ?? $0 } + items.filter { !existing.contains($0.id) }
+    }
+
     func created(_ task: TaskItem) {
         if let place = task.storeOrder {
             for index in tasks.indices {

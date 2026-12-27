@@ -29,6 +29,7 @@ struct TaskDocument: Equatable, Sendable {
     var sections: [Section] = []
     /// It was read from an older file with a section of today (`legacyTodaySections`), whose lines now stand in Next actions.
     var hadTodaySection = false
+    var hasInvalidCheckbox = false
 
     /// A new file: every section, empty.
     init(format: TaskFileFormat) {
@@ -51,9 +52,10 @@ struct TaskDocument: Equatable, Sendable {
         // Where lines go: the deepest entries open now, by their indents.
         var path: [(indent: Int, keys: [Int])] = []
         let alarmClockRings = lines.contains(format.formatMarker)
+        let legacyBoxes = alarmClockRings && !lines.contains(format.checkboxFormatMarker)
         var inPool = false
         var poolSection = format.pool.restSection
-        for line in lines where line != format.formatMarker {
+        for line in lines where line != format.formatMarker && line != format.checkboxFormatMarker {
             if line.hasPrefix(Self.sectionPrefix) {
                 let title = String(line.dropFirst(Self.sectionPrefix.count)).trimmingCharacters(in: .whitespaces)
                 sections.append(Section(kind: kinds[title], title: title))
@@ -80,7 +82,7 @@ struct TaskDocument: Equatable, Sendable {
             }
             if line.hasPrefix(Self.groupPrefix) {
                 let title = String(line.dropFirst(Self.groupPrefix.count)).trimmingCharacters(in: .whitespaces)
-                if isNextActions && (title == format.pool.heading || title == format.pool.outsideHeading) {
+                if isNextActions && ([format.pool.heading, format.pool.outsideHeading, format.pool.legacyOutsideHeading].contains(title)) {
                     inPool = title == format.pool.heading
                     poolSection = format.pool.restSection
                 } else {
@@ -92,7 +94,10 @@ struct TaskDocument: Equatable, Sendable {
             }
             let indent = Self.indent(of: line, format: format)
             let content = String(line.drop(while: \.isWhitespace))
-            if var entry = TaskEntry(line: content, format: format, alarmClockRings: alarmClockRings) {
+            if var entry = TaskEntry(line: content, format: format, alarmClockRings: alarmClockRings, legacyCheckbox: legacyBoxes) {
+                if let (symbol, _) = TaskEntry.checkboxParts(in: content), symbol != entry.checkbox(format: format) {
+                    hasInvalidCheckbox = true
+                }
                 while let top = path.last, top.indent >= indent { path.removeLast() }
                 let group = sections[last].groups.count - 1
                 if inPool {
@@ -125,6 +130,16 @@ struct TaskDocument: Equatable, Sendable {
                 var group = group
                 group.entries = group.entries.map(Self.trimmingNotes)
                 return group
+            }
+            if legacyBoxes, sections[index].kind == .soon {
+                let standard = format.pool.sectionOrder.map(PoolSectionTag.title(ofTag:))
+                let tags = Set(format.pool.sectionOrder)
+                var headings = sections[index].poolHeadings
+                var ordered = standard.makeIterator()
+                if headings.filter({ tags.contains(PoolSectionTag.tag(ofTitle: $0)) }).count == standard.count {
+                    headings = headings.map { tags.contains(PoolSectionTag.tag(ofTitle: $0)) ? ordered.next() ?? $0 : $0 }
+                    sections[index].poolHeadings = headings
+                }
             }
             while sections[index].other.last?.isEmpty == true { sections[index].other.removeLast() }
             while sections[index].other.first?.isEmpty == true { sections[index].other.removeFirst() }
@@ -188,7 +203,8 @@ struct TaskDocument: Equatable, Sendable {
             && (text.hasPrefix("\n") || text.hasPrefix("---\n"))
             && lines.contains(groupPrefix + format.pool.heading)
             && lines.filter { $0 == indexStart || $0 == manualIndexStart }.count == 1
-            && lines.contains(format.formatMarker)
+            && lines.contains(format.formatMarker) && lines.contains(format.checkboxFormatMarker)
+            && lines.contains(groupPrefix + format.pool.outsideHeading)
     }
 
     private static func index(format: TaskFileFormat) -> String {
@@ -261,7 +277,7 @@ struct TaskDocument: Equatable, Sendable {
             metadata.removeFirst(end + 1)
         }
         while metadata.first?.isEmpty == true { metadata.removeFirst() }
-        lines += [format.formatMarker] + metadata + [""]
+        lines += [format.formatMarker, format.checkboxFormatMarker] + metadata + [""]
         for section in sections {
             lines.append(Self.sectionPrefix + section.title)
             switch section.kind {
@@ -319,7 +335,7 @@ struct TaskDocument: Equatable, Sendable {
 
     private static func write(_ entry: TaskEntry, depth: Int, format: TaskFileFormat, to lines: inout [String]) {
         let indent = String(repeating: format.indent, count: depth)
-        lines.append(indent + entry.line(format: format, writesPoolTags: false))
+        lines.append(indent + entry.line(format: format, writesPoolTags: false, writesCompletion: false))
         for line in entry.note { lines.append(line.isEmpty ? "" : indent + format.indent + line) }
         for child in entry.children { write(child, depth: depth + 1, format: format, to: &lines) }
     }
@@ -427,6 +443,23 @@ extension TaskDocument {
 
     /// Puts an entry in a section, in its first group: at the top (Done, newest first) or at the end. In Lists, `list`
     /// names the heading it goes under, made at the end when there is none yet.
+    mutating func insert(_ entry: TaskEntry, into section: TaskSection, at index: Int) {
+        guard let sectionIndex = sections.firstIndex(where: { $0.kind == section }) else { return }
+        let group: Int
+        if section == .done, let date = entry.completed {
+            if let existing = sections[sectionIndex].groups.firstIndex(where: { $0.title == date.isoString }) {
+                group = existing
+            } else {
+                group = sections[sectionIndex].groups.count
+                sections[sectionIndex].groups.append(Group(title: date.isoString))
+            }
+        } else {
+            group = 0
+        }
+        let count = sections[sectionIndex].groups[group].entries.count
+        sections[sectionIndex].groups[group].entries.insert(entry, at: min(max(0, index), count))
+    }
+
     mutating func insert(_ entry: TaskEntry, into section: TaskSection, atTop: Bool = false) {
         guard let index = sections.firstIndex(where: { $0.kind == section }) else { return }
         let group = 0

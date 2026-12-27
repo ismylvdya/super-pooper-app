@@ -49,9 +49,9 @@ struct DayPoolRows {
         }
     }
 
-    func move(_ newer: [ListSection<DayItem>], model: AppModel, day: LocalDate) {
+    func move(_ newer: [ListSection<DayItem>], model: AppModel, day: LocalDate) async {
         let groups = sectionChanges(in: newer)
         let order = newer.flatMap(\.items).map(\.id)
-        Task { await model.relocatePoolRows(groups, order: order, on: day) }
+        await model.relocatePoolRows(groups, order: order, on: day)
     }
 }

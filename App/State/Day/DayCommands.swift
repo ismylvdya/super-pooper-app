@@ -63,6 +63,14 @@ final class DayCommands {
 
     /// Apply the same section and order changes for every view of a day's pool.
     func relocatePoolRows(_ groups: [(name: String, section: String)], order: [String]?, on date: LocalDate) async {
+        if groups.count == 1, let (name, section) = groups.first, date == day.context().today,
+           let task = tasks.task(named: name), !task.isHabit, let order {
+            guard await writer.write(task, [.poolSection(poolTag(for: section, on: date))],
+                                     order: order, publish: false) else { return }
+            placeInSection(name, section, on: date)
+            await derived.publish()
+            return
+        }
         for (name, section) in groups { placeInSection(name, section, on: date) }
         for (name, _) in groups { await writer.waitForEdits(of: name) }
         if let order { await setPoolOrder(order) }
@@ -120,6 +128,11 @@ final class DayCommands {
         for name in names { placeInSection(name, id, on: date) }
         Task { await setPoolOrder(poolOrder) }
         Task { await derived.publish() }
+    }
+
+    func poolTag(for section: String?, on date: LocalDate) -> String? {
+        guard let section = sections.snapshot(on: date).order.first(where: { $0.id == section }) else { return nil }
+        return PoolSectionTag.tag(of: section, definitions: sections.definitions)
     }
 
     /// A note made from a "+" dropped in the pool of `day`: it takes the gap's place there and the section of the spot.
@@ -223,10 +236,10 @@ final class DayCommands {
 
     /// A task's new time written to its note: what a snooze moved of its old time today no longer applies.
     @discardableResult
-    func write(_ task: TaskItem, _ changes: [TaskEdit]) async -> Bool {
+    func write(_ task: TaskItem, _ changes: [TaskEdit], order: [String] = [], publish: Bool = true) async -> Bool {
         let today = day.todayTimes
         if today.moves.contains(where: { $0.task.isSameNoteName(as: task.name) }) { day.setTimeMoves(today.clearing(task)) }
-        return await writer.writeLocal(task, changes)
+        return await writer.writeLocal(task, changes, order: order, publish: publish)
     }
 
     private func isToday(_ date: LocalDate?) -> Bool {

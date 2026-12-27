@@ -1,8 +1,12 @@
 import Foundation
 
 /// Writing items: a task is its line, a habit its JSON file and its lines in Done.
-extension TaskFileStore {
+extension TaskFileStore: PositionedTaskWriting {
     func apply(_ changes: [TaskEdit], to task: TaskItem) async throws -> TaskWriteResult {
+        try await apply(changes, to: task, order: [])
+    }
+
+    func apply(_ changes: [TaskEdit], to task: TaskItem, order: [String]) async throws -> TaskWriteResult {
         try await writeWithRetry { root in
             var snapshot = try await read(root: root)
             let id = task.id.value
@@ -45,11 +49,13 @@ extension TaskFileStore {
             let completedSubtree = changes.contains { if case .complete = $0 { true } else { false } }
                 && place(of: id, in: snapshot.document).map { $0.parent != nil || $0.tag != nil } == true
             if completedSubtree { completeCheckedSubtree(of: id, in: &snapshot) }
+            reorderLines(order.compactMap { snapshot.id(ofName: $0).map({ TaskID($0) }) }, in: &snapshot.document)
             let activeFirst = latest.isArchived && place(of: id, in: snapshot.document)?.section != .archive
             try await write(snapshot.document, basedOn: snapshot, root: root, activeFirst: activeFirst, tracksLocalEdit: true)
             snapshot.indexNames()
             return TaskWriteResult(task: try current(id: id, name: task.name, snapshot: snapshot), hadConflict: false,
-                                   subtasks: subtasks(under: id, snapshot: snapshot), reloadFamily: completedSubtree)
+                                   subtasks: subtasks(under: id, snapshot: snapshot),
+                                   orderedItems: items(of: snapshot), reloadFamily: completedSubtree)
         }
     }
 
@@ -117,13 +123,18 @@ extension TaskFileStore {
 
     /// A new line or a new habit with every field of the draft and its text, under a free name.
     func create(_ draft: NoteDraft, named name: String) async throws -> TaskItem {
+        try await create(draft, named: name, order: []).task
+    }
+
+    func create(_ draft: NoteDraft, named name: String, order: [String]) async throws -> TaskWriteResult {
         guard nameProblem(in: name) == nil else { throw TaskStoreError.invalidName(name) }
         return try await location.withRoot { root in
             var snapshot = try await read(root: root)
             let final = UniqueName.free(name) { snapshot.isTaken($0) }
             // Only what repeats keeps an id in the file; a plain task goes by its line.
             let id = draft.note.isHabit ? makeID() : TaskLineIDs.open(final)
-            var note = TodayPool.settled(draft.note, was: nil, changes: [], today: today(), boundary: boundary())
+            let explicitSection = draft.note.poolSection.map { [TaskEdit.poolSection($0)] } ?? []
+            var note = TodayPool.settled(draft.note, was: nil, changes: explicitSection, today: today(), boundary: boundary())
             note.name = final
             note.id = TaskID(id)
             let parent = note.projects.first.flatMap(snapshot.id(ofName:))
@@ -145,7 +156,8 @@ extension TaskFileStore {
                 }
                 try await write(snapshot.document, basedOn: snapshot, root: root, habit: file)
                 snapshot.indexNames()
-                return habit(of: file, snapshot: snapshot)
+                return TaskWriteResult(task: habit(of: file, snapshot: snapshot), hadConflict: false,
+                                       orderedItems: items(of: snapshot))
             }
             if let parent, place(of: parent, in: snapshot.document)?.entry.inTodayPool == true { note.isInTodayPool = true }
             var entry = TaskEntry(name: final)
@@ -159,14 +171,18 @@ extension TaskFileStore {
                    snapshot.document.insert(entry, under: parent, at: note.subtaskOrder) {
                     try await write(snapshot.document, basedOn: snapshot, root: root, tracksLocalEdit: true)
                     snapshot.indexNames()
-                    return try current(id: id, name: final, snapshot: snapshot)
+                    return TaskWriteResult(task: try current(id: id, name: final, snapshot: snapshot), hadConflict: false,
+                                           orderedItems: items(of: snapshot))
                 }
                 entry.parent = parent
             }
             snapshot.document.insert(entry, into: target, atTop: true)
+            let ordered = order.compactMap { $0 == NewItemPlacement.gap ? TaskID(id) : snapshot.id(ofName: $0).map({ TaskID($0) }) }
+            reorderLines(ordered, in: &snapshot.document)
             try await write(snapshot.document, basedOn: snapshot, root: root, tracksLocalEdit: true)
             snapshot.indexNames()
-            return try current(id: id, name: final, snapshot: snapshot)
+            return TaskWriteResult(task: try current(id: id, name: final, snapshot: snapshot), hadConflict: false,
+                                   orderedItems: items(of: snapshot))
         }
     }
 
@@ -274,15 +290,23 @@ extension TaskFileStore {
 
     func filedTasks() async throws -> [TaskItem] {
         try await location.withRoot { root in
-            var snapshot = try await read(root: root)
-            snapshot.indexNames()
-            var tasks: [TaskItem] = []
-            snapshot.document.walk { entry, section, parent, index in
-                guard section == .done, !entry.writesID else { return }
-                tasks.append(item(entry, in: section, parent: parent, index: index, snapshot: snapshot))
-            }
-            return tasks
+            filedItems(in: try await read(root: root))
         }
+    }
+
+    func filedItems(in snapshot: Snapshot) -> [TaskItem] {
+        var rows: [TaskItem] = []
+        var depths: [TaskID: Int] = [:]
+        snapshot.document.walk { entry, section, parent, index in
+            guard section == .done, !entry.writesID else { return }
+            var task = item(entry, in: section, parent: parent, index: index, snapshot: snapshot)
+            task.filedParentID = parent?.id.map({ TaskID($0) })
+            let depth = task.filedParentID.map { depths[$0, default: 0] + 1 } ?? 0
+            task.filedDepth = depth
+            depths[task.id] = depth
+            rows.append(task)
+        }
+        return rows
     }
 
     /// Back into Next actions, open; a name taken meanwhile gets a number.

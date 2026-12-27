@@ -48,7 +48,7 @@
       "lists": [
         {
           "id": "done",
-          "title": "status.done",
+          "title": "lists.doneTasks",
           "icon": "listDone",
           "statuses": ["done"]
         }

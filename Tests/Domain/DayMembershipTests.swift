@@ -68,11 +68,11 @@ struct DayMembershipTests {
         #expect(scenario.build().dayNames.isEmpty)
     }
 
-    @Test func aHabitMarkedTodayLeavesTheDay() {
+    @Test func aPartiallyMarkedHabitRemainsInTheDay() {
         let habit = makeHabit("Meditation") { task in
             task.marks = [LocalDate("2026-10-20"): .twice, LocalDate("2026-10-21"): .partial]
         }
-        #expect(DayScenario(tasks: [habit]).build().dayNames.isEmpty)
+        #expect(DayScenario(tasks: [habit]).build().dayNames == ["Meditation"])
     }
 
     @Test func aTwiceADayHabitStaysUntilItsSecondMark() throws {
