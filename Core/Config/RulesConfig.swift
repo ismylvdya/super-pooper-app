@@ -62,7 +62,6 @@ struct RulesConfig: Codable, Hashable, Sendable {
     struct Vault: Codable, Hashable, Sendable {
         let downloadTimeoutSeconds: Double
         let deleteUndoMinutes: Double
-        let detachedSubtaskColor: String
         /// While waiting for iCloud downloads, the files are checked this often.
         let downloadPollSeconds: Double
         /// The JSON file with the app's shared settings, next to the tasks folder.

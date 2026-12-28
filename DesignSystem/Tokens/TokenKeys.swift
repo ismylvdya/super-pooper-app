@@ -113,7 +113,7 @@ enum ColorToken: String, ConfigName {
     case past, swipeNeutral, screenBackground, plateBackground, chipBackground, primaryText, secondaryText, tertiaryText
     case bannerBackground, infoText, destructive, timelineGrid
     case success, warning, error, shadow, widgetPlate, widgetTop, widgetBottom, listSeparator
-    case signingAhead, signingSoon, signingUrgent
+    case signingAhead, signingSoon, signingUrgent, gunGreen
     /// The title of a section (settings groups, the pool's sections).
     case sectionHeader
     /// The thin lines from a parent to its subtasks in the pool.

@@ -117,9 +117,9 @@ struct SubtasksSection: View {
         let isLater = model.waitingSteps.contains(item.id)
         let started = item.task.isStarted && !isDone
         var chips = RowChip.listChips(for: item, order: [.date, .description], context: model.context(), icons: icons, tokens: tokens)
-        if let parent = item.task.projects.first.flatMap(model.task(named:)), item.task.status != parent.status {
+        if item.task.status == .halfYear || item.task.status == .someday {
             chips.append(ListChip(kind: "status", content: .icon(.app(icons[.status])),
-                                  color: ThemeColor(UIColor(Color(hex: model.config.rules.vault.detachedSubtaskColor)))))
+                                  color: ThemeColor(tokens.uiColor(.gunGreen))))
         }
         if isLater {
             chips.append(ListChip(kind: "later", content: .text(L10n.string("taskPage.steps.later")),
