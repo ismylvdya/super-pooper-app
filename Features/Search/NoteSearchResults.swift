@@ -82,7 +82,8 @@ struct NoteSearchResults: View {
         case .note(let task, _):
             let filed = isFiled(task)
             let menu: ActionMenu = task.isArchived ? .archiveRow : task.status == .done ? .filedTask : .context(of: task)
-            return (filed ? filedEngine(task) : engine).menu(menu, for: item(task), isToday: false, excluding: [.start])
+            return (filed ? filedEngine(task) : engine).menu(menu, for: item(task), isToday: false,
+                                                            excluding: menu == .filedTask ? [.start, .openInObsidian] : [.start])
         case .event(let event):
             let delete = registry.definition(.deleteEvent)
             return [ListAction(title: L10n.string(event.isRecurring ? "action.deleteEventOccurrence" : delete.title), icon: .app(delete.icon), tone: .destructive) { eventToDelete = event }]
