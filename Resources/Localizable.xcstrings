@@ -3389,17 +3389,6 @@
         }
       }
     },
-    "lists.doneTasks": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Done tasks"
-          }
-        }
-      }
-    },
     "lists.donePendingSubtasks": {
       "extractionState": "manual",
       "localizations": {
@@ -3472,7 +3461,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "All statuses"
+            "value": "All tasks statuses"
           }
         }
       }

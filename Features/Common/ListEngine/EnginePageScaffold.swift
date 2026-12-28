@@ -10,7 +10,8 @@ struct EnginePageScaffold<Content: View>: View {
 
     var body: some View {
         content(AnyView(header)) { offset in
-            showsCompactTitle = titleHeight > 0 && offset >= titleHeight
+            let visible = titleHeight > 0 && offset >= titleHeight
+            if visible != showsCompactTitle { showsCompactTitle = visible }
         }
         .ignoresSafeArea()
         .compactPageTitle(title, isVisible: showsCompactTitle)

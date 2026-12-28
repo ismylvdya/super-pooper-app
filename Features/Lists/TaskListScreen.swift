@@ -25,8 +25,9 @@ struct TaskListScreen: View {
     var body: some View {
         let list = model.config.lists.list(listID)
         let contents = model.listContents(listID, query: "")
+        let rows = sections(contents)
         EnginePageScaffold(title: L10n.string(list?.title ?? "lists.title")) { header, onScroll in
-            ReorderableList(sections: Binding(get: { sections(contents) }, set: { moved($0) }), look: "lists",
+            ReorderableList(sections: Binding(get: { rows }, set: { moved($0) }), look: "lists",
                             actions: menu, traits: traits, swipes: swipes, onNest: nested, dropIn: dropIn,
                             onDropIn: { newItemDropped($0, contents: contents) },
                             features: listID == "done" ? .filedNotes.union([.carry, .crossSection, .nesting, .treeLines, .autoscroll]) : .all.subtracting([.crossList, .crossSection, .renameSections]),
@@ -178,12 +179,12 @@ struct TaskListScreen: View {
     private func menu(_ row: ListedRow) -> [ListAction] {
         if let filed = row.filed {
             return EngineActions(model: model, tokens: tokens, registry: registry, icons: icons) { action, _ in handler.handle(action, filed: filed) }
-                .menu(.filedTask, for: row.item, isToday: false)
+                .menu(.filedTask, for: row.item, isToday: false, excluding: [.openInObsidian])
         }
         let task = row.item.task
         let following: [ActionID: ListAction] = offersStatusMoves ? [.done: moveToAction(for: task)] : [:]
         return engine.menu(listID == "done" ? .filedTask : .context(of: task), for: row.item,
-                           isToday: false, excluding: [.start], following: following)
+                           isToday: false, excluding: listID == "done" ? [.start, .openInObsidian] : [.start], following: following)
     }
 
     private var offersStatusMoves: Bool {
