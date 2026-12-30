@@ -17,7 +17,7 @@ iPhone-приложение для дня, дел и привычек повер
 2. В Signing & Capabilities выбрать свою команду у таргетов `SuperPooper` и `SuperPooperWidgets`.
 3. Запустить схему `SuperPooper` в симуляторе или на iPhone.
 
-Подробно — **[TRANSFER.md](TRANSFER.md)** (перенос, подпись, AltStore) и **[docs/HANDBOOK.md](docs/HANDBOOK.md)** (как всё устроено и где что менять).
+Подробно — **[TRANSFER.md](TRANSFER.md)** (перенос и подпись) и **[docs/HANDBOOK.md](docs/HANDBOOK.md)** (как всё устроено и где что менять).
 
 ## Карта конфигов: чтобы изменить X — правь Y
 Все конфиги — в `Resources/Config/`, проверяются при запуске (опечатка → экран с файлом и ключом).
