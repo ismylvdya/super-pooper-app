@@ -43,5 +43,5 @@ SP_BUNDLE_ID = SuperPooperApp
 
 Из основного клона выполни `scripts/launch-mac.sh --install`. Затем выбери **SuperPooperApp** в **Apps** или найди его через Spotlight. Иконка лежит в `~/Applications`.
 
-Иконка инкрементально собирает и подписывает текущую версию iOS-приложения с помощью установленного Xcode и открывает её в macOS. Достаточно SDK для iPhone и настроенной подписи Xcode. Сборка хранится в `.build/DerivedData-mac` и `~/Library/Application Support/SuperPooper/Mac Launcher`, где также лежит `launch.log`. Чтобы перейти на свежую сборку, сначала выйди из SuperPooperApp через `⌘Q`, затем открой иконку снова.
+Иконка открывает готовую сборку, пока исходники, настройки сборки и Xcode прежние, а профили подписи действуют. При изменениях Xcode инкрементально собирает и подписывает тот же iOS-таргет. Достаточно SDK для iPhone и настроенной подписи Xcode. Сборка хранится в `.build/DerivedData-mac` и `~/Library/Application Support/SuperPooper/Mac Launcher`, где также лежит `launch.log`. Чтобы перейти на свежую сборку, сначала выйди из SuperPooperApp через `⌘Q`, затем открой иконку снова.
 

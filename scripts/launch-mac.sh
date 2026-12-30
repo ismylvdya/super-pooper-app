@@ -41,7 +41,52 @@ support="$HOME/Library/Application Support/SuperPooper/Mac Launcher"
 installs="$support/Builds"
 derived="$PWD/.build/DerivedData-mac"
 log="$support/launch.log"
+receipt="$derived/launch-receipt"
 mkdir -p "$installs"
+
+hash_sources() (
+    cd "$1"
+    shift
+    git ls-files -z --cached --others --exclude-standard -- "$@" |
+        while IFS= read -r -d '' file; do
+            if [[ -f "$file" ]]; then printf '%s\0' "$file"; fi
+        done |
+        xargs -0 shasum -a 256
+)
+
+build_fingerprint() (
+    developer="${DEVELOPER_DIR:-$(xcode-select -p)}"
+    if [[ "$developer" == *.app ]]; then developer="$developer/Contents/Developer"; fi
+    printf 'mac-launch-v1\n%s\n' "$developer"
+    shasum -a 256 "$developer/../version.plist" || exit 1
+    hash_sources . App AppResources Config Core Data Debug DesignSystem Domain Features Resources SuperPooper.xcodeproj Widgets || exit 1
+    if [[ -f Config/Local.xcconfig ]]; then shasum -a 256 Config/Local.xcconfig || exit 1; fi
+    hash_sources ../list-lab ListEngineChumbulev/Package.swift ListEngineChumbulev/Sources \
+        MenuEngineChumbulev/Package.swift MenuEngineChumbulev/Sources
+)
+
+provisioning_expiry() {
+    local bundle profile_date profile_expiry earliest=0
+    for bundle in "$1" "$1"/PlugIns/*.appex; do
+        [[ -d "$bundle" ]] || continue
+        profile_date="$(security cms -D -i "$bundle/embedded.mobileprovision" 2>/dev/null |
+            plutil -extract ExpirationDate raw -)" || return 1
+        profile_expiry="$(date -uj -f '%Y-%m-%dT%H:%M:%SZ' "$profile_date" '+%s')" || return 1
+        if (( earliest == 0 || profile_expiry < earliest )); then earliest="$profile_expiry"; fi
+    done
+    printf '%s\n' "$earliest"
+}
+
+fingerprint="$(build_fingerprint | shasum -a 256 | awk '{print $1}')"
+if [[ -f "$receipt" ]] && read -r cached_fingerprint cached_build expires < "$receipt" &&
+    [[ "$fingerprint" == "$cached_fingerprint" && "$cached_build" =~ ^[0-9a-f]{64}$ && "$expires" =~ ^[0-9]{1,12}$ ]] &&
+    (( expires > $(date '+%s') )); then
+    cached_app="$installs/$cached_build/SuperPooperApp.app"
+    if [[ -x "$cached_app/WrappedBundle/SuperPooperApp" ]] && open "$cached_app"; then
+        exit 0
+    fi
+    if [[ -d "$cached_app" ]]; then trash "$cached_app"; fi
+fi
 
 if ! xcodebuild -project SuperPooper.xcodeproj -scheme SuperPooper -configuration Release \
     -destination 'platform=macOS,variant=iOS' \
@@ -52,11 +97,16 @@ if ! xcodebuild -project SuperPooper.xcodeproj -scheme SuperPooper -configuratio
 fi
 
 product="$derived/Build/Products/Release-iphoneos/SuperPooperApp.app"
-build_id="$(codesign -dv --verbose=4 "$product" 2>&1 | awk -F= '$1 == "CDHash" {print $2}')"
-if [[ -z "$build_id" ]]; then
+code_hash="$(codesign -dv --verbose=4 "$product" 2>&1 | awk -F= '$1 == "CDHash" {print $2}')"
+if [[ -z "$code_hash" ]]; then
     echo "The SuperPooperApp build has no code signature. Build log: $log" >&2
     exit 1
 fi
+build_id="$({
+    cd "$product"
+    printf '%s\n' "$code_hash"
+    shasum -a 256 embedded.mobileprovision PlugIns/*.appex/embedded.mobileprovision
+} | shasum -a 256 | awk '{print $1}')"
 
 # Keep Xcode products outside the app that macOS registers for launch.
 install_dir="$installs/$build_id"
@@ -72,6 +122,14 @@ if [[ ! -d "$wrapper" ]]; then
     mv "$staged_app" "$wrapper"
 fi
 open "$wrapper"
+
+expires="$(provisioning_expiry "$product" 2>> "$log" || printf '0')"
+if fresh_fingerprint="$(build_fingerprint | shasum -a 256 | awk '{print $1}')" &&
+    [[ "$fingerprint" == "$fresh_fingerprint" ]]; then
+    new_receipt="$(mktemp "$derived/.launch-receipt.XXXXXX")"
+    printf '%s %s %s\n' "$fingerprint" "$build_id" "$expires" > "$new_receipt"
+    mv -f "$new_receipt" "$receipt"
+fi
 
 for previous in "$installs"/*; do
     [[ -d "$previous" && "$previous" != "$install_dir" ]] || continue
