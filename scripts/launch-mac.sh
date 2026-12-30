@@ -24,15 +24,26 @@ on run
 end run
 APPLESCRIPT
     printf '%s' "$PWD" > "$app/Contents/Resources/checkout"
+    icon="AppResources/Assets.xcassets/AppIcon.appiconset/AppIcon-light.png"
     iconset="$staging/SuperPooper.iconset"
     mkdir "$iconset"
     for size in 16 32 128 256 512; do
-        sips -z "$size" "$size" design/icon/AppIcon-light.png --out "$iconset/icon_${size}x${size}.png" >/dev/null
-        sips -z "$((2 * size))" "$((2 * size))" design/icon/AppIcon-light.png --out "$iconset/icon_${size}x${size}@2x.png" >/dev/null
+        sips -z "$size" "$size" "$icon" --out "$iconset/icon_${size}x${size}.png" >/dev/null
+        sips -z "$((2 * size))" "$((2 * size))" "$icon" --out "$iconset/icon_${size}x${size}@2x.png" >/dev/null
     done
-    iconutil -c icns "$iconset" -o "$app/Contents/Resources/applet.icns"
+    iconutil -c icns "$iconset" -o "$app/Contents/Resources/SuperPooperApp.icns"
+    info="$app/Contents/Info.plist"
+    plutil -replace CFBundleIdentifier -string local.superpooperapp.launcher "$info"
+    plutil -replace CFBundleIconFile -string SuperPooperApp.icns "$info"
+    # osacompile can also install a stock asset-catalog icon with precedence over CFBundleIconFile.
+    if plutil -extract CFBundleIconName raw "$info" >/dev/null 2>&1; then
+        plutil -remove CFBundleIconName "$info"
+    fi
     codesign --force --sign - "$app"
-    mv "$app" "$launcher"
+    # Publish a fresh bundle so IconServices doesn't reuse osacompile's cached icon.
+    published="$staging/publish/SuperPooperApp.app"
+    ditto "$app" "$published"
+    mv "$published" "$launcher"
     echo "Installed $launcher"
     exit 0
 fi
