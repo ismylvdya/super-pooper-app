@@ -39,23 +39,3 @@ SP_BUNDLE_ID = SuperPooperApp
 2. Папка задач и тег берутся из настроек по умолчанию (`TaskNotes/Tasks`, `🔫делишка`) — как в вашем `data.json`.
 3. Всё это потом доступно в Settings → Sources.
 
-## 5. Готовый `.ipa` для AltStore
-Готовый файл лежит в репозитории: **`dist/SuperPooper.ipa`**. Он подписан ad-hoc: без сертификата, без Team ID, без provisioning profile, без путей машины сборки, так что ничьего Apple ID в нём нет. При установке AltStore (или SideStore) переподписывает приложение **и** расширение виджетов Apple ID того, кто ставит. Внутри — entitlement App Group, AltStore заменит её на группу своего аккаунта.
-
-Варианты установки:
-- **Файлом:** перенести `dist/SuperPooper.ipa` на iPhone (AirDrop / «Файлы»), в AltStore → My Apps → «+» → выбрать файл.
-- **Через GitHub-источник AltStore:** репозиторий `ismylvdya/super-pooper-app`. В AltStore → Sources → «+» → `https://raw.githubusercontent.com/ismylvdya/super-pooper-app/main/dist/altstore-source.json`. AltStore сам видит новые версии и обновляет. Иконка приложения и иконка источника — `design/icon/AppIcon-light.png`.
-- **Новая версия:** поднять `MARKETING_VERSION`/`CURRENT_PROJECT_VERSION` в `Config/Shared.xcconfig`, запустить `scripts/make-ipa.sh` (он сам вызывает `scripts/update-altstore-source.sh` — версия, дата, размер, sha256, ссылки), закоммитить `dist/` и запушить в `main`.
-
-Пересобрать `.ipa` (Apple ID не нужен):
-```bash
-scripts/make-ipa.sh
-```
-Скрипт делает Release-сборку для устройства без подписи, подписывает ad-hoc с entitlements и проверяет, что в бинарниках нет путей машины, Team ID и профилей. Если проверка находит след, скрипт падает.
-
-> `.ipa` v0 собран в Xcode 16.4 (iOS 18.5 SDK) с минимальной iOS 18.0 — он работает и на iOS 26. После сборки в Xcode 26.3 скрипт сам соберёт под iOS 26.0.
-
-Лимиты бесплатного аккаунта: до 3 активных приложений через AltStore; **до 10 App ID за 7 дней** — SuperPooper занимает 2 (приложение + виджеты). App Group AltStore записывает в `Info.plist` под ключом `ALTAppGroups`; приложение и виджет ищут группу сначала там.
-
-## 6. Переподпись раз в неделю
-Подпись бесплатного аккаунта живёт 7 дней. AltStore продлевает её сам («Refresh All» вручную или автоматически), когда телефон и Mac с AltServer в одной Wi-Fi-сети. Если подпись истекла, приложение не запустится, но **данные не пострадают**: задачи лежат в Obsidian, события — в Calendar. После переустановки придётся заново выбрать папку vault и календари, а снимок для виджетов пересоберётся при первом открытии.
