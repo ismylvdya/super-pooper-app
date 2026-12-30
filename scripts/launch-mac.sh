@@ -37,18 +37,43 @@ APPLESCRIPT
     exit 0
 fi
 
-support="$HOME/Library/Application Support/SuperPooper"
-wrapper="$support/SuperPooperApp.app"
-products="$wrapper/Wrapper"
+support="$HOME/Library/Application Support/SuperPooper/Mac Launcher"
+installs="$support/Builds"
+derived="$PWD/.build/DerivedData-mac"
 log="$support/launch.log"
-mkdir -p "$products"
-ln -sfn Wrapper/SuperPooperApp.app "$wrapper/WrappedBundle"
+mkdir -p "$installs"
 
 if ! xcodebuild -project SuperPooper.xcodeproj -scheme SuperPooper -configuration Release \
     -destination 'platform=macOS,variant=iOS' \
-    -derivedDataPath .build/DerivedData-mac -clonedSourcePackagesDirPath .build/SourcePackages \
-    CONFIGURATION_BUILD_DIR="$products" -allowProvisioningUpdates build > "$log" 2>&1; then
+    -derivedDataPath "$derived" -clonedSourcePackagesDirPath .build/SourcePackages \
+    -allowProvisioningUpdates build > "$log" 2>&1; then
     echo "Xcode could not build SuperPooper. Build log: $log" >&2
     exit 1
 fi
+
+product="$derived/Build/Products/Release-iphoneos/SuperPooperApp.app"
+build_id="$(codesign -dv --verbose=4 "$product" 2>&1 | awk -F= '$1 == "CDHash" {print $2}')"
+if [[ -z "$build_id" ]]; then
+    echo "SuperPooper's build has no code signature. Build log: $log" >&2
+    exit 1
+fi
+
+# Keep Xcode products outside the app that macOS registers for launch.
+install_dir="$installs/$build_id"
+wrapper="$install_dir/SuperPooperApp.app"
+if [[ ! -d "$wrapper" ]]; then
+    staging="$(mktemp -d "$support/.install.XXXXXX")"
+    trap 'trash "$staging"' EXIT
+    staged_app="$staging/SuperPooperApp.app"
+    mkdir -p "$staged_app/Wrapper"
+    ditto "$product" "$staged_app/Wrapper/SuperPooperApp.app"
+    ln -s Wrapper/SuperPooperApp.app "$staged_app/WrappedBundle"
+    mkdir -p "$install_dir"
+    mv "$staged_app" "$wrapper"
+fi
 open "$wrapper"
+
+for previous in "$installs"/*; do
+    [[ -d "$previous" && "$previous" != "$install_dir" ]] || continue
+    trash "$previous" >> "$log" 2>&1 || true
+done
