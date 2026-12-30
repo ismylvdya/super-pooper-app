@@ -38,7 +38,7 @@ struct RecurrenceEditorSection: View {
                                options: RecurrenceFrequency.allCases) { L10n.string($0.titleKey) }
             }
             PlateRow(icon: nil, title: "recurrenceEditor.interval", indent: true) {
-                Stepper(L10n.format("recurrenceEditor.every", draft.interval, L10n.string(draft.frequency.unitKey)),
+                HabitStepper(L10n.format("recurrenceEditor.every", draft.interval, L10n.string(draft.frequency.unitKey)),
                         value: edit(\.interval), in: rules.limits.recurrenceInterval.ints)
             }
             if draft.frequency == .weekly { weekdayRow(draft) }
@@ -88,7 +88,7 @@ struct RecurrenceEditorSection: View {
         case .each:
             if case .dayOfMonth(let day) = draft.monthlyDay {
                 PlateRow(icon: nil, title: "recurrenceEditor.dayNumber", indent: true) {
-                    Stepper(String(day), value: Binding(get: { day }, set: { value in change { $0.monthlyDay = .dayOfMonth(value) } }),
+                    HabitStepper(String(day), value: Binding(get: { day }, set: { value in change { $0.monthlyDay = .dayOfMonth(value) } }),
                             in: rules.limits.monthDay.ints)
                 }
             }

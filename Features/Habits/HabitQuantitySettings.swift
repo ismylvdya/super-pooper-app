@@ -8,7 +8,7 @@ struct HabitQuantitySettings: View {
 
     var body: some View {
         PlateRow(icon: nil, title: "habitPage.quantity.maximum") {
-            Stepper(value: Binding(get: { quantity.maximum }, set: { maximum in
+            HabitStepper(value: Binding(get: { quantity.maximum }, set: { maximum in
                 save(HabitQuantity(maximum: maximum, step: min(quantity.step, maximum)))
             }), in: HabitQuantity.minimum...max(limit, quantity.maximum)) {
                 Text(verbatim: L10n.format("common.range", HabitQuantity.minimum.formatted(.number), quantity.maximum.formatted(.number)))
@@ -23,7 +23,7 @@ struct HabitQuantitySettings: View {
     }
 
     private func number(_ value: Int, in range: ClosedRange<Int>, save: @escaping (Int) -> Void) -> some View {
-        Stepper(value: Binding(get: { value }, set: save), in: range) {
+        HabitStepper(value: Binding(get: { value }, set: save), in: range) {
             Text(value, format: .number)
         }
         .fixedSize()

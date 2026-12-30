@@ -27,13 +27,13 @@ struct HabitGoalRows: View {
                 EmptyView()
             case .missedDays(let allowed):
                 PlateRow(icon: nil, title: "habitPage.goal.allowedSkips", indent: true) {
-                    Stepper(String(allowed), value: Binding(get: { allowed }, set: { editor.apply([.allowedSkips($0)]) }),
+                    HabitStepper(String(allowed), value: Binding(get: { allowed }, set: { editor.apply([.allowedSkips($0)]) }),
                             in: 0...rules.habits.maxAllowedSkips)
                         .fixedSize()
                 }
             case .weeklyGoal(let times):
                 PlateRow(icon: nil, title: "habitPage.goal.timesAWeek", indent: true) {
-                    Stepper(String(times), value: Binding(get: { times }, set: { editor.apply([.weeklyGoal($0)]) }),
+                    HabitStepper(String(times), value: Binding(get: { times }, set: { editor.apply([.weeklyGoal($0)]) }),
                             in: 1...(Weekday.allCases.count * Int(rules.habits.stats.unitsPerDay(options))))
                         .fixedSize()
                 }
