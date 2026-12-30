@@ -3,7 +3,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 if [[ "${1:-}" == --install ]]; then
-    launcher="$HOME/Applications/SuperPooper.app"
+    launcher="$HOME/Applications/SuperPooperApp.app"
     mkdir -p "$HOME/Applications"
     if [[ -e "$launcher" ]]; then
         echo "A launcher already exists at $launcher. Move it to the Trash before replacing it." >&2
@@ -12,14 +12,14 @@ if [[ "${1:-}" == --install ]]; then
 
     staging="$(mktemp -d "$HOME/Applications/.superpooper.XXXXXX")"
     trap 'trash "$staging"' EXIT
-    app="$staging/SuperPooper.app"
+    app="$staging/SuperPooperApp.app"
     osacompile -o "$app" <<'APPLESCRIPT'
 on run
     set checkout to read (path to resource "checkout") as «class utf8»
     try
         do shell script "/bin/bash " & quoted form of (checkout & "/scripts/launch-mac.sh")
     on error details
-        display alert "SuperPooper could not launch" message details
+        display alert "SuperPooperApp could not launch" message details
     end try
 end run
 APPLESCRIPT
@@ -47,14 +47,14 @@ if ! xcodebuild -project SuperPooper.xcodeproj -scheme SuperPooper -configuratio
     -destination 'platform=macOS,variant=iOS' \
     -derivedDataPath "$derived" -clonedSourcePackagesDirPath .build/SourcePackages \
     -allowProvisioningUpdates build > "$log" 2>&1; then
-    echo "Xcode could not build SuperPooper. Build log: $log" >&2
+    echo "Xcode could not build SuperPooperApp. Build log: $log" >&2
     exit 1
 fi
 
 product="$derived/Build/Products/Release-iphoneos/SuperPooperApp.app"
 build_id="$(codesign -dv --verbose=4 "$product" 2>&1 | awk -F= '$1 == "CDHash" {print $2}')"
 if [[ -z "$build_id" ]]; then
-    echo "SuperPooper's build has no code signature. Build log: $log" >&2
+    echo "The SuperPooperApp build has no code signature. Build log: $log" >&2
     exit 1
 fi
 
