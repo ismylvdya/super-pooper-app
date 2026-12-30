@@ -39,3 +39,9 @@ SP_BUNDLE_ID = SuperPooperApp
 2. Папка задач и тег берутся из настроек по умолчанию (`TaskNotes/Tasks`, `🔫делишка`) — как в вашем `data.json`.
 3. Всё это потом доступно в Settings → Sources.
 
+## 5. Запуск на Mac с Apple Silicon
+
+Из основного клона выполни `scripts/launch-mac.sh --install`. Затем выбери **SuperPooper** в **Apps** или найди его через Spotlight. Иконка лежит в `~/Applications`.
+
+Иконка инкрементально собирает и подписывает текущую версию iOS-приложения с помощью установленного Xcode и открывает её в macOS. Достаточно SDK для iPhone и настроенной подписи Xcode. Сборка хранится в `.build/DerivedData-mac` и `~/Library/Application Support/SuperPooper`, где также лежит `launch.log`. Чтобы перейти на свежую сборку, сначала выйди из SuperPooper через `⌘Q`, затем открой иконку снова.
+
